@@ -1,8 +1,8 @@
-# Vagas priorizadas — 29/11/2026 16:01 (UTC-3)
+# Vagas priorizadas — 30/11/2026 20:56 (UTC-3)
 
 Total: **100**
-Enriquecimento: **78/82** vagas com descrição ampliada
-Métodos: html-text: 14, inhire-api: 16, json-ld: 48
+Enriquecimento: **74/78** vagas com descrição ampliada
+Métodos: html-text: 15, inhire-api: 15, json-ld: 44
 
 ## 1. Analista de Suporte Pleno - N2 — Vagas Simples Dental (100%)
 - Cobertura: 100% · Fit observado: 100%
@@ -85,16 +85,25 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 29/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL, Pagamentos e cartões); segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 88% com ajuste de incerteza; cobertura da análise: 90%
 - Link: https://attus.gupy.io/job/eyJqb2JJZCI6MTI3MDk3NDIsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate
 
-## 10. Analista de Suporte Computacional SR — Argus Solutions (86%)
-- Cobertura: 100% · Fit observado: 86%
-- Enriquecimento: enriched (json-ld)
-- Modelo/local: remote · Piracicaba, SP
-- Fonte: solides
-- Publicação: 2026-10-29T12:00:00-03:00
-- Motivos: função: 30/30; competências observadas: 27/40 (APIs e integrações, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; cobertura da análise: 100%
-- Link: https://vagas.solides.com.br/vaga/946339/analista-de-suporte-computacional-sr
+## 10. Analista de Suporte Pleno (GCP) — SantoDigital (87%)
+- Cobertura: 85% · Fit observado: 89%
+- Enriquecimento: enriched (inhire-api)
+- Modelo/local: remote · BR
+- Fonte: inhire
+- Publicação: 2026-11-26T13:29:39-03:00
+- Motivos: função: 30/30; competências observadas: 31/40 (N2/L2, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL, Sustentação); segmento sem evidência suficiente — não penalizado; senioridade: 10/10 (senioridade pleno); remoto: 5/5; fit observado: 89% com ajuste de incerteza; cobertura da análise: 85%
+- Link: https://santodigital.inhire.app/vagas/f04bdd60-8753-4dc4-a8c9-fbb38f73cff0/analista-de-suporte-pleno-gcp
 
-## 11. ANALISTA DE SUPORTE SÊNIOR | MIDDLEWARE | BILÍNGUE ESPANHOL — ADMINISTRADOR DE REDES (86%)
+## 11. Analista de Sustentação de Aplicações Pleno | Remoto — Solutis (87%)
+- Cobertura: 49% · Fit observado: 100%
+- Enriquecimento: error (inhire-api)
+- Modelo/local: remote · BR
+- Fonte: inhire
+- Publicação: 2026-11-19T18:21:05-03:00
+- Motivos: função: 30/30; competências observadas: 4/4 (Sustentação); segmento sem evidência suficiente — não penalizado; senioridade: 10/10 (senioridade pleno); remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 49%
+- Link: https://solutis.inhire.app/vagas/0a8b6930-7dc1-47bc-bf16-e313064b3baa/analista-de-sustentacao-de-aplicacoes-pleno-remoto
+
+## 12. ANALISTA DE SUPORTE SÊNIOR | MIDDLEWARE | BILÍNGUE ESPANHOL — ADMINISTRADOR DE REDES (86%)
 - Cobertura: 100% · Fit observado: 86%
 - Enriquecimento: enriched (html-text)
 - Modelo/local: remote · não informado
@@ -103,25 +112,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 27/40 (APIs e integrações, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; cobertura da análise: 100%
 - Link: https://vagasstefanini.gupy.io/job/eyJqb2JJZCI6MTI3MjY4NDAsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate
 
-## 12. Analista de Sustentação de Aplicações Pleno | Remoto — Solutis (85%)
-- Cobertura: 100% · Fit observado: 85%
-- Enriquecimento: enriched (inhire-api)
-- Modelo/local: remote · BR
-- Fonte: inhire
-- Publicação: 2026-11-19T18:21:05-03:00
-- Motivos: função: 30/30; competências observadas: 25/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL, Sustentação); segmento: 15/15 (financeiro/pagamentos); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
-- Link: https://solutis.inhire.app/vagas/0a8b6930-7dc1-47bc-bf16-e313064b3baa/analista-de-sustentacao-de-aplicacoes-pleno-remoto
-
-## 13. Analista de Suporte Técnico Jr. — MK Solutions (85%)
-- Cobertura: 100% · Fit observado: 85%
-- Enriquecimento: enriched (inhire-api)
-- Modelo/local: remote · BR
-- Fonte: inhire
-- Publicação: 2026-11-06T10:20:40-03:00
-- Motivos: função: 30/30; competências observadas: 29/40 (APIs e integrações, SQL e banco de dados, Observabilidade e logs, Pagamentos e cartões); segmento: 15/15 (financeiro/pagamentos); senioridade: 6/10 (senioridade júnior); remoto: 5/5; cobertura da análise: 100%
-- Link: https://mksolutions.inhire.app/vagas/1a5b7711-4d05-45c0-8246-8adc016d8f8d/analista-de-suporte-tecnico-jr
-
-## 14. Analista de Suporte a Aplicações e Integrações (Logística Marítima) — Pantheon (85%)
+## 13. Analista de Suporte a Aplicações e Integrações (Logística Marítima) — Pantheon (85%)
 - Cobertura: 90% · Fit observado: 86%
 - Enriquecimento: enriched (inhire-api)
 - Modelo/local: remote · BR
@@ -130,7 +121,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 27/40 (APIs e integrações, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 86% com ajuste de incerteza; cobertura da análise: 90%
 - Link: https://pantheon.inhire.app/vagas/51820f9b-6b43-4e0c-9a93-59f511bacf90/analista-de-suporte-a-aplicacoes-e-integracoes-logistica-maritima
 
-## 15. Analista de Suporte HCM — GRUPO KOMVOS (84%)
+## 14. Analista de Suporte HCM — GRUPO KOMVOS (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: not_available
 - Modelo/local: remote · Ribeirão Preto
@@ -139,25 +130,25 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://www.portaldetalentos.senior.com.br/vacancy/c434347f-3eb5-46ab-9233-231c29706bc3
 
-## 16. Analista de Suporte — Jobgether (84%)
+## 15. (English C1, remote) Technical Support Consultant, Networking (Global) — SupportYourApp (84%)
+- Cobertura: 35% · Fit observado: 100%
+- Enriquecimento: error
+- Modelo/local: remote · São Paulo
+- Fonte: workable_brazil
+- Publicação: 2026-11-24T06:52:14-03:00
+- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
+- Link: https://jobs.workable.com/view/3aPRUhqprykSZfEY3Ykf5n/(english-c1%2C-remote)-technical-support-consultant%2C-networking-(global)-in-s%C3%A3o-paulo-at-supportyourapp
+
+## 16. FBS Production Support Engineer — Jobgether (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Brazil
 - Fonte: jobgether
-- Publicação: 2026-11-20T01:25:23-03:00
+- Publicação: 2026-11-22T22:27:01-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
-- Link: https://jobs.lever.co/jobgether/0d45e2c5-ba54-4b1b-82bd-7c1d2d26bb04
+- Link: https://jobs.lever.co/jobgether/bde7a9b8-6ae7-4fb7-94b0-d4bba5d8970d
 
-## 17. Developer Support Engineer — Jobgether (84%)
-- Cobertura: 35% · Fit observado: 100%
-- Enriquecimento: error
-- Modelo/local: remote · Brazil
-- Fonte: jobgether
-- Publicação: 2026-11-20T00:45:51-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
-- Link: https://jobs.lever.co/jobgether/d669fd68-f6b8-423c-842a-929106518d20
-
-## 18. ANALISTA DE SUPORTE TÉCNICO PL — IT Universe (82%)
+## 17. ANALISTA DE SUPORTE TÉCNICO PL — IT Universe (82%)
 - Cobertura: 100% · Fit observado: 82%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · não informado
@@ -166,7 +157,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (APIs e integrações, Observabilidade e logs, Pagamentos e cartões); segmento: 15/15 (financeiro/pagamentos); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://ituniverse.gupy.io/job/eyJqb2JJZCI6MTI4NTU2MjksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate
 
-## 19. FBS Production Support Engineer — Capgemini (82%)
+## 18. FBS Production Support Engineer — Capgemini (82%)
 - Cobertura: 90% · Fit observado: 83%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Brasil
@@ -175,16 +166,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 25/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL, Sustentação); segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 83% com ajuste de incerteza; cobertura da análise: 90%
 - Link: https://jobs.workable.com/view/f5VaHRW5wHCTGfmZm6WjM8/remote-fbs-production-support-engineer-in-brazil-at-capgemini
 
-## 20. Analista de Suporte JR - Validação — Jobgether (82%)
-- Cobertura: 45% · Fit observado: 91%
-- Enriquecimento: error
-- Modelo/local: remote · Brazil
-- Fonte: jobgether
-- Publicação: 2026-11-20T01:31:55-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 6/10 (senioridade júnior); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
-- Link: https://jobs.lever.co/jobgether/a4c70840-d147-4b16-a3c4-9131c953e52f
-
-## 21. ANALISTA DE SUPORTE TÉCNICO BILINGUE — IT Universe (80%)
+## 19. ANALISTA DE SUPORTE TÉCNICO BILINGUE — IT Universe (80%)
 - Cobertura: 90% · Fit observado: 80%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · não informado
@@ -193,7 +175,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (APIs e integrações, Observabilidade e logs, Pagamentos e cartões); segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 80% com ajuste de incerteza; cobertura da análise: 90%
 - Link: https://ituniverse.gupy.io/job/eyJqb2JJZCI6MTI4NzYxMjIsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate
 
-## 22. Technical Support Engineer (TypeScript/React) (PCS942) — Hire Overseas (80%)
+## 20. Technical Support Engineer (TypeScript/React) (PCS942) — Hire Overseas (80%)
 - Cobertura: 90% · Fit observado: 81%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · São Paulo
@@ -202,25 +184,16 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 27/40 (APIs e integrações, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 81% com ajuste de incerteza; cobertura da análise: 90%
 - Link: https://jobs.workable.com/view/6jTA2SgL2iWjsY8R1iQipB/remote-technical-support-engineer-(typescript%2Freact)-(pcs942)-in-s%C3%A3o-paulo-at-hire-overseas
 
-## 23. [Suporte] Analista de Suporte Técnico Júnior | Corporativo (Remoto) afirmativa para pessoas com deficiência — TOTVS (79%)
+## 21. [Suporte] Analista de Suporte Técnico Júnior | Corporativo (Remoto) afirmativa para pessoas com deficiência — TOTVS (79%)
 - Cobertura: 100% · Fit observado: 79%
 - Enriquecimento: enriched (html-text)
 - Modelo/local: remote · não informado
 - Fonte: totvs
-- Publicação: 2026-11-29T12:00:00-03:00
+- Publicação: 2026-11-30T12:00:00-03:00
 - Motivos: função: 30/30; competências observadas: 23/40 (SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL, Sustentação); segmento: 15/15 (financeiro/pagamentos); senioridade: 6/10 (senioridade júnior); remoto: 5/5; cobertura da análise: 100%
 - Link: https://atracaodetalentos.totvs.app/vempratotvs/13270/suporte-analista-de-suporte-tecnico-junior-corporativo-remoto-afirmativa-para-pessoas-com-deficiencia
 
-## 24. FBS Production Support Engineer — Jobgether (79%)
-- Cobertura: 90% · Fit observado: 79%
-- Enriquecimento: enriched (json-ld)
-- Modelo/local: remote · Brazil
-- Fonte: jobgether
-- Publicação: 2026-11-22T22:27:01-03:00
-- Motivos: função: 30/30; competências observadas: 21/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 79% com ajuste de incerteza; cobertura da análise: 90%
-- Link: https://jobs.lever.co/jobgether/bde7a9b8-6ae7-4fb7-94b0-d4bba5d8970d
-
-## 25. Analista de Suporte Computacional Pleno — Digisystem (78%)
+## 22. Analista de Suporte Computacional Pleno — Digisystem (78%)
 - Cobertura: 100% · Fit observado: 78%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Belém
@@ -229,7 +202,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://empregos.recrutei.com.br/vaga/digisystem/166483-analista-de-suporte-computacional-pleno
 
-## 26. Analista de Suporte Computacional Pleno — Digisystem (78%)
+## 23. Analista de Suporte Computacional Pleno — Digisystem (78%)
 - Cobertura: 100% · Fit observado: 78%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Belém
@@ -238,7 +211,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://empregos.recrutei.com.br/vaga/digisystem/166479-analista-de-suporte-computacional-pleno
 
-## 27. Analista de Suporte Computacional Pleno — Digisystem (78%)
+## 24. Analista de Suporte Computacional Pleno — Digisystem (78%)
 - Cobertura: 100% · Fit observado: 78%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Belém
@@ -247,7 +220,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://empregos.recrutei.com.br/vaga/digisystem/166470-analista-de-suporte-computacional-pleno
 
-## 28. Analista de Suporte Computacional Pleno — Digisystem (78%)
+## 25. Analista de Suporte Computacional Pleno — Digisystem (78%)
 - Cobertura: 100% · Fit observado: 78%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Belém
@@ -256,7 +229,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://empregos.recrutei.com.br/vaga/digisystem/166464-analista-de-suporte-computacional-pleno
 
-## 29. Analista de Suporte Computacional Pleno — Digisystem (78%)
+## 26. Analista de Suporte Computacional Pleno — Digisystem (78%)
 - Cobertura: 100% · Fit observado: 78%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Belém
@@ -265,7 +238,7 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://empregos.recrutei.com.br/vaga/digisystem/166463-analista-de-suporte-computacional-pleno
 
-## 30. Analista de Suporte Computacional Pleno — Digisystem (78%)
+## 27. Analista de Suporte Computacional Pleno — Digisystem (78%)
 - Cobertura: 100% · Fit observado: 78%
 - Enriquecimento: enriched (json-ld)
 - Modelo/local: remote · Belém
@@ -273,3 +246,30 @@ Métodos: html-text: 14, inhire-api: 16, json-ld: 48
 - Publicação: 2026-11-19T12:25:58-03:00
 - Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://empregos.recrutei.com.br/vaga/digisystem/166456-analista-de-suporte-computacional-pleno
+
+## 28. Analista de Suporte Computacional Pleno — Digisystem (78%)
+- Cobertura: 100% · Fit observado: 78%
+- Enriquecimento: enriched (json-ld)
+- Modelo/local: remote · Belém
+- Fonte: digisystem
+- Publicação: 2026-11-19T12:12:53-03:00
+- Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
+- Link: https://empregos.recrutei.com.br/vaga/digisystem/166453-analista-de-suporte-computacional-pleno
+
+## 29. Analista de Suporte Computacional Pleno — Digisystem (78%)
+- Cobertura: 100% · Fit observado: 78%
+- Enriquecimento: enriched (json-ld)
+- Modelo/local: remote · Belém
+- Fonte: digisystem
+- Publicação: 2026-11-19T12:05:51-03:00
+- Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
+- Link: https://empregos.recrutei.com.br/vaga/digisystem/166447-analista-de-suporte-computacional-pleno
+
+## 30. Analista de Suporte Computacional Pleno — Digisystem (78%)
+- Cobertura: 100% · Fit observado: 78%
+- Enriquecimento: enriched (json-ld)
+- Modelo/local: remote · Belém
+- Fonte: digisystem
+- Publicação: 2026-11-19T11:45:47-03:00
+- Motivos: função: 30/30; competências observadas: 22/40 (N2/L2, APIs e integrações, Incidentes/RCA/ITIL); segmento: 11/15 (tecnologia/SaaS); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
+- Link: https://empregos.recrutei.com.br/vaga/digisystem/166435-analista-de-suporte-computacional-pleno
