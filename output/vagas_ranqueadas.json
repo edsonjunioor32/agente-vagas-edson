@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-04T16:37:54.233469-03:00",
+  "generated_at": "2026-12-05T16:07:27.302824-03:00",
   "count": 100,
   "enrichment": {
-    "attempted": 73,
-    "enriched": 58,
-    "failed": 15,
+    "attempted": 75,
+    "enriched": 62,
+    "failed": 13,
     "methods": {
-      "html-text": 19,
+      "html-text": 18,
       "inhire-api": 16,
-      "json-ld": 23
+      "json-ld": 28
     }
   },
   "jobs": [
@@ -219,48 +219,6 @@
     },
     {
       "id": "",
-      "title": "Analista de Sustentação - PJ",
-      "company": "HMZ SUPPLY CHAIN LTDA",
-      "url": "https://vagas.solides.com.br/vaga/948851/analista-de-sustentacao-pj",
-      "source": "solides",
-      "work_model": "remote",
-      "city": "São José dos Campos, SP",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-11-04",
-      "description": "Você é apaixonado(a) por inovação e tecnologia? Estamos em busca de pessoas talentosas e criativas para fortalecer o nosso time de tecnologia e contribuir com soluções que fazem a diferença! Sobre nós: Na HMZ, somos movidos pelo desafio de transformar ideias em soluções inovadoras. Atuamos com ética, transparência e sustentabilidade, valorizando cada colaborador(a) e parceiro(a) que faz parte da nossa jornada. Aqui, você encontrará um ambiente acolhedor, que incentiva o respeito, a diversidade, a inclusão e o desenvolvimento profissional. Se você busca crescimento, aprendizado e propósito esse é o seu lugar! Buscamos uma referência técnica de sustentação para atuar em nossos ambientes de alta criticidade. Nessa posição, você terá um papel estratégico e consultivo: será responsável por atuar com foco na descoberta de soluções profundas , investigar causas raízes e interagir diretamente com clientes internos e externos para entender suas dores e garantir a saúde operacional das aplicações. Responsabilidades e Atribuições Atendimento de ponta a ponta: Conduzir tickets de sustentação do primeiro contato até a correção em produção, sem repasses intermediários; Gestão de incidentes críticos: Coordenar diagnósticos sob pressão, decidir entre mitigação imediata ou correção definitiva e comunicar impactos para negócio/liderança; Saúde operacional: Ser dono(a) do seu conjunto de domínios, compreendendo o comportamento normal do sistema, mapeando pontos de falha e reduzindo progressivamente o volume de incidentes da área; Engenharia de banco de dados: Escrever queries e scripts de diagnóstico e correção (PostgreSQL/SQL Server) com controle transacional, segurança, scripts reversíveis e validação de antes/depois; Investigação profunda: Analisar cenários com evidências parciais, correlacionando logs, payloads, rastreamento de integrações e estado de banco de dados; Correção de código (.NET/C#): Depurar e consertar defeitos em sistemas legados e plataformas modernas, abrindo pull requests acompanhados de testes que cubram a regressão; Observabilidade: Construir e manter logs estruturados com correlação, métricas por domínio e alertas acionáveis para antecipar problemas antes que cheguem pelo usuário; Performance e concorrência: Analisar gargalos, planos de execução, índices ausentes, deadlocks, timeouts e esgotamento de conexões; Confiabilidade de integrações: Garantir idempotência, políticas de retry , reprocessamento seguro e tratamento de divergências; Automação contínua: Criar rotinas e fluxos automatizados (scripts, ferramentas de fluxo) para absorver o volume operacional sem crescimento linear do time. Requisitos e Qualificações Experiência comprovada na condução de incidentes de alta severidade e análises profundas de causa raiz; Ensino Superior Completo em Ciência da Computação, Engenharia de Software, Sistemas de Informação, Análise e Desenvolvimento de Sistemas ou áreas correlatas. Sólida experiência em desenvolvimento e/ou sustentação de sistemas, com vivência direta na responsabilidade sobre ambientes de produção críticos. Histórico de atuação autônoma, idealmente em times enxutos e respondendo tecnicamente sem depender de filtros ou escalonamentos internos. Familiaridade com cenários de sistemas legados, coexistência ou transição entre plataformas. Competências Técnicas Obrigatórias: .NET / C# em profundidade: Depuração de fluxos reais, tratamento assíncrono de exceções e resolução de problemas típicos Entity Framework. SQL Avançado (PostgreSQL e/ou SQL Server): JOINs complexos, CTEs, leitura de planos de execução e manipulação segura de dados em produção. Diagnóstico de performance e concorrência em aplicações e bancos de dados. Observabilidade: Logs estruturados, correlação de requisições, métricas e alertas úteis. Arquitetura de Integrações: REST, JSON, autenticação e webhooks. Git e Code Review: Fluxos de branch, PRs e revisões. Informações Adicionais: Contratação PJ; 100% remoto; É necessário possuir computador próprio para a realização das atividades.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "PJ"
-      ],
-      "seniority": "Pleno",
-      "published_at_br": "2026-11-04T12:00:00-03:00",
-      "coverage": 100,
-      "observed_fit": 91,
-      "fit_points": 91,
-      "covered_points": 100,
-      "score_method": "observed_evidence_v3",
-      "score": 91,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 31/40 (APIs e integrações, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL, Sustentação)",
-        "segmento: 15/15 (financeiro/pagamentos)",
-        "senioridade: 10/10 (senioridade pleno)",
-        "remoto: 5/5",
-        "cobertura da análise: 100%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 4030
-    },
-    {
-      "id": "",
       "title": "ServiceNow (ITSM) Support Analyst",
       "company": "EY",
       "url": "https://careers.ey.com/ey/job/S%C3%A3o-Paulo-JK-ServiceNow-%28ITSM%29-Support-Analyst-SP-04543-011/1459903833/",
@@ -426,47 +384,6 @@
       "enrichment_method": "inhire-api",
       "enrichment_error": "",
       "description_length": 5238
-    },
-    {
-      "id": "",
-      "title": "Analista de Suporte Técnico",
-      "company": "Attus Procuradoria Digital",
-      "url": "https://attus.gupy.io/job/eyJqb2JJZCI6MTI3MDk3NDIsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate",
-      "source": "gupy",
-      "work_model": "remote",
-      "city": "",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-10-09T23:14:59+00:00",
-      "description": "Página da Vaga | Analista de Suporte Técnico Pular para o conteúdo principal Ir para a página da empresa Candidatar-se Analista de Suporte Técnico Copiar link Compartilhar vaga Ir para candidatura Descrição da vaga Que tal impactar vidas fazendo parte de uma empresa que impulsiona soluções inovadoras e o avanço tecnológico no Brasil? 🌎 Se você compartilha desse propósito, confira a nossa oportunidade e venha com a gente: #ComeWithUs #BeAttus! Mas antes de tudo, um ponto muito importante. Reconhecida pelo GPTW como uma das melhores empresas para se trabalhar, a Attus leva às Procuradorias de Estados e Municípios soluções inteligentes para a gestão de processos judiciais e consultivos. Sobre a vaga_ Somos uma empresa de tecnologia com a missão de revolucionar a advocacia pública por meio de soluções inovadoras que otimizam processos e potencializam resultados, com a visão de ser a solução líder do setor. Buscamos um(a) Analista de Suporte Técnico com disponibilidade para viagens, residente em Belo Horizonte (capital ou região metropolitana) ou São Paulo (capital ou região metropolitana). O(a) profissional atuará como primeiro ponto de contato e linha de frente especializada para as demandas dos clientes, com foco em r ealizar o atendimento inicial com agilidade e qualidade, a plicar diagnósticos baseados em playbooks, r esolver incidentes de baixa e média complexidade, g arantir a triagem qualificada para o escalonamento adequado, a ssegurar o cumprimento rigoroso dos SLAs contratuais e p roporcionar uma experiência inicial excelente ao usuário. Essa vaga é a sua cara? Responsabilidades e atribuições Nessa vaga, você irá... ➡ Dominar o processo de atendimento, desde o registro e classificação de chamados até a resolução, garantindo o cumprimento dos SLAs e SLOs; Investigar, analisar e solucionar incidentes e dúvidas, utilizando ferramentas de uso da área para leitura de fluxos e refazendo a trajetória da demanda para identificar a causa raiz; Identificar com precisão se um problema é um erro de regra de negócio, uma dúvida de uso do sistema ou uma falha básica de integração; Escalonar chamados de maior complexidade para os níveis superiores de suporte, mantendo a comunicação ativa com o cliente sobre o andamento da solicitação; Realizar validações entre os ambientes de produção (PRD) e homologação (HML) para garantir a qualidade das entregas; Conhecer a linguagem SQL para realizar análises e investigações; Manter uma comunicação clara e ativa com o cliente durante todo o ciclo de vida do chamado, especialmente ao escalonar tickets para outras equipes; Assegurar um alto padrão de escrita técnica, com o uso correto da língua portuguesa em todos os registros. Requisitos e qualificações Os requisitos técnicos e comportamentais para esta vaga são: Técnico_ ➡ Formação Acadêmica: Superior cursando (preferencialmente a partir do 4º semestre) ou concluído na área de Tecnologia da Informação; ➡ Conhecimento intermediário em SQL, Postman, Json e BPMN básicos; ➡ Domínio de Excel intermediário (procs, fórmulas básicas e organização de planilhas) e facilidade de aprendizado em ferramentas de atendimento (como Zendesk); ➡ Comunicação Claríssima: Excelente comunicação escrita e verbal, com foco em empatia, clareza e estrita eliminação de gerundismos no atendimento ao cliente. Comportamental_ ➡ Facilidade de aprendizado; ➡ Busca do aprendizado constante; ➡ Empatia com a lógica do cliente; ➡ Foco na melhor experiência para o cliente; ➡ Colaboração, saber oferecer e pedir ajuda; ➡ Boa capacidade de comunicação para interagir com diferentes áreas; ➡ Proatividade e organização; ➡ Alinhamento com nossos valores: Honestidade e Ética, Excelência e Cuidado com as Entregas, Reconhecimento, Respeito e Educação. É um grande diferencial se você tem.. ➡ Experiência prévia em atendimento ao cliente (Suporte, Help Desk ou Relacionamento); Conhecimento avançado em SQL para ajudar na compreensão da estrutura dos dados triados; ➡ Noções básicas de direito administrativo, previdenciário ou rotinas de precatórios/requisitórios. Se identificou? Candidate-se para a oportunidade e venha potencializar você também! 🤩 Informações adicionais Por último, mas não menos importante! Confira nossos, (seussss possíveis) benefícios... 🥁 🩺 Saúde e Bem-Estar 🏆Plano de saúde: Cuidado completo com sua saúde. 🏆Seguro de vida: Segurança e tranquilidade para você e sua família. 🏆Parcerias com descontos: Acesso a farmácias, nutricionistas e psicólogos com condições especiais. 🏆App de bem-estar (Clude): Incentivo à prática de atividades físicas e ao bem-estar. 🏆Total Pass: Tenha acesso a uma ampla rede de academias mais próximas a você. 🏆Ginástica Laboral: Pausas ativas para cuidar do corpo durante o trabalho. 💰 Benefícios Financeiros e Auxílios 🏆Vale-alimentação 🏆Cartão Caju: Com presente especial no mês do seu aniversário. 🏆Auxílio-educação: Incentivo para seu desenvolvimento acadêmico e profissional. 🏆Auxílio-leitura: Estímulo para você expandir seus conhecimentos. 🚀 Desenvolvimento e Carreira 🏆Desenvolvimento contínuo: Programas e ações para impulsionar sua carreira. 🏆Programa de Inovação: Espaço para você trazer suas ideias e fazer a diferença. 🏆Dual Screen: Ferramentas adequadas para uma melhor produtividade. 🧘‍♀️ Flexibilidade e Qualidade de Vida 🏆FreeDay 🏆Momento Off: Incentivamos pausas para desconexão e descanso. 🏆Folga na sua formatura: Celebramos suas conquistas com você. 🏆Presente para novos filhos dos colaboradores: Um mimo para celebrar a chegada do novo membro da família. 🏆Presente de retorno da licença paternal: Um apoio na volta dessa fase importante. 🌱 Cultura e Engajamento 🏆Ambiente fraterno e colaborativo: Um time que se ajuda e cresce junto. 🏆Kit de boas-vindas ecológico: Comece sua jornada conosco de forma sustentável. 🏆Cultura sustentável: Com ações práticas como o incentivo à compostagem. 🏆Lives Virtuais de Confraternização: Momentos para celebrar e conectar com a equipe. 🏆Campanhas perenes: Ações de engajamento que acontecem o ano todo. Etapas do processo Etapa 1: Cadastro Cadastro Etapa 2: Teste Técnico Lógica 🧠 & SQL Teste Técnico Lógica 🧠 & SQL Etapa 3: Bate papo Cultural 🎉 Bate papo Cultural 🎉 Etapa 4: Entrevista técnica 💻 Entrevista técnica 💻 Etapa 5: Contratação Contratação Sobre a Attus Procuradoria Digital Attus , empresa integrante do Grupo Eloware, possui uma solução de procuradoria digital com inteligência artificial para gestão da execução fiscal, cobrança extrajudicial, contencioso judicial e consultivo. Reunindo expertise, inovação e tecnologia , Attus simplifica as atividades dos procuradores de forma segura, potencializa sua produtividade e incrementa os resultados da procuradoria. Inserida em uma forte cultura de inovação e humanização , a empresa foi certificada como um ótimo lugar para se trabalhar pela Great Place to Work (GPTW). Em 2025 atingimos a expressiva pontuação de 90% de confiança , reforçando nosso cuidado e zelo com nosso time de colaboradores. Venha fazer parte da equipe Attus! 🚀 Compartilhar vaga Acompanhe-nos! 😉 LinkedIn Candidatar-se Copiar link Candidatar-se Powered by Gupy 2026. Todos os direitos reservados.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Não informado",
-      "published_at_br": "2026-10-09T20:14:59-03:00",
-      "coverage": 90,
-      "observed_fit": 88,
-      "fit_points": 79,
-      "covered_points": 90,
-      "score_method": "observed_evidence_v3",
-      "score": 87,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 29/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL, Pagamentos e cartões)",
-        "segmento: 15/15 (financeiro/pagamentos)",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 88% com ajuste de incerteza",
-        "cobertura da análise: 90%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "html-text",
-      "enrichment_error": "",
-      "description_length": 7144
     },
     {
       "id": "",
@@ -637,49 +554,6 @@
     },
     {
       "id": "",
-      "title": "(Fluent English) L2 Technical Support Consultant (LATAM, Global)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/oXxGKBvX6kJvSSefwXTQke/remote-(fluent-english)-l2-technical-support-consultant-(latam%2C-global)-in-bras%C3%ADlia-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "Brasília",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-11-25T13:42:05+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-11-25T10:42:05-03:00",
-      "coverage": 43,
-      "observed_fit": 100,
-      "fit_points": 43,
-      "covered_points": 43,
-      "score_method": "observed_evidence_v3",
-      "score": 86,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 8/8 (N2/L2)",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 100% com ajuste de incerteza",
-        "cobertura da análise: 43%"
-      ],
-      "enrichment_attempts": 2,
-      "enrichment_status": "error",
-      "enrichment_method": "",
-      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
-      "description_length": 0
-    },
-    {
-      "id": "",
       "title": "Analista de Suporte a Aplicações e Integrações (Logística Marítima)",
       "company": "Pantheon",
       "url": "https://pantheon.inhire.app/vagas/51820f9b-6b43-4e0c-9a93-59f511bacf90/analista-de-suporte-a-aplicacoes-e-integracoes-logistica-maritima",
@@ -802,49 +676,6 @@
       "enrichment_status": "error",
       "enrichment_method": "",
       "enrichment_error": "HTTPError: HTTP Error 403: Forbidden",
-      "description_length": 0
-    },
-    {
-      "id": "",
-      "title": "Senior Kernel Support Engineer (remote work)",
-      "company": "TuxCare",
-      "url": "https://jobs.workable.com/view/jh9SyUHb8mxxeT851Avc9q/senior-kernel-support-engineer-(remote-work)-in-s%C3%A3o-paulo-at-tuxcare",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "São Paulo",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-11-04T11:08:01+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Outros"
-      ],
-      "contract_types": [
-        "Full-time"
-      ],
-      "seniority": "Sênior/Especialista",
-      "published_at_br": "2026-11-04T08:08:01-03:00",
-      "coverage": 45,
-      "observed_fit": 98,
-      "fit_points": 44,
-      "covered_points": 45,
-      "score_method": "observed_evidence_v3",
-      "score": 85,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade: 9/10 (senioridade sênior/especialista)",
-        "remoto: 5/5",
-        "fit observado: 98% com ajuste de incerteza",
-        "cobertura da análise: 45%"
-      ],
-      "enrichment_attempts": 2,
-      "enrichment_status": "error",
-      "enrichment_method": "",
-      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
       "description_length": 0
     },
     {
@@ -976,49 +807,6 @@
     },
     {
       "id": "",
-      "title": "(English C1) Technical Support Consultant (Future Openings)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/bSMMcQLAqkn1jD1WhRbsRD/remote-(english-c1)-technical-support-consultant-(future-openings)-in-bras%C3%ADlia-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "Brasília",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-02T16:01:10+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-02T13:01:10-03:00",
-      "coverage": 35,
-      "observed_fit": 100,
-      "fit_points": 35,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 84,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 100% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ],
-      "enrichment_attempts": 2,
-      "enrichment_status": "error",
-      "enrichment_method": "",
-      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
-      "description_length": 0
-    },
-    {
-      "id": "",
       "title": "Analista de Suporte Operacional - Prazo determinado",
       "company": "Quero Passagem",
       "url": "https://queropassagem.inhire.app/vagas/38ba0d03-373d-4aac-b724-c2d649ecba72/analista-de-suporte-operacional-prazo-determinado",
@@ -1106,49 +894,6 @@
     },
     {
       "id": "",
-      "title": "ANALISTA DE SUPORTE TI I (NOTURNO/HOME OFFICE)",
-      "company": "Orizon",
-      "url": "https://orizon.inhire.app/vagas/cee24043-3323-49b2-a166-6b54ab7982b2/analista-de-suporte-ti-i-noturno-home-office",
-      "source": "inhire",
-      "work_model": "remote",
-      "city": "BR",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-11-19T15:34:10+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "CLT"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-11-19T12:34:10-03:00",
-      "coverage": 35,
-      "observed_fit": 100,
-      "fit_points": 35,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 84,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 100% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ],
-      "enrichment_attempts": 2,
-      "enrichment_status": "error",
-      "enrichment_method": "inhire-api",
-      "enrichment_error": "HTTPError: HTTP Error 404: Not Found; fallback: descrição útil não encontrada",
-      "description_length": 0
-    },
-    {
-      "id": "",
       "title": "[Suporte] Analista de Suporte Técnico Júnior | T-Cloud - Afirmativa para Pessoas com Deficiência",
       "company": "TOTVS",
       "url": "https://atracaodetalentos.totvs.app/vempratotvs/13196/suporte-analista-de-suporte-tecnico-junior-t-cloud-afirmativa-para-pessoas-com-deficiencia",
@@ -1158,7 +903,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-04",
+      "published_date": "2026-12-05",
       "description": "[Suporte] Analista de Suporte Técnico Júnior | T-Cloud - Afirmativa para Pessoas com Deficiência - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Júnior | T-Cloud - Afirmativa para Pessoas com Deficiência [Suporte] Analista de Suporte Técnico Júnior | T-Cloud - Afirmativa para Pessoas com Deficiência TOTVS | São Paulo - SP | Remoto Atuar no primeiro nível de atendimento da operação Cloud IaaS, prestando suporte técnico a clientes internos e externos; Registrar, diagnosticar e resolver demandas de infraestrutura e conectividade, buscando a solução no primeiro contato e escalonando as equipes de especialistas quando exigir outras atuações, sempre em conformidade com o catálogo de serviços, normas de segurança, governança, prazos de SLA e metodologias de satisfação. Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Realizar o atendimento técnico a clientes internos e externos nos ambientes Cloud IaaS por meio dos canais operacionais, buscando resolver os chamados de infraestrutura no primeiro contato; Realizar reinicializações (reboot) de instâncias, VMs e serviços, aplicar ajustes simples de parâmetros e atuar em problemas do dia a dia; Triagem, Classificação e Governança de Chamados; Registrar solicitações e incidentes na ferramenta de chamados com todas as evidências técnicas necessárias, classificando categoria e prioridade conforme o processo, a matriz de prioridades e os prazos definidos; Monitoramento Proativo e Prevenção; Diagnosticar problemas no ambiente dos clientes de maneira proativa por meio de ferramentas de monitoramento, antecipando-se à demanda do cliente sempre que possível; Acompanhar a execução diária das rotinas de backup, identificando falhas e abrindo tratativas de correção imediatamente; Alertar a coordenação e liderança sobre potenciais riscos ou situações de crise nos clientes, registrando incidentes segundo o procedimento interno da área; Executar checklists operacionais e atividades preventivas da operação, registrando os resultados e tratando ou escalonando os desvios identificados; Troubleshooting de Conectividade, Redes e Sistemas; Diagnosticar e resolver problemas de conectividade, acesso à rede, VPN, lentidão e indisponibilidade de serviços, incluindo falhas de DNS, IP, portas e regras de firewall, links de internet, redes locais (LAN/WAN), acesso remoto e comunicação entre sistemas; Executar testes de diagnóstico de rede, como ping, traceroute, nslookup/dig, testes de porta (telnet/Test-NetConnection) e validações de rota; Analisar logs primários em Windows Server (Event Viewer, serviços, consumo de recursos) e Linux; Escalonamento Qualificado e Gestão do Conhecimento; Identificar a causa provável dos incidentes e escalonar para o N2 ou equipes responsáveis os casos não resolvidos dentro do tempo limite, registrando detalhadamente as ações executadas, evidências e resultados obtidos; Manter atualizados os procedimentos, registros técnicos, histórico dos atendimentos e a base de conhecimento, conforme a metodologia KCS para demandas recorrentes. Vivência com atendimento técnico, Service Desk, suporte de redes ou administração de ambientes de TI; Escolaridade: Ensino técnico ou superior (concluído ou em andamento) em Redes de Computadores, Tecnologia da Informação, Sistemas de Informação, Ciência da Computação ou áreas correlatas; Sistemas Operacionais: Conhecimento em administração de Windows Server (serviços, permissões, Event Viewer, análise de logs e troubleshooting de performance) e noções de Linux (acesso remoto via SSH e comandos básicos); Redes e Conectividade: Fundamentos de redes TCP/IP e conceitos de LAN, WAN, VLAN, DHCP, DNS, NAT e roteamento; noções de VPN, firewall e links de telecomunicações; diagnóstico de latência, perda de pacotes, indisponibilidade e comunicação entre sistemas; Banco de Dados: Conhecimento básico em SQL (consultas, joins, checagem de acessos e análise simples de lentidão); Nuvem e Monitoramento: Entendimento da infraestrutura em nuvem (escalabilidade, segurança e disponibilidade) e noções de ferramentas de monitoramento; Governança e Processos: Noções práticas de ITIL (Gestão de Incidentes, Requisições, Problemas e Mudanças), cultura KCS (Knowledge-Centered Service) e uso de ferramentas de chamados (Jira, Zendesk, ServiceNow ou similares); Métricas e SLA: Vivência no acompanhamento e cumprimento de SLAs, KPIs operacionais e pesquisas de satisfação. Certificações iniciais em nuvem (OCI Foundations, Azure Fundamentals ou AWS Cloud Practitioner) ou redes (CompTIA Network+, Cisco CCNA ou equivalentes); Vivência prática com ferramentas de monitoramento (Zabbix, Grafana, Datadog ou similares); Conhecimentos em Linux além do básico e em scripts simples de automação (PowerShell ou Bash); Espanhol intermediário. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Júnior | T-Cloud - Afirmativa para Pessoas com Deficiência TOTVS | São Paulo - SP | Remoto Descrição da vaga Atuar no primeiro nível de atendimento da operação Cloud IaaS, prestando suporte técnico a clientes internos e externos; Registrar, diagnosticar e resolver demandas de infraestrutura e conectividade, buscando a solução no primeiro contato e escalonando as equipes de especialistas quando exigir outras atuações, sempre em conformidade com o catálogo de serviços, normas de segurança, governança, prazos de SLA e metodologias de satisfação. Responsabilidades e atribuições Realizar o atendimento técnico a clientes internos e externos nos ambientes Cloud IaaS por meio dos canais operacionais, buscando resolver os chamados de infraestrutura no primeiro contato; Realizar reinicializações (reboot) de instâncias, VMs e serviços, aplicar ajustes simples de parâmetros e atuar em problemas do dia a dia; Triagem, Classificação e Governança de Chamados; Registrar solicitações e incidentes na ferramenta de chamados com todas as evidências técnicas necessárias, classificando categoria e prioridade conforme o processo, a matriz de prioridades e os prazos definidos; Monitoramento Proativo e Prevenção; Diagnosticar problemas no ambiente dos clientes de maneira proativa por meio de ferramentas de monitoramento, antecipando-se à demanda do cliente sempre que possível; Acompanhar a execução diária das rotinas de backup, identificando falhas e abrindo tratativas de correção imediatamente; Alertar a coordenação e liderança sobre potenciais riscos ou situações de crise nos clientes, registrando incidentes segundo o procedimento interno da área; Executar checklists operacionais e atividades preventivas da operação, registrando os resultados e tratando ou escalonando os desvios identificados; Troubleshooting de Conectividade, Redes e Sistemas; Diagnosticar e resolver problemas de conectividade, acesso à rede, VPN, lentidão e indisponibilidade de serviços, incluindo falhas de DNS, IP, portas e regras de firewall, links de internet, redes locais (LAN/WAN), acesso remoto e comunicação entre sistemas; Executar testes de diagnóstico de rede, como ping, traceroute, nslookup/dig, testes de porta (telnet/Test-NetConnection) e validações de rota; Analisar logs primários em Windows Server (Event Viewer, serviços, consumo de recursos) e Linux; Escalonamento Qualificado e Gestão do Conhecimento; Identificar a causa provável dos incidentes e escalonar para o N2 ou equipes responsáveis os casos não resolvidos dentro do tempo limite, registrando detalhadamente as ações executadas, evidências e resultados obtidos; Manter atualizados os procedimentos, registros técnicos, histórico dos atendimentos e a base de conhecimento, conforme a metodologia KCS para demandas recorrentes. Requisitos e qualificações Vivência com atendimento técnico, Service Desk, suporte de redes ou administração de ambientes de TI; Escolaridade: Ensino técnico ou superior (concluído ou em andamento) em Redes de Computadores, Tecnologia da Informação, Sistemas de Informação, Ciência da Computação ou áreas correlatas; Sistemas Operacionais: Conhecimento em administração de Windows Server (serviços, permissões, Event Viewer, análise de logs e troubleshooting de performance) e noções de Linux (acesso remoto via SSH e comandos básicos); Redes e Conectividade: Fundamentos de redes TCP/IP e conceitos de LAN, WAN, VLAN, DHCP, DNS, NAT e roteamento; noções de VPN, firewall e links de telecomunicações; diagnóstico de latência, perda de pacotes, indisponibilidade e comunicação entre sistemas; Banco de Dados: Conhecimento básico em SQL (consultas, joins, checagem de acessos e análise simples de lentidão); Nuvem e Monitoramento: Entendimento da infraestrutura em nuvem (escalabilidade, segurança e disponibilidade) e noções de ferramentas de monitoramento; Governança e Processos: Noções práticas de ITIL (Gestão de Incidentes, Requisições, Problemas e Mudanças), cultura KCS (Knowledge-Centered Service) e uso de ferramentas de chamados (Jira, Zendesk, ServiceNow ou similares); Métricas e SLA: Vivência no acompanhamento e cumprimento de SLAs, KPIs operacionais e pesquisas de satisfação. Requisitos desejáveis Certificações iniciais em nuvem (OCI Foundations, Azure Fundamentals ou AWS Cloud Practitioner) ou redes (CompTIA Network+, Cisco CCNA ou equivalentes); Vivência prática com ferramentas de monitoramento (Zabbix, Grafana, Datadog ou similares); Conhecimentos em Linux além do básico e em scripts simples de automação (PowerShell ou Bash); Espanhol intermediário. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -1168,7 +913,7 @@
         "CLT"
       ],
       "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-04T12:00:00-03:00",
+      "published_at_br": "2026-12-05T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 83,
       "fit_points": 83,
@@ -1274,49 +1019,6 @@
     },
     {
       "id": "",
-      "title": "Especialista de Suporte Técnico",
-      "company": "Barte",
-      "url": "https://barte.inhire.app/vagas/e098214c-973d-44f0-8fb7-0cf30389462c/especialista-de-suporte-tecnico",
-      "source": "inhire",
-      "work_model": "remote",
-      "city": "BR",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-11-30T20:07:08+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "PJ"
-      ],
-      "seniority": "Sênior/Especialista",
-      "published_at_br": "2026-11-30T17:07:08-03:00",
-      "coverage": 45,
-      "observed_fit": 91,
-      "fit_points": 41,
-      "covered_points": 45,
-      "score_method": "observed_evidence_v3",
-      "score": 82,
-      "reasons": [
-        "função: 27/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade: 9/10 (senioridade sênior/especialista)",
-        "remoto: 5/5",
-        "fit observado: 91% com ajuste de incerteza",
-        "cobertura da análise: 45%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "error",
-      "enrichment_method": "inhire-api",
-      "enrichment_error": "HTTPError: HTTP Error 404: Not Found; fallback: descrição útil não encontrada",
-      "description_length": 0
-    },
-    {
-      "id": "",
       "title": "[Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto)",
       "company": "TOTVS",
       "url": "https://atracaodetalentos.totvs.app/vempratotvs/13029/suporte-analista-de-suporte-tecnico-pleno-prime-datasul-remoto",
@@ -1326,7 +1028,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-04",
+      "published_date": "2026-12-05",
       "description": "[Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) TOTVS | Joinville - SC | Remoto O(a) Analista Prime tem como principal missão oferecer um atendimento de excelência aos clientes Prime Datasul, atuando de forma ágil, proativa e inovadora. Este profissional atuará diretamente nos módulos do ERP Datasul principalmente em Materiais, Manufatura, entre outros, garantindo conformidade com as novas exigências legais e eficiência nas entregas. Atua como a voz do cliente dentro da organização, sugerindo melhorias e influenciando positivamente a evolução dos produtos e serviços TOTVS. Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Realizar o atendimento aos clientes pelos canais oficiais TOTVS, esclarecendo dúvidas técnicas e funcionais de alta complexidade. Diagnosticar e resolver problemas relacionados aos sistemas TOTVS, assegurando a entrega com qualidade e dentro dos prazos. Prestar atendimento por meio de abertura de tickets, conforme os processos estabelecidos, garantindo aderência às metas da área. Fornecer atualizações periódicas ao cliente sobre o status de suas demandas, com clareza e precisão. Alertar a liderança/coordenação sobre incidentes críticos ou estagnados, após esgotadas as tentativas de solução. Apoiar e orientar analistas de níveis inferiores no diagnóstico e resolução de chamados complexos. Analisar causas raízes de incidentes recorrentes e propor ações corretivas e preventivas. Ser referência na negociação com o cliente em situações críticas ou delicadas. Manter relacionamento estreito com áreas internas como Produto, Desenvolvimento e Consultoria para resoluções definitivas. Participar ativamente de projetos de melhoria contínua, propondo soluções para otimização de processos. Elaborar, revisar e manter atualizada a documentação técnica e a base de conhecimento (FAQs, soluções). Contribuir para os indicadores da área (produtividade, satisfação do cliente, qualidade de atendimento). Atuar preventivamente em potenciais riscos ou crises junto a clientes estratégicos. Realizar consultorias de suporte ou técnicas conforme necessidade do cliente ou da TOTVS.Elaborar e revisar documentações técnicas e base de conhecimento interna. Participar de projetos de melhoria contínua, propondo soluções para aumentar a eficiência do suporte. Garantir alto nível de satisfação do cliente, prezando pela qualidade e empatia no atendimento. Ensino superior completo ou cursando em: Tecnologia da Informação, Sistemas de Informação ou áreas correlatas. Experiência funcional com ERP TOTVS Datasul, com foco nos módulos do ERP Datasul (Materiais, Manufatura, entre outros ) Capacidade de realizar parametrizações, análise de processos, sugestões de melhorias e suporte funcional sistêmico. Experiência anterior com atendimento ao cliente técnico e funcional, preferencialmente em ambiente de suporte ou consultoria. Conhecimento em SQL (básico/intermediário) Familiaridade com TOTVS SmartClient Noções de lógica de programação Conhecimento em linguagens de desenvolvimento (HTML, mobile, Progress) Experiência em projetos de implantação ou migração de ERP Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) TOTVS | Joinville - SC | Remoto Descrição da vaga O(a) Analista Prime tem como principal missão oferecer um atendimento de excelência aos clientes Prime Datasul, atuando de forma ágil, proativa e inovadora. Este profissional atuará diretamente nos módulos do ERP Datasul principalmente em Materiais, Manufatura, entre outros, garantindo conformidade com as novas exigências legais e eficiência nas entregas. Atua como a voz do cliente dentro da organização, sugerindo melhorias e influenciando positivamente a evolução dos produtos e serviços TOTVS. Responsabilidades e atribuições Realizar o atendimento aos clientes pelos canais oficiais TOTVS, esclarecendo dúvidas técnicas e funcionais de alta complexidade. Diagnosticar e resolver problemas relacionados aos sistemas TOTVS, assegurando a entrega com qualidade e dentro dos prazos. Prestar atendimento por meio de abertura de tickets, conforme os processos estabelecidos, garantindo aderência às metas da área. Fornecer atualizações periódicas ao cliente sobre o status de suas demandas, com clareza e precisão. Alertar a liderança/coordenação sobre incidentes críticos ou estagnados, após esgotadas as tentativas de solução. Apoiar e orientar analistas de níveis inferiores no diagnóstico e resolução de chamados complexos. Analisar causas raízes de incidentes recorrentes e propor ações corretivas e preventivas. Ser referência na negociação com o cliente em situações críticas ou delicadas. Manter relacionamento estreito com áreas internas como Produto, Desenvolvimento e Consultoria para resoluções definitivas. Participar ativamente de projetos de melhoria contínua, propondo soluções para otimização de processos. Elaborar, revisar e manter atualizada a documentação técnica e a base de conhecimento (FAQs, soluções). Contribuir para os indicadores da área (produtividade, satisfação do cliente, qualidade de atendimento). Atuar preventivamente em potenciais riscos ou crises junto a clientes estratégicos. Realizar consultorias de suporte ou técnicas conforme necessidade do cliente ou da TOTVS.Elaborar e revisar documentações técnicas e base de conhecimento interna. Participar de projetos de melhoria contínua, propondo soluções para aumentar a eficiência do suporte. Garantir alto nível de satisfação do cliente, prezando pela qualidade e empatia no atendimento. Requisitos e qualificações Ensino superior completo ou cursando em: Tecnologia da Informação, Sistemas de Informação ou áreas correlatas. Experiência funcional com ERP TOTVS Datasul, com foco nos módulos do ERP Datasul (Materiais, Manufatura, entre outros ) Capacidade de realizar parametrizações, análise de processos, sugestões de melhorias e suporte funcional sistêmico. Experiência anterior com atendimento ao cliente técnico e funcional, preferencialmente em ambiente de suporte ou consultoria. Requisitos desejáveis Conhecimento em SQL (básico/intermediário) Familiaridade com TOTVS SmartClient Noções de lógica de programação Conhecimento em linguagens de desenvolvimento (HTML, mobile, Progress) Experiência em projetos de implantação ou migração de ERP Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -1336,7 +1038,7 @@
         "CLT"
       ],
       "seniority": "Pleno",
-      "published_at_br": "2026-12-04T12:00:00-03:00",
+      "published_at_br": "2026-12-05T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 81,
       "fit_points": 81,
@@ -1535,7 +1237,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-04",
+      "published_date": "2026-12-05",
       "description": "[Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) [Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) TOTVS | São Paulo - SP | Remoto Vaga afirmativa PcD Prestar serviços de sustentação aos nossos clientes, provendo soluções com empatia e pro atividade segundo nossa metodologia de processos. Garantir a satisfação dos clientes com os produtos e serviços TOTVS. Faixa salarial A combinar Regime de contratação CLT Benefícios Universidade em Rede TOTVS, uma universidade Corporativa com conteúdos e certificações gratuitos para cada pessoa colaboradora; Programa +Saudáveis, que cuida de cada TOTVER com assessoria e ações voltadas para o bem estar em corpo, mente e finanças pessoais; Programa +Vantagens, a maior rede de descontos da América Latina, exclusivos para nossas pessoas colaboradoras; Programa + Cuidado, programa de apoio pessoal para pessoas colaboradoras e familiares, com orientações em diversas especialidades como: psicologia, serviço social, pet consultoria... Einstein Conecta, benefício de orientação médica online pelos médicos do Hospital Israelita Albert Einstein, totalmente gratuito; Plano de saúde e odontológico; Vale refeição e / ou alimentação; Vale transporte e fretados em algumas estações do metrô; Licença maternidade e paternidade estendida; Espaço de lactário; Bicicletário; Vestiário; Seguro de vida; Auxílio creche; Previdência privada; Escritório que estimula a criatividade e produtividade com ambientes para lanches, salas de jogos, mesas de bilhar e poltronas para relaxar; Gympass. Realizar atividades de alta complexidade em quaisquer etapas da prestação do serviço de Suporte; Conduzir tecnicamente os serviços de sustentação. Garantir a viabilidade técnica da solução e identificar os riscos durante a execução do serviço; Conduzir tecnicamente os atendimentos em que atua, garantindo a viabilidade técnica da solução e identificando os riscos durante a execução do serviço; Multiplicar o conhecimento técnico necessário para os demais Assistentes/Técnicos e Analistas da equipe em reuniões, treinamentos, capacitações e outros; Analisar e identificar problemas (tickets, projeto, produto, processo, capacitação etc.) de maior complexidade e direcionar plano de ação para as áreas responsáveis e/ou para sua Coordenação; Realizar o atendimento aos clientes por meio dos canais TOTVS, esclarecendo dúvidas sobre assuntos de alta complexidade referentes ao sistema. Registrar sugestões e incidentes; Prestar o atendimento por meio de canais de abertura de tickets, de acordo com o processo definido procurando sanar questões e cumprir metas estabelecidas; Registrar a solicitação do cliente no sistema, com todas as evidências (tickets abertos) de detalhamento necessárias para todos os impactados; Posicionar a liderança sobre as solicitações ou incidentes que não forem evoluídos após o esgotamento das possibilidades de solução dentro do tempo estimado pela Coordenação da área; Contribuir tanto para o cumprimento dos indicadores individuais (produtividade, pesquisa de satisfação e outros), quanto para o resultado e as metas da área; Diagnosticar as necessidades da área para identificar e sugerir melhorias e/ou inovações nos processos/metodologias; Analisar as necessidades do cliente para identificar oportunidades e oferecer novos serviços da área; Participar de comunidades, fóruns técnicos e canais de comunicação do segmento. Acompanhar as documentações e apoiar nos retornos e soluções para clientes internos e externos; Contribuir de forma efetiva para a melhoria dos processos, sendo referência para o time; Apontar diariamente as ordens de serviço nos projetos em que atuou; Registrar todas as interações realizadas durante o atendimento das demandas em sistemas de chamado, e-mails, documentações específicas e demais canais utilizados no atendimento. Área: Tecnologia da Informação / Sistema Protheus Foco: Backoffice (Materiais, Custos, Faturamento) e Desenvolvimento ADVPL Conhecimentos específicos: Prestar suporte técnico de nível avançado aos usuários dos módulos de Backoffice, Materiais Conhecimento intermediário ou avançado em Controladoria. Conhecimento intermediário ou avançado em lógica de programação, ADVPL e instruções de SQL. Domínio das regras de negócio de acordo com a área de atuação; Mapear processos de negócio e propor melhorias tecnológicas para redução de chamados e automação de tarefas. Documentar processos técnicos e apoiar na mentoria de analistas de níveis inferiores Disponibilidade para atuar em horário NOTURNO, de segunda a sexta (20h até as 06h) Certificação Desejável: Nos módulos/produtos de atuação e em Metodologia ITIL, Scrum, Kanban etc. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) TOTVS | São Paulo - SP | Remoto Vaga afirmativa PcD Descrição da vaga Prestar serviços de sustentação aos nossos clientes, provendo soluções com empatia e pro atividade segundo nossa metodologia de processos. Garantir a satisfação dos clientes com os produtos e serviços TOTVS. Responsabilidades e atribuições Realizar atividades de alta complexidade em quaisquer etapas da prestação do serviço de Suporte; Conduzir tecnicamente os serviços de sustentação. Garantir a viabilidade técnica da solução e identificar os riscos durante a execução do serviço; Conduzir tecnicamente os atendimentos em que atua, garantindo a viabilidade técnica da solução e identificando os riscos durante a execução do serviço; Multiplicar o conhecimento técnico necessário para os demais Assistentes/Técnicos e Analistas da equipe em reuniões, treinamentos, capacitações e outros; Analisar e identificar problemas (tickets, projeto, produto, processo, capacitação etc.) de maior complexidade e direcionar plano de ação para as áreas responsáveis e/ou para sua Coordenação; Realizar o atendimento aos clientes por meio dos canais TOTVS, esclarecendo dúvidas sobre assuntos de alta complexidade referentes ao sistema. Registrar sugestões e incidentes; Prestar o atendimento por meio de canais de abertura de tickets, de acordo com o processo definido procurando sanar questões e cumprir metas estabelecidas; Registrar a solicitação do cliente no sistema, com todas as evidências (tickets abertos) de detalhamento necessárias para todos os impactados; Posicionar a liderança sobre as solicitações ou incidentes que não forem evoluídos após o esgotamento das possibilidades de solução dentro do tempo estimado pela Coordenação da área; Contribuir tanto para o cumprimento dos indicadores individuais (produtividade, pesquisa de satisfação e outros), quanto para o resultado e as metas da área; Diagnosticar as necessidades da área para identificar e sugerir melhorias e/ou inovações nos processos/metodologias; Analisar as necessidades do cliente para identificar oportunidades e oferecer novos serviços da área; Participar de comunidades, fóruns técnicos e canais de comunicação do segmento. Acompanhar as documentações e apoiar nos retornos e soluções para clientes internos e externos; Contribuir de forma efetiva para a melhoria dos processos, sendo referência para o time; Apontar diariamente as ordens de serviço nos projetos em que atuou; Registrar todas as interações realizadas durante o atendimento das demandas em sistemas de chamado, e-mails, documentações específicas e demais canais utilizados no atendimento. Requisitos e qualificações Área: Tecnologia da Informação / Sistema Protheus Foco: Backoffice (Materiais, Custos, Faturamento) e Desenvolvimento ADVPL Conhecimentos específicos: Prestar suporte técnico de nível avançado aos usuários dos módulos de Backoffice, Materiais Conhecimento intermediário ou avançado em Controladoria. Conhecimento intermediário ou avançado em lógica de programação, ADVPL e instruções de SQL. Domínio das regras de negócio de acordo com a área de atuação; Mapear processos de negócio e propor melhorias tecnológicas para redução de chamados e automação de tarefas. Documentar processos técnicos e apoiar na mentoria de analistas de níveis inferiores Disponibilidade para atuar em horário NOTURNO, de segunda a sexta (20h até as 06h) Requisitos desejáveis Certificação Desejável: Nos módulos/produtos de atuação e em Metodologia ITIL, Scrum, Kanban etc. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Universidade em Rede TOTVS, uma universidade Corporativa com conteúdos e certificações gratuitos para cada pessoa colaboradora; Programa +Saudáveis, que cuida de cada TOTVER com assessoria e ações voltadas para o bem estar em corpo, mente e finanças pessoais; Programa +Vantagens, a maior rede de descontos da América Latina, exclusivos para nossas pessoas colaboradoras; Programa + Cuidado, programa de apoio pessoal para pessoas colaboradoras e familiares, com orientações em diversas especialidades como: psicologia, serviço social, pet consultoria... Einstein Conecta, benefício de orientação médica online pelos médicos do Hospital Israelita Albert Einstein, totalmente gratuito; Plano de saúde e odontológico; Vale refeição e / ou alimentação; Vale transporte e fretados em algumas estações do metrô; Licença maternidade e paternidade estendida; Espaço de lactário; Bicicletário; Vestiário; Seguro de vida; Auxílio creche; Previdência privada; Escritório que estimula a criatividade e produtividade com ambientes para lanches, salas de jogos, mesas de bilhar e poltronas para relaxar; Gympass. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -1545,7 +1247,7 @@
         "CLT"
       ],
       "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-04T12:00:00-03:00",
+      "published_at_br": "2026-12-05T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 77,
       "fit_points": 77,
@@ -1688,7 +1390,12 @@
         "remoto: 5/5",
         "fit observado: 76% com ajuste de incerteza",
         "cobertura da análise: 50%"
-      ]
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "error",
+      "enrichment_method": "",
+      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
+      "description_length": 0
     },
     {
       "id": "",
@@ -1726,7 +1433,12 @@
         "remoto: 5/5",
         "fit observado: 76% com ajuste de incerteza",
         "cobertura da análise: 50%"
-      ]
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "error",
+      "enrichment_method": "",
+      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
+      "description_length": 0
     },
     {
       "id": "",
@@ -1764,308 +1476,12 @@
         "remoto: 5/5",
         "fit observado: 76% com ajuste de incerteza",
         "cobertura da análise: 50%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "Analista de Suporte N1 e N2 |PRINCIPIA -  Linhares - ES",
-      "company": "Principia",
-      "url": "https://jobs.quickin.io/principiaskin/jobs/6af3489fcf99270012bcb8f7",
-      "source": "principiaskin",
-      "work_model": "remote",
-      "city": "Linhares",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-11-10T16:38:55+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
       ],
-      "contract_types": [
-        "CLT"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-11-10T13:38:55-03:00",
-      "coverage": 43,
-      "observed_fit": 100,
-      "fit_points": 43,
-      "covered_points": 43,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 8/8 (N2/L2)",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 100% com ajuste de incerteza",
-        "-10: posição N1",
-        "cobertura da análise: 43%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "(Fluent English) Customer Support Consultant (Remote)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/a1wWZdEpvZMWixdzgRQUKi/(fluent-english)-customer-support-consultant-(remote)-in-curitiba-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "Curitiba",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-04T09:37:04+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-04T06:37:04-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "(Fluent English) Customer Support Consultant (Remote)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/fHcxqg3BiRsNmwSbmcLpBa/(fluent-english)-customer-support-consultant-(remote)-in-rio-de-janeiro-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "Rio de Janeiro",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-04T09:37:04+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-04T06:37:04-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "(Fluent English) Customer Support Consultant (Remote)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/2RFMmWbTpyftjkPQys8Jpn/(fluent-english)-customer-support-consultant-(remote)-in-s%C3%A3o-paulo-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "São Paulo",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-04T09:37:03+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-04T06:37:03-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "Analista de Service Desk",
-      "company": "Stefanini Group",
-      "url": "https://stefanini.gupy.io/job/eyJqb2JJZCI6MTI5ODAyNzMsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate",
-      "source": "gupy",
-      "work_model": "remote",
-      "city": "",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-03T14:18:37+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-03T11:18:37-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "Agente de Service Desk",
-      "company": "SONDA",
-      "url": "https://carrera.sonda.com/job/Sitio-Pau-Brasil-Agente-de-Service-Desk-S%C3%A3o/1454844100/",
-      "source": "sonda",
-      "work_model": "remote",
-      "city": "Sitio Pau-Brasil",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-01",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-01T12:00:00-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "(English C1) Customer Support Consultant (LATAM, remote)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/kfhxZWjMSRz4Z3z8TZ8zqT/(english-c1)-customer-support-consultant-(latam%2C-remote)-in-s%C3%A3o-paulo-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "São Paulo",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-01T09:29:47+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-01T06:29:47-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "(English C1) Customer Support Consultant (LATAM, remote)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/x1f1dniGoPPVDyoevHFmQd/(english-c1)-customer-support-consultant-(latam%2C-remote)-in-florian%C3%B3polis-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "Florianópolis",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-01T08:22:02+00:00",
-      "description": "",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-01T05:22:02-03:00",
-      "coverage": 35,
-      "observed_fit": 77,
-      "fit_points": 27,
-      "covered_points": 35,
-      "score_method": "observed_evidence_v3",
-      "score": 76,
-      "reasons": [
-        "função: 22/30",
-        "competências técnicas sem dados suficientes — não penalizadas",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 77% com ajuste de incerteza",
-        "cobertura da análise: 35%"
-      ]
+      "enrichment_attempts": 1,
+      "enrichment_status": "error",
+      "enrichment_method": "",
+      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
+      "description_length": 0
     },
     {
       "id": "",
@@ -2703,46 +2119,6 @@
       "enrichment_method": "html-text",
       "enrichment_error": "",
       "description_length": 11588
-    },
-    {
-      "id": "",
-      "title": "Analista de Suporte - JR",
-      "company": "Gera Sales Ecosystem",
-      "url": "https://gera.gupy.io/job/eyJqb2JJZCI6MTI2ODMwOTksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate",
-      "source": "gupy",
-      "work_model": "remote",
-      "city": "",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-10-06T13:56:24+00:00",
-      "description": "Página da Vaga | Analista de Suporte - JR Pular para o conteúdo principal Ir para a página da empresa Candidatar-se Analista de Suporte - JR Copiar link Compartilhar vaga Ir para candidatura Descrição da vaga SEU DESAFIO COMO #GTeam Buscamos uma pessoa para atuar como Analista de Suporte – JR, sendo responsável pelo atendimento inicial aos clientes, identificação e resolução de incidentes garantindo agilidade, qualidade e cumprimento dos níveis de atendimento estabelecidos. Responsabilidades e atribuições NO DIA A DIA VOCÊ VAI Identificar, analisar e apoiar na resolução de alertas descalibrados; Garantir a correta associação dos incidentes procedentes, assegurando a qualidade dos registros; Realizar a triagem, classificação e atualização dos status dos tickets de acordo com os processos estabelecidos; Resolver de forma assertiva incidentes, realizando os devidos escalonamentos quando necessário; Realizar atendimentos seguindo os processos, padrões e procedimentos definidos pela área; Garantir o cumprimento dos SLAs acordados com os clientes; Participar de reuniões com clientes externos, compreendendo o cenário apresentado e propondo soluções adequadas; Consultar referências e áreas internas para embasar as propostas de solução direcionadas aos clientes; Conduzir reuniões de gestão de crise (War Room) e realizar os acionamentos e escalonamentos necessários; Manter-se atualizado sobre novas funcionalidades e evoluções do produto; Contribuir para a atualização e evolução contínua da base de conhecimento da área de Suporte; Atuar de forma colaborativa com as demais equipes, contribuindo para a resolução das demandas e melhoria contínua do atendimento. Requisitos e qualificações PARA CHAMAR A VAGA DE SUA, VOCÊ PRECISA Experiência ou conhecimento em ferramentas de atendimento e gestão de chamados, como GLPI, ServiceNow, Jira, Qualitor, Remedy ou similares; Experiência com ferramentas de monitoração, como Zabbix, Dynatrace, New Relic ou similares; Experiência com atendimento de primeiro nível (N1); Experiência com atendimento telefônico; Boa comunicação oral e escrita; Capacidade de compreender e interpretar o impacto das ocorrências para o cliente; Senso de urgência e capacidade de priorização; Perfil analítico, organizado e orientado à resolução de problemas; SERÁ UM DIFERENCIAL Vivência em ambientes de Suporte, Operações ou Tecnologia; Conhecimento de conceitos de ITIL, gestão de incidentes e SLAs; Experiência em atendimento a clientes em ambientes críticos ou de alta disponibilidade. Informações adicionais Nosso Jeito de Ser e Fazer Na Gera você é protagonista! É sobre ser responsável com você, seu time, seu cliente e sua empresa. Benefícios #GTeam · Vale-refeição de R$ 37,00 por dia útil no Cartão Caju; · Assistência médica da Sulamérica; · Assistência odontológica da Porto Seguro; · Seguro de Vida; · Auxílio-creche para filh@s até 05 anos; · Home-office com idas eventuais ao escritório, se necessário; · Auxílio home-office de R$ 160,00/mensais; · Carreira em Y e plano de desenvolvimento individual; · Bolsa para idiomas; · Bolsa de estudos para curta e longa duração; · Day off no seu aniversário ~ tire o dia para comemorar =D · PLR; · Horário flexível. · Ambiente descontraído – mesmo remotamente, e que permite inovação ;) Etapas do processo Etapa 1: Cadastro Cadastro Etapa 2: ENTREVISTA COM PESSOAS E CULTURA ENTREVISTA COM PESSOAS E CULTURA Etapa 3: ENTREVISTA COM GESTOR ENTREVISTA COM GESTOR Etapa 4: COMITÊ DE SELEÇÃO COMITÊ DE SELEÇÃO Etapa 5: CONTRATAÇÃO CONTRATAÇÃO Etapa 6: Contratação Contratação Somos um Sales Ecosystem movido por pessoas que amam tecnologia A Gera nasceu em 2005 com uma ideia clara: usar tecnologia para gerar novos negócios, novas conexões e novas formas de resolver desafios comerciais. Desde então, nossa história vem sendo construída por pessoas que acreditam em evolução contínua, inovação, colaboração e relações de confiança. Em mais de duas décadas de trajetória, crescemos, ampliamos nossa atuação, evoluímos nossa marca e fortalecemos nosso papel como um ecossistema de soluções para vendas, canais, relacionamento e operação comercial. Hoje, somos um Sales Ecosystem . Isso significa que conectamos tecnologia, produto, negócio e experiência para ajudar empresas a vender melhor, operar melhor e se relacionar melhor com seus clientes. Mas a nossa história não é feita apenas de produtos, clientes ou tecnologia. Ela é feita de pessoas. Pessoas que constroem, aprendem, compartilham, evoluem e deixam sua marca todos os dias. Em 2026, celebramos 21 anos de Gera com #orgulho dessa trajetória e com a certeza de que ainda estamos em constante construção. Por aqui, evolução faz parte do nosso DNA. Somos, e seguimos sendo, Work In Progress Compartilhar vaga Siga-nos e conheça nosso dia a dia Website LinkedIn Instagram Glassdoor Candidatar-se Copiar link Candidatar-se Powered by Gupy 2026. Todos os direitos reservados.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-10-06T10:56:24-03:00",
-      "coverage": 100,
-      "observed_fit": 70,
-      "fit_points": 70,
-      "covered_points": 100,
-      "score_method": "observed_evidence_v3",
-      "score": 70,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 14/40 (Incidentes/RCA/ITIL, Pagamentos e cartões)",
-        "segmento: 15/15 (financeiro/pagamentos)",
-        "senioridade: 6/10 (senioridade júnior)",
-        "remoto: 5/5",
-        "cobertura da análise: 100%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "html-text",
-      "enrichment_error": "",
-      "description_length": 4920
     },
     {
       "id": "",
@@ -3391,7 +2767,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-04",
+      "published_date": "2026-12-05",
       "description": "[Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) [Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) TOTVS | Remoto Vaga afirmativa PcD Buscamos um(a) profissional para integrar nosso time de suporte e atendimento ao cliente, atuando diretamente na resolução de dúvidas e incidentes operacionais do sistema Totvs Moda , com foco específico nos processos e regras do Módulo Financeiro Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Prestar suporte consultivo e técnico aos clientes nos canais de atendimento (Zendesk, WhatsApp e Telefone); Atuar no diagnóstico e resolução de dúvidas operacionais e mensagens de erro do Totvs Moda (Módulo Financeiro); Realizar testes, validações e simulações em ambiente de homologação/treinamento para reproduzir cenários reportados pelos usuários; Elaborar e atualizar artigos para a base de conhecimento (FAQ/manuais) com instruções de passo a passo; Acompanhar chamados até a validação final da solução pelo cliente. Ensino Superior completo ou em andamento em Administração, Ciências Contábeis, Sistemas de Informação, Gestão Financeira ou áreas afins; Conhecimento prévio em rotinas e regras de negócio financeiras; Boa afinidade com tecnologia, sistemas de gestão e facilidade para aprender novos softwares; Excelente comunicação escrita e verbal, além de postura empática no relacionamento com o cliente. Diferencial conhecimento no Totvs Moda (Virtual Age) ou atuação na área Financeira. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) TOTVS | Remoto Vaga afirmativa PcD Descrição da vaga Buscamos um(a) profissional para integrar nosso time de suporte e atendimento ao cliente, atuando diretamente na resolução de dúvidas e incidentes operacionais do sistema Totvs Moda , com foco específico nos processos e regras do Módulo Financeiro Responsabilidades e atribuições Prestar suporte consultivo e técnico aos clientes nos canais de atendimento (Zendesk, WhatsApp e Telefone); Atuar no diagnóstico e resolução de dúvidas operacionais e mensagens de erro do Totvs Moda (Módulo Financeiro); Realizar testes, validações e simulações em ambiente de homologação/treinamento para reproduzir cenários reportados pelos usuários; Elaborar e atualizar artigos para a base de conhecimento (FAQ/manuais) com instruções de passo a passo; Acompanhar chamados até a validação final da solução pelo cliente. Requisitos e qualificações Ensino Superior completo ou em andamento em Administração, Ciências Contábeis, Sistemas de Informação, Gestão Financeira ou áreas afins; Conhecimento prévio em rotinas e regras de negócio financeiras; Boa afinidade com tecnologia, sistemas de gestão e facilidade para aprender novos softwares; Excelente comunicação escrita e verbal, além de postura empática no relacionamento com o cliente. Requisitos desejáveis Diferencial conhecimento no Totvs Moda (Virtual Age) ou atuação na área Financeira. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -3401,7 +2777,7 @@
         "CLT"
       ],
       "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-04T12:00:00-03:00",
+      "published_at_br": "2026-12-05T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 62,
       "fit_points": 62,
@@ -3751,6 +3127,135 @@
     },
     {
       "id": "",
+      "title": "(Fluent English) Customer Support Consultant (Remote)",
+      "company": "SupportYourApp",
+      "url": "https://jobs.workable.com/view/a1wWZdEpvZMWixdzgRQUKi/(fluent-english)-customer-support-consultant-(remote)-in-curitiba-at-supportyourapp",
+      "source": "workable_brazil",
+      "work_model": "remote",
+      "city": "Curitiba",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-04T09:37:04+00:00",
+      "description": "Who are we? SupportYourApp is a global Intelligent Support-as-a-Service leader, partnering with tech companies and industry leaders like MasterCard, Calm and MacPaw in 30+ countries since 2010 to deliver secure customer and technical support. We operate globally, supporting clients in 60 languages across diverse industries. So what if you had a chance to be a part of the world’s leading SaaS, software, or hardware solutions? Join our community as a Customer Support Consultant today and thrive in a multicultural and multilingual environment while enjoying your home office. Unlock your potential by mastering new skills and achieving challenging goals in cooperation with our People First management approach. Excited? Let’s see what it takes. What you will do: Resolve customer tickets and respond to user inquiries via email, chat and incoming calls; Clear ticket backlogs efficiently while maintaining high-quality responses; Troubleshoot user issues, identify their causes and find effective solutions; Build strong and lasting customer relationships; Handle sensitive customer data with care and security; Maintain deep understanding of client solutions and meet KPIs; Keep up with evolving tools and technology; Communicate with developers and cross-functional specialists. What you need to succeed in this role: Excellent English skills (C1 for both spoken and written); Proficiency with Google Workspace (Gmail, Docs, Sheets, Drive); Strong troubleshooting skills, with the ability to identify issues and find effective solutions; At least 6 months of experience in a customer support role; Analytical mindset and the ability to interpret information to make sound decisions; Comfort handling incoming phone calls; Personal laptop or computer (Mac: minimum M1/Intel i7 7+ Gen; Windows: Ryzen 3+ Gen 3100+/Intel i5+ Gen 8+ & least 8Gb of RAM) and a stable internet connection (minimum 50 Mbps–download and 40 Mbps–upload). Will be a great plus: CRM experience, preferably with Freshdesk; Previous experience providing support via email, chat or phone; Good general computer skills; Strong attention to detail; A team player with a positive, proactive approach. Benefits: Fixed schedule: Wednesday–Sunday, 2 PM–10 PM (GMT-3); Opportunity to cooperate fully remotely; Inclusive international environment; Compensation in USD; Rewards for referring friends; Balance between project workload and personal time, but also – internal health policy; Responsive leadership interested in your growth and long-lasting cooperation; Greenhouse conditions for self-development; A culture built on trust, with no time-tracking requirements. *The items listed in this section may vary depending on the terms of your engagement. Certain benefits and conditions typically apply to employees; independent contractors may not be eligible for all of these. The specific terms, including compensation, benefits, and work conditions, will be clearly defined in your agreement if selected. You can learn more about the company and its culture by visiting our official website and social pages on Facebook, Instagram, and LinkedIn. So if you're a proactive Support Specialist who thrives on solving problems, ensuring customer satisfaction, and delivering outstanding service, don't miss this opportunity and send us your CV in English to collaborate with us! Over 1500+ specialists who already deliver exceptional customer experiences collaborating with SupportYourApp. Know someone perfect for the role? Refer them and get rewarded! We adhere to the principles of equal treatment of candidates and prohibit discrimination on any grounds protected by law. Your personal data will be processed as described in the SupportYourApp Candidate Privacy Notice.",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "Contract"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-04T06:37:04-03:00",
+      "coverage": 90,
+      "observed_fit": 56,
+      "fit_points": 50,
+      "covered_points": 90,
+      "score_method": "observed_evidence_v3",
+      "score": 58,
+      "reasons": [
+        "função: 22/30",
+        "competências observadas: 12/40 (Observabilidade e logs, Incidentes/RCA/ITIL)",
+        "segmento: 11/15 (tecnologia/SaaS)",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 56% com ajuste de incerteza",
+        "cobertura da análise: 90%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 3741
+    },
+    {
+      "id": "",
+      "title": "(Fluent English) Customer Support Consultant (Remote)",
+      "company": "SupportYourApp",
+      "url": "https://jobs.workable.com/view/fHcxqg3BiRsNmwSbmcLpBa/(fluent-english)-customer-support-consultant-(remote)-in-rio-de-janeiro-at-supportyourapp",
+      "source": "workable_brazil",
+      "work_model": "remote",
+      "city": "Rio de Janeiro",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-04T09:37:04+00:00",
+      "description": "Who are we? SupportYourApp is a global Intelligent Support-as-a-Service leader, partnering with tech companies and industry leaders like MasterCard, Calm and MacPaw in 30+ countries since 2010 to deliver secure customer and technical support. We operate globally, supporting clients in 60 languages across diverse industries. So what if you had a chance to be a part of the world’s leading SaaS, software, or hardware solutions? Join our community as a Customer Support Consultant today and thrive in a multicultural and multilingual environment while enjoying your home office. Unlock your potential by mastering new skills and achieving challenging goals in cooperation with our People First management approach. Excited? Let’s see what it takes. What you will do: Resolve customer tickets and respond to user inquiries via email, chat and incoming calls; Clear ticket backlogs efficiently while maintaining high-quality responses; Troubleshoot user issues, identify their causes and find effective solutions; Build strong and lasting customer relationships; Handle sensitive customer data with care and security; Maintain deep understanding of client solutions and meet KPIs; Keep up with evolving tools and technology; Communicate with developers and cross-functional specialists. What you need to succeed in this role: Excellent English skills (C1 for both spoken and written); Proficiency with Google Workspace (Gmail, Docs, Sheets, Drive); Strong troubleshooting skills, with the ability to identify issues and find effective solutions; At least 6 months of experience in a customer support role; Analytical mindset and the ability to interpret information to make sound decisions; Comfort handling incoming phone calls; Personal laptop or computer (Mac: minimum M1/Intel i7 7+ Gen; Windows: Ryzen 3+ Gen 3100+/Intel i5+ Gen 8+ & least 8Gb of RAM) and a stable internet connection (minimum 50 Mbps–download and 40 Mbps–upload). Will be a great plus: CRM experience, preferably with Freshdesk; Previous experience providing support via email, chat or phone; Good general computer skills; Strong attention to detail; A team player with a positive, proactive approach. Benefits: Fixed schedule: Wednesday–Sunday, 2 PM–10 PM (GMT-3); Opportunity to cooperate fully remotely; Inclusive international environment; Compensation in USD; Rewards for referring friends; Balance between project workload and personal time, but also – internal health policy; Responsive leadership interested in your growth and long-lasting cooperation; Greenhouse conditions for self-development; A culture built on trust, with no time-tracking requirements. *The items listed in this section may vary depending on the terms of your engagement. Certain benefits and conditions typically apply to employees; independent contractors may not be eligible for all of these. The specific terms, including compensation, benefits, and work conditions, will be clearly defined in your agreement if selected. You can learn more about the company and its culture by visiting our official website and social pages on Facebook, Instagram, and LinkedIn. So if you're a proactive Support Specialist who thrives on solving problems, ensuring customer satisfaction, and delivering outstanding service, don't miss this opportunity and send us your CV in English to collaborate with us! Over 1500+ specialists who already deliver exceptional customer experiences collaborating with SupportYourApp. Know someone perfect for the role? Refer them and get rewarded! We adhere to the principles of equal treatment of candidates and prohibit discrimination on any grounds protected by law. Your personal data will be processed as described in the SupportYourApp Candidate Privacy Notice.",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "Contract"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-04T06:37:04-03:00",
+      "coverage": 90,
+      "observed_fit": 56,
+      "fit_points": 50,
+      "covered_points": 90,
+      "score_method": "observed_evidence_v3",
+      "score": 58,
+      "reasons": [
+        "função: 22/30",
+        "competências observadas: 12/40 (Observabilidade e logs, Incidentes/RCA/ITIL)",
+        "segmento: 11/15 (tecnologia/SaaS)",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 56% com ajuste de incerteza",
+        "cobertura da análise: 90%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 3741
+    },
+    {
+      "id": "",
+      "title": "(Fluent English) Customer Support Consultant (Remote)",
+      "company": "SupportYourApp",
+      "url": "https://jobs.workable.com/view/2RFMmWbTpyftjkPQys8Jpn/(fluent-english)-customer-support-consultant-(remote)-in-s%C3%A3o-paulo-at-supportyourapp",
+      "source": "workable_brazil",
+      "work_model": "remote",
+      "city": "São Paulo",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-04T09:37:03+00:00",
+      "description": "Who are we? SupportYourApp is a global Intelligent Support-as-a-Service leader, partnering with tech companies and industry leaders like MasterCard, Calm and MacPaw in 30+ countries since 2010 to deliver secure customer and technical support. We operate globally, supporting clients in 60 languages across diverse industries. So what if you had a chance to be a part of the world’s leading SaaS, software, or hardware solutions? Join our community as a Customer Support Consultant today and thrive in a multicultural and multilingual environment while enjoying your home office. Unlock your potential by mastering new skills and achieving challenging goals in cooperation with our People First management approach. Excited? Let’s see what it takes. What you will do: Resolve customer tickets and respond to user inquiries via email, chat and incoming calls; Clear ticket backlogs efficiently while maintaining high-quality responses; Troubleshoot user issues, identify their causes and find effective solutions; Build strong and lasting customer relationships; Handle sensitive customer data with care and security; Maintain deep understanding of client solutions and meet KPIs; Keep up with evolving tools and technology; Communicate with developers and cross-functional specialists. What you need to succeed in this role: Excellent English skills (C1 for both spoken and written); Proficiency with Google Workspace (Gmail, Docs, Sheets, Drive); Strong troubleshooting skills, with the ability to identify issues and find effective solutions; At least 6 months of experience in a customer support role; Analytical mindset and the ability to interpret information to make sound decisions; Comfort handling incoming phone calls; Personal laptop or computer (Mac: minimum M1/Intel i7 7+ Gen; Windows: Ryzen 3+ Gen 3100+/Intel i5+ Gen 8+ & least 8Gb of RAM) and a stable internet connection (minimum 50 Mbps–download and 40 Mbps–upload). Will be a great plus: CRM experience, preferably with Freshdesk; Previous experience providing support via email, chat or phone; Good general computer skills; Strong attention to detail; A team player with a positive, proactive approach. Benefits: Fixed schedule: Wednesday–Sunday, 2 PM–10 PM (GMT-3); Opportunity to cooperate fully remotely; Inclusive international environment; Compensation in USD; Rewards for referring friends; Balance between project workload and personal time, but also – internal health policy; Responsive leadership interested in your growth and long-lasting cooperation; Greenhouse conditions for self-development; A culture built on trust, with no time-tracking requirements. *The items listed in this section may vary depending on the terms of your engagement. Certain benefits and conditions typically apply to employees; independent contractors may not be eligible for all of these. The specific terms, including compensation, benefits, and work conditions, will be clearly defined in your agreement if selected. You can learn more about the company and its culture by visiting our official website and social pages on Facebook, Instagram, and LinkedIn. So if you're a proactive Support Specialist who thrives on solving problems, ensuring customer satisfaction, and delivering outstanding service, don't miss this opportunity and send us your CV in English to collaborate with us! Over 1500+ specialists who already deliver exceptional customer experiences collaborating with SupportYourApp. Know someone perfect for the role? Refer them and get rewarded! We adhere to the principles of equal treatment of candidates and prohibit discrimination on any grounds protected by law. Your personal data will be processed as described in the SupportYourApp Candidate Privacy Notice.",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "Contract"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-04T06:37:03-03:00",
+      "coverage": 90,
+      "observed_fit": 56,
+      "fit_points": 50,
+      "covered_points": 90,
+      "score_method": "observed_evidence_v3",
+      "score": 58,
+      "reasons": [
+        "função: 22/30",
+        "competências observadas: 12/40 (Observabilidade e logs, Incidentes/RCA/ITIL)",
+        "segmento: 11/15 (tecnologia/SaaS)",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 56% com ajuste de incerteza",
+        "cobertura da análise: 90%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 3741
+    },
+    {
+      "id": "",
       "title": "Analista de Sustentação",
       "company": "HMZ SUPPLY CHAIN LTDA",
       "url": "https://himalayas.app/companies/hmz-supply-chain-ltda/jobs/analista-de-sustentacao?utm_source=api",
@@ -3784,6 +3289,50 @@
         "fit observado: 56% com ajuste de incerteza",
         "cobertura da análise: 90%"
       ]
+    },
+    {
+      "id": "",
+      "title": "Analista de Suporte N1 e N2 |PRINCIPIA -  Linhares - ES",
+      "company": "Principia",
+      "url": "https://jobs.quickin.io/principiaskin/jobs/6af3489fcf99270012bcb8f7",
+      "source": "principiaskin",
+      "work_model": "remote",
+      "city": "Linhares",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-10T16:38:55+00:00",
+      "description": "Atendimento a chamados de suporte técnico remoto e presencial (N1/N2) Implantação e padronização de máquinas para usuários Instalação, configuração e troubleshooting de hardware, software e periféricos Suporte a equipamentos Samsung, Dell e impressoras térmicas Configuração de BIOS, RAID, NVMe e instalação de Windows corporativo Administração básica de rede e diagnóstico de falhas (TCP/IP, Wi-Fi, conectividade) Suporte a autenticação, BitLocker e políticas corporativas Setup de ambientes corporativos e pontos de venda (POS/PDV) Implantação e configuração de quiosques Apoio em inauguração de unidades e ambientes logísticos Suporte ao sistema Bling (ERP) e demais sistemas corporativos Configuração e suporte de transmissão ao vivo Manutenção preventiva e corretiva de equipamentos Apoio em inventário, controle de ativos de TI e documentação de processos Superior cursando ou formado na área de TI Conhecimento em sistemas operacionais Windows e Linux. Protocolos (TCP/IP, DNS, DHCP). Experiência com ferramentas de suporte remoto e atendimento a usuários. Microsoft 365 (Administração) Segurança da informação e privacidade de dados. Esta vaga também é destinada a Pessoas com Deficiência (PcD). Valorizamos a diversidade em nossa equipe e incentivamos a candidatura de profissionais de todos os perfis",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "CLT"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-10T13:38:55-03:00",
+      "coverage": 90,
+      "observed_fit": 67,
+      "fit_points": 60,
+      "covered_points": 90,
+      "score_method": "observed_evidence_v3",
+      "score": 58,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 14/40 (N2/L2, Incidentes/RCA/ITIL)",
+        "segmento: 11/15 (tecnologia/SaaS)",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 67% com ajuste de incerteza",
+        "-10: posição N1",
+        "cobertura da análise: 90%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 1310
     },
     {
       "id": "",
@@ -4017,6 +3566,114 @@
     },
     {
       "id": "",
+      "title": "Advanced Technical Support Agent – Remote",
+      "company": "Influx",
+      "url": "https://himalayas.app/companies/influx/jobs/advanced-technical-support-agent-remote?utm_source=api",
+      "source": "himalayas",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "Argentina, Brazil, Colombia, Jamaica",
+      "market": "Global remote",
+      "published_date": "2026-12-05T11:48:42+00:00",
+      "description": "",
+      "skills": "Technical-Support-Agent · Technical-Support-Specialist · Systems-Support-Engineer · DevOps-Support · IT-Support-Specialist",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-05T08:48:42-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Analista de Suporte Operacional - Prazo determinado",
+      "company": "Quero Passagem",
+      "url": "https://himalayas.app/companies/quero-passagem/jobs/analista-de-suporte-operacional-prazo-determinado?utm_source=api",
+      "source": "himalayas",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "Brazil",
+      "market": "Global remote",
+      "published_date": "2026-12-04T17:37:11+00:00",
+      "description": "",
+      "skills": "Operational-Support-Analyst · Operations-Support-Specialist · Customer-Support-Specialist · BackOffice-Analyst",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-04T14:37:11-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Engineer (m/f/d)",
+      "company": "Ververica GmbH",
+      "url": "https://himalayas.app/companies/ververica-gmbh/jobs/technical-support-engineer-m-f-d-5698013170?utm_source=api",
+      "source": "himalayas",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "Anguilla, Antigua and Barbuda, Argentina, Aruba, Bahamas, Barbados, Belize, Bermuda, Bolivia, Bonaire, Sint Eustatius and Saba, Brazil, Canada, Cayman Islands, Chile, Colombia, Costa Rica, Cuba, Curaçao, Dominica, Dominican Republic, Ecuador, El Salvador, Falkland Islands (Malvinas), French Guiana, Greenland, Grenada, Guadeloupe, Guatemala, Guyana, Haiti, Honduras, Jamaica, Martinique, Mexico, Montserrat, Nicaragua, Panama, Paraguay, Peru, Puerto Rico, Saint Barthélemy, Saint Kitts and Nevis, Saint Lucia, Saint Martin (French part), Saint Pierre and Miquelon, Saint Vincent and the Grenadines, Sint Maarten (Dutch part), Suriname, Trinidad and Tobago, Turks and Caicos Islands, United States, United States Minor Outlying Islands, Uruguay, Venezuela, Virgin Islands, British, Virgin Islands, U.S.",
+      "market": "Global remote",
+      "published_date": "2026-12-04T17:26:41+00:00",
+      "description": "",
+      "skills": "Technical-Support-Engineer · Cloud-Support-Engineer · Site-Reliability-Engineer · DevOps-Engineer",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-04T14:26:41-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
       "title": "Technical Support Engineer",
       "company": "Nooks",
       "url": "https://remoteOK.com/remote-jobs/remote-technical-support-engineer-nooks-1138432",
@@ -4035,6 +3692,342 @@
       "contract_types": [],
       "seniority": "Não informado",
       "published_at_br": "2026-12-01T21:40:30-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Cyber Support Analyst",
+      "company": "Spirit Omega Inc.",
+      "url": "https://remoteOK.com/remote-jobs/remote-cyber-support-analyst-spirit-omega-inc-1138429",
+      "source": "remoteok",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "BR",
+      "market": "Global remote",
+      "published_date": "2026-12-02T00:00:33+00:00",
+      "description": "",
+      "skills": "analyst · design · hr · sys admin · infosec · customer support · exec · ops",
+      "categories": [
+        "TI e Desenvolvimento"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-01T21:00:33-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "DEX-Nexthink Support Engineer",
+      "company": "Anovia",
+      "url": "https://remoteOK.com/remote-jobs/remote-dex-nexthink-support-engineer-anovia-1138425",
+      "source": "remoteok",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "BR",
+      "market": "Global remote",
+      "published_date": "2026-12-01T23:20:59+00:00",
+      "description": "",
+      "skills": "customer support",
+      "categories": [
+        "Outros"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-01T20:20:59-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Support Engineer",
+      "company": "EULER",
+      "url": "https://remoteOK.com/remote-jobs/remote-support-engineer-euler-1138415",
+      "source": "remoteok",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "BR",
+      "market": "Global remote",
+      "published_date": "2026-12-01T20:00:58+00:00",
+      "description": "",
+      "skills": "customer support",
+      "categories": [
+        "Outros"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-01T17:00:58-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Expert",
+      "company": "DocuSign",
+      "url": "https://careers.docusign.com/careers-home/jobs/31490?lang=en-us",
+      "source": "docusign",
+      "work_model": "remote",
+      "city": "Brasil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-18T17:15:00+00:00",
+      "description": "",
+      "skills": "Regular · Remote · Victor Velazquez",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "FULL_TIME"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-18T14:15:00-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Expert",
+      "company": "DocuSign",
+      "url": "https://careers.docusign.com/careers-home/jobs/31491?lang=en-us",
+      "source": "docusign",
+      "work_model": "remote",
+      "city": "Brasil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-18T17:14:00+00:00",
+      "description": "",
+      "skills": "Regular · Remote · Victor Velazquez",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "FULL_TIME"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-18T14:14:00-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Expert",
+      "company": "DocuSign",
+      "url": "https://careers.docusign.com/careers-home/jobs/31492?lang=en-us",
+      "source": "docusign",
+      "work_model": "remote",
+      "city": "Brasil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-18T17:13:00+00:00",
+      "description": "",
+      "skills": "Regular · Remote · Victor Velazquez",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "FULL_TIME"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-18T14:13:00-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Expert",
+      "company": "DocuSign",
+      "url": "https://careers.docusign.com/careers-home/jobs/31493?lang=en-us",
+      "source": "docusign",
+      "work_model": "remote",
+      "city": "Brasil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-18T17:12:00+00:00",
+      "description": "",
+      "skills": "Regular · Remote · Victor Velazquez",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "FULL_TIME"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-18T14:12:00-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Expert",
+      "company": "DocuSign",
+      "url": "https://careers.docusign.com/careers-home/jobs/31489?lang=en-us",
+      "source": "docusign",
+      "work_model": "remote",
+      "city": "Brasil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-18T17:09:00+00:00",
+      "description": "",
+      "skills": "Regular · Remote · Victor Velazquez",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "FULL_TIME"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-18T14:09:00-03:00",
+      "coverage": 75,
+      "observed_fit": 47,
+      "fit_points": 35,
+      "covered_points": 75,
+      "score_method": "observed_evidence_v3",
+      "score": 54,
+      "reasons": [
+        "função: 30/30",
+        "competências técnicas: 0/40",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 47% com ajuste de incerteza",
+        "cobertura da análise: 75%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Analista de Suporte N3 (Redes e Cibersegurança)",
+      "company": "Valorei",
+      "url": "https://www.nerdin.com.br/vaga_emprego/vaga-analista-de-suporte-n3-redes-e-ciberseguranca-100711.php",
+      "source": "nerdin",
+      "work_model": "remote",
+      "city": "Home Office",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-11-14T12:39:23-05:00",
+      "description": "",
+      "skills": "analista · suporte",
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "CLT"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-11-14T14:39:23-03:00",
       "coverage": 75,
       "observed_fit": 47,
       "fit_points": 35,
