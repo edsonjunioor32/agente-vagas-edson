@@ -1,4 +1,31 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.venv/
+venv/
+
+# Segredos e variáveis de ambiente
 .env
+.env.*
+*credentials*.json
+cookies*.txt
+*.pem
+*.key
+
+# Dados privados e banco local (NUNCA versionar em repositório público)
+config/local/
+data/
+master_blacklist_urls.json
+all_seen_urls.json
+*.sqlite3
+*.sqlite3*
+*.db
+*.db*
+*.log
+
+# SO / Ferramentas
 .DS_Store
+Thumbs.db

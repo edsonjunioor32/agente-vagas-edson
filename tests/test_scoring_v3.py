@@ -1,0 +1,356 @@
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import cv_fact_verifier
+import profile_loader
+
+
+def _example_profile() -> dict:
+    return profile_loader.load_profile(explicit_path=ROOT / "config" / "perfil.example.json")
+
+
+class ScoringV3Tests(unittest.TestCase):
+    def setUp(self):
+        self.profile = _example_profile()
+
+    def test_empty_or_short_description_never_inflates_above_conservative_cap(self):
+        import scoring_v3
+
+        empty_job = {
+            "title": "Analista de Suporte à Aplicações N2",
+            "company": "Fintech Exemplo",
+            "work_model": "remote",
+            "city": "Brasil",
+            "description": "",
+            "skills": [],
+            "seniority": "",
+            "categories": [],
+        }
+        score, reasons = scoring_v3.score_deterministic_v3(empty_job, self.profile)
+
+        self.assertLessEqual(score, 45, f"Descrição vazia sem skills deve ficar <= 45; obtido {score}")
+        self.assertLess(empty_job["coverage"], 50)
+        self.assertEqual(empty_job["score"], score)
+        self.assertEqual(empty_job["score_method"], "radar_v3_deterministic")
+        self.assertIn(empty_job["track_winner"], {"A", "B", "C"})
+        self.assertTrue(
+            any("descrição" in r.lower() for r in reasons),
+            f"reasons deve sinalizar ausência de descrição: {reasons}",
+        )
+
+        short_with_skills_job = {
+            "title": "Analista de Suporte N2 - Cartões",
+            "company": "Fintech Exemplo",
+            "work_model": "remote",
+            "city": "Brasil",
+            "description": "Vaga remota para suporte N2 com SQL.",
+            "skills": ["SQL", "Oracle", "APIs REST", "Splunk"],
+            "seniority": "Pleno",
+        }
+        short_score, _ = scoring_v3.score_deterministic_v3(short_with_skills_job, self.profile)
+        self.assertLessEqual(short_score, 55, f"Descrição < 120 chars nunca deve atingir >= 70; obtido {short_score}")
+
+    def test_strong_full_description_scores_above_70_and_populates_contract_fields(self):
+        import scoring_v3
+
+        strong_job = {
+            "title": "Analista de Suporte N2 - Operações de Cartões",
+            "company": "Fintech Exemplo",
+            "work_model": "remote",
+            "city": "Brasil",
+            "section": "remoto_br",
+            "seniority": "Pleno",
+            "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+            "description": (
+                "Buscamos Analista de Suporte Técnico N2 para atuação 100% remota em operações de cartões "
+                "e meios de pagamento. Principais atividades: investigação de incidentes em autorização, "
+                "captura, clearing e conciliação Visa/Mastercard/Elo, faturas e embossing; "
+                "análise com SQL e Oracle; consumo e testes de APIs REST, Webhooks e JSON com Postman; "
+                "monitoramento em Splunk e Datadog; análise de causa raiz (RCA), gestão de SLA, ITIL v3 e Jira. "
+                "Diferenciais: conhecimento em Kafka e Dynatrace."
+            ),
+        }
+        score, reasons = scoring_v3.score_deterministic_v3(strong_job, self.profile)
+
+        self.assertGreaterEqual(score, 70, f"Vaga altamente aderente deveria atingir >= 70; obtido {score} ({reasons})")
+        self.assertGreaterEqual(strong_job["coverage"], 80)
+        self.assertEqual(strong_job["score_method"], "radar_v3_deterministic")
+        self.assertEqual(strong_job["track_winner"], "A")
+        self.assertEqual(set(strong_job["track_scores"].keys()), {"A", "B", "C"})
+        self.assertEqual(strong_job["track_scores"]["A"], max(strong_job["track_scores"].values()))
+        self.assertTrue(strong_job["matched_evidence"])
+        self.assertTrue(strong_job["evidence_spans"])
+        self.assertTrue(strong_job["cv_facts_verified"])
+
+        # Gaps devem detectar itens de nao_evidenciado_nao_afirmar citados como diferenciais
+        gaps_joined = " | ".join(strong_job["gaps"]).lower()
+        self.assertIn("kafka", gaps_joined)
+        self.assertIn("dynatrace", gaps_joined)
+
+        # Nenhuma evidência afirmativa ou motivo pode violar verify_cv_facts
+        verification = cv_fact_verifier.verify_cv_facts(
+            {
+                "evidence_spans": strong_job["evidence_spans"],
+                "reasons": reasons,
+            },
+            self.profile,
+        )
+        self.assertTrue(verification.verified, f"Scoring determinístico não pode alucinar: {verification}")
+
+    def test_select_best_track_differentiates_tracks_a_b_and_c(self):
+        import scoring_v3
+
+        job_a = {
+            "title": "Analista de Operações de Cartões e Pagamentos",
+            "work_model": "remote",
+            "seniority": "Pleno",
+            "description": (
+                "Atuação em operações de cartões, ISO 8583, autorização, captura, clearing, "
+                "conciliação Visa/Mastercard/Elo, faturas, embossing, BaaS, TEF e integrações de APIs REST."
+            ),
+        }
+        winner_a, scores_a = scoring_v3.select_best_track_deterministic(job_a, self.profile)
+        self.assertEqual(winner_a, "A", f"Esperava Trilha A; obtido {winner_a} ({scores_a})")
+
+        job_b = {
+            "title": "Especialista em Sustentação de Sistemas N2/N3",
+            "work_model": "remote",
+            "seniority": "Sênior",
+            "description": (
+                "Atuação sênior/especialista em sustentação de sistemas críticos N2/N3 em fintechs, "
+                "análise de causa raiz (RCA) complexa, SQL analítico avançado em Oracle e SQL Server, "
+                "sustentação de microsserviços, APIs REST, Splunk, Datadog, Grafana, liderança e mentoria técnica."
+            ),
+        }
+        winner_b, scores_b = scoring_v3.select_best_track_deterministic(job_b, self.profile)
+        self.assertEqual(winner_b, "B", f"Esperava Trilha B; obtido {winner_b} ({scores_b})")
+
+        job_c = {
+            "title": "Analista de Suporte N2 - Gestão de Incidentes e Aplicações",
+            "work_model": "remote",
+            "seniority": "Pleno",
+            "description": (
+                "Atuação direta em Suporte N2 e Application Support com foco em gestão de incidentes, "
+                "ITSM (Jira, Zendesk, Freshdesk, Topdesk), ITIL v3, GMUD, controle de SLA, gestão de backlog, "
+                "runbooks, atendimento técnico a clientes, testes e homologação de sistemas."
+            ),
+        }
+        winner_c, scores_c = scoring_v3.select_best_track_deterministic(job_c, self.profile)
+        self.assertEqual(winner_c, "C", f"Esperava Trilha C; obtido {winner_c} ({scores_c})")
+
+    def test_profile_changes_directly_affect_score_and_matched_evidence(self):
+        import scoring_v3
+
+        job = {
+            "title": "Analista de Suporte N2 - Operações de Cartões",
+            "work_model": "remote",
+            "seniority": "Pleno",
+            "description": (
+                "Suporte N2 remoto em operações de cartões, ISO 8583, autorização, clearing, "
+                "conciliação Visa/Mastercard/Elo, SQL, Oracle, APIs REST, Webhooks, Postman, "
+                "Splunk, Datadog, Jira, ITIL v3 e RCA."
+            ),
+        }
+
+        score_full, _ = scoring_v3.score_deterministic_v3(dict(job), self.profile)
+
+        stripped_profile = copy.deepcopy(self.profile)
+        stripped_profile["competencias_evidenciadas"] = {
+            "outra_area": ["Fotografia Digital", "Edição de Vídeo", "Design Gráfico"]
+        }
+        stripped_profile["experiencias_comprovadas"] = []
+        stripped_profile["projetos_proprios"] = []
+        stripped_profile["cargos_alvo_prioritarios"] = ["Editor de Vídeo Sênior"]
+
+        job_stripped = dict(job)
+        score_stripped, _ = scoring_v3.score_deterministic_v3(job_stripped, stripped_profile)
+
+        self.assertGreater(
+            score_full - score_stripped,
+            30,
+            f"Score deve refletir o perfil (cheio={score_full}, alterado={score_stripped})",
+        )
+        self.assertEqual(job_stripped["matched_evidence"], [])
+
+        # Adicionar competência customizada no perfil deve pontuar em vaga correspondente
+        custom_profile = copy.deepcopy(self.profile)
+        custom_profile["competencias_evidenciadas"]["custom_domain"] = [
+            "Open Finance Brasil",
+            "Pix Automático",
+            "Mensageria RabbitMQ",
+        ]
+        custom_job = {
+            "title": "Analista de Suporte N2 - Open Finance",
+            "work_model": "remote",
+            "seniority": "Pleno",
+            "description": (
+                "Atuação 100% remota em suporte técnico N2 focado em Open Finance Brasil, "
+                "Pix Automático, integrações de APIs REST e mensageria RabbitMQ, "
+                "com análise de incidentes críticos, controle de SLA, documentação técnica "
+                "e suporte contínuo a instituições participantes."
+            ),
+        }
+        custom_score, _ = scoring_v3.score_deterministic_v3(custom_job, custom_profile)
+        base_score, _ = scoring_v3.score_deterministic_v3(dict(custom_job), self.profile)
+        self.assertGreater(custom_score, base_score)
+        self.assertTrue(any("Open Finance" in e for e in custom_job["matched_evidence"]))
+
+    def test_medium_short_description_under_180_without_skills_stays_capped_at_55(self):
+        import scoring_v3
+
+        medium_short_job = {
+            "title": "Analista de Suporte N2 - Operações de Cartões",
+            "work_model": "remote",
+            "seniority": "Pleno",
+            "skills": [],
+            "description": (
+                "Suporte técnico N2 focado em operações de cartões, SQL, APIs REST e gestão de incidentes "
+                "com controle de SLA e atendimento a clientes corporativos."
+            ),
+        }
+        self.assertGreaterEqual(len(medium_short_job["description"]), 120)
+        self.assertLess(len(medium_short_job["description"]), 180)
+        score, reasons = scoring_v3.score_deterministic_v3(medium_short_job, self.profile)
+        self.assertLessEqual(score, 55)
+        self.assertLess(medium_short_job["coverage"], 50)
+        self.assertTrue(any("descrição curta" in r.lower() for r in reasons))
+
+    def test_prescore_candidate_ranks_relevant_jobs_above_irrelevant_without_inflating(self):
+        import scoring_v3
+
+        target_job = {
+            "title": "Analista de Suporte N2 - Pagamentos e APIs",
+            "company": "Fintech Exemplo",
+            "work_model": "remote",
+            "skills": ["SQL", "APIs REST", "Splunk"],
+            "description": "",
+        }
+        irrelevant_job = {
+            "title": "Executivo de Vendas B2B",
+            "company": "Varejo Exemplo",
+            "work_model": "remote",
+            "skills": ["CRM", "Prospecção"],
+            "description": "",
+        }
+
+        s_target = scoring_v3.prescore_candidate(target_job, self.profile)
+        s_irrelevant = scoring_v3.prescore_candidate(irrelevant_job, self.profile)
+
+        self.assertGreater(s_target, s_irrelevant)
+        self.assertLessEqual(s_target, 55, f"prescore sem descrição não pode inflar >= 70; obtido {s_target}")
+        self.assertLessEqual(s_irrelevant, 25)
+
+    def test_profile_min_score_and_off_target_long_description_cap(self):
+        import scoring_v3
+
+        self.assertEqual(scoring_v3.get_min_score_from_profile(self.profile), 70)
+
+        marketing_job = {
+            "title": "Gerente de Marketing Digital e Tráfego Pago",
+            "company": "Agência Exemplo",
+            "work_model": "remote",
+            "seniority": "Sênior",
+            "description": (
+                "Responsável por campanhas de mídia paga, Google Ads, Meta Ads, SEO, "
+                "produção de conteúdo para redes sociais, branding institucional, "
+                "gestão de influenciadores e funil de aquisição B2C em todo o Brasil."
+            ),
+        }
+        result = scoring_v3.evaluate_deterministic_v3(marketing_job, self.profile)
+        self.assertLessEqual(result.score, 25)
+        self.assertEqual(result.matched_evidence, [])
+        payload = result.to_dict()
+        self.assertEqual(payload["score_method"], "radar_v3_deterministic")
+        self.assertTrue(payload["cv_facts_verified"])
+
+    def test_detect_gaps_uses_word_boundary_matching_for_triggers(self):
+        import scoring_v3
+
+        custom_profile = copy.deepcopy(self.profile)
+        custom_profile["nao_evidenciado_nao_afirmar"] = [
+            "WhatsApp Business",
+            "Intercomunicação",
+            "DBaaS Gerenciado",
+        ]
+        # Contém aliases curados de sap/intercom/dba, mas nenhum dos itens reais acima
+        job_unrelated = {
+            "title": "Analista de Suporte N2",
+            "work_model": "remote",
+            "description": (
+                "Vaga remota de suporte N2 mencionando ABAP, S/4HANA, Intercom, RMAN e Oracle RAC "
+                "além de SQL, APIs REST e gestão de incidentes com SLA definido."
+            ),
+        }
+        res = scoring_v3.evaluate_deterministic_v3(job_unrelated, custom_profile)
+        self.assertEqual(
+            res.gaps,
+            [],
+            f"Substring trigger ('sap' em 'whatsapp', 'intercom' em 'intercomunicacao', 'dba' em 'dbaas') não pode disparar gap falso: {res.gaps}",
+        )
+
+        # Quando a vaga menciona literalmente 'WhatsApp Business', o gap dinâmico funciona
+        job_whatsapp = {
+            "title": "Analista de Suporte N2",
+            "work_model": "remote",
+            "description": (
+                "Atuação remota em suporte N2 com atendimento via WhatsApp Business, SQL, APIs REST "
+                "e gestão de incidentes para clientes corporativos."
+            ),
+        }
+        res_wa = scoring_v3.evaluate_deterministic_v3(job_whatsapp, custom_profile)
+        self.assertTrue(any("WhatsApp Business" in g for g in res_wa.gaps), f"Esperava gap WhatsApp Business: {res_wa.gaps}")
+
+    def test_compile_phrase_and_profile_extraction_are_lru_cached_and_respect_mutations(self):
+        import scoring_v3
+
+        self.assertTrue(hasattr(scoring_v3._compile_phrase, "cache_info"))
+        self.assertTrue(hasattr(scoring_v3._compile_profile_competencies_cached, "cache_info"))
+        self.assertTrue(hasattr(scoring_v3._compile_profile_gaps_cached, "cache_info"))
+
+        scoring_v3._compile_phrase.cache_clear()
+        scoring_v3._compile_profile_competencies_cached.cache_clear()
+        scoring_v3._compile_profile_gaps_cached.cache_clear()
+
+        p1 = scoring_v3._compile_phrase("apis rest")
+        p2 = scoring_v3._compile_phrase("apis rest")
+        self.assertIs(p1, p2)
+        self.assertGreaterEqual(scoring_v3._compile_phrase.cache_info().hits, 1)
+
+        profile_copy = copy.deepcopy(self.profile)
+        for idx in range(3):
+            job = {
+                "title": f"Analista de Suporte N2 #{idx}",
+                "work_model": "remote",
+                "description": (
+                    "Suporte técnico N2 com SQL, Oracle, APIs REST, Splunk, Datadog, ITIL, "
+                    "e menção desejável a Kafka e ServiceNow."
+                ),
+            }
+            scoring_v3.evaluate_deterministic_v3(job, profile_copy)
+
+        self.assertGreaterEqual(scoring_v3._compile_profile_competencies_cached.cache_info().hits, 2)
+        self.assertGreaterEqual(scoring_v3._compile_profile_gaps_cached.cache_info().hits, 2)
+
+        # Mutação in-place do mesmo dict do perfil não pode servir cache obsoleto
+        profile_copy["competencias_evidenciadas"]["custom_cache_check"] = ["Protocolo QuantumPay"]
+        profile_copy["nao_evidenciado_nao_afirmar"].append("ZeppelinBI")
+        mutated_job = {
+            "title": "Analista de Suporte N2",
+            "work_model": "remote",
+            "description": (
+                "Atuação remota em suporte N2 com Protocolo QuantumPay, SQL, APIs REST, "
+                "gestão de incidentes e dashboards em ZeppelinBI."
+            ),
+        }
+        res_mut = scoring_v3.evaluate_deterministic_v3(mutated_job, profile_copy)
+        self.assertIn("Protocolo QuantumPay", res_mut.matched_evidence)
+        self.assertTrue(any("ZeppelinBI" in g for g in res_mut.gaps))
+
+
+if __name__ == "__main__":
+    unittest.main()

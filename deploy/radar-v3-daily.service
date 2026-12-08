@@ -1,0 +1,29 @@
+[Unit]
+Description=Radar v3 Daily Job Pipeline Execution
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=<DEPLOY_USER>
+Group=<DEPLOY_USER>
+WorkingDirectory=/opt/radar-v3
+EnvironmentFile=-/opt/radar-v3/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/tmp
+ExecStart=/usr/bin/flock -n /opt/radar-v3/data/radar-run.lock /opt/radar-v3/.venv/bin/python -u /opt/radar-v3/src/pipeline_v2.py --max-age-days 7 --db-path /opt/radar-v3/data/radar.sqlite3 --persist-observations --local-connectors --connectors gupy_mcp,ats_watchlist,remotar,jobspy --enable-semantic --semantic-limit 12 --semantic-workers 4 --output-dir /opt/radar-v3/data/web_runs/latest
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadWritePaths=/opt/radar-v3/data
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+TimeoutStartSec=900

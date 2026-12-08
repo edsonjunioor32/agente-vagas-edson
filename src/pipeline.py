@@ -3,10 +3,18 @@ import csv
 import json
 import os
 import re
+import sys
 import unicodedata
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.parse import urlparse
+from urllib.request import Request
+
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
+from enrichment import safe_urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "perfil.json"
@@ -16,21 +24,73 @@ SOURCE_URL = os.getenv("SOURCE_URL", DEFAULT_SOURCE)
 BR_TZ = timezone(timedelta(hours=-3))
 
 
-def env_int(name, default, minimum=0, maximum=None):
-    raw = os.getenv(name, str(default))
+def env_int(name, default, minimum=0, maximum=None, *, strict=False):
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
     try:
-        value = int(raw)
+        value = int(str(raw).strip())
     except (TypeError, ValueError) as exc:
-        raise RuntimeError(f"{name} deve ser um número inteiro; recebido: {raw!r}") from exc
+        if strict:
+            raise RuntimeError(f"{name} deve ser um número inteiro; recebido: {raw!r}") from exc
+        return default
     if value < minimum or (maximum is not None and value > maximum):
-        raise RuntimeError(f"{name} fora do intervalo permitido: {value}")
+        if strict:
+            raise RuntimeError(f"{name} fora do intervalo permitido: {value}")
+        return default
     return value
 
 
 MAX_JOBS = env_int("MAX_JOBS", 100, 1, 1000)
 MIN_SCORE = env_int("MIN_SCORE", 35, 0, 100)
-MAX_AGE_DAYS = env_int("MAX_AGE_DAYS", 60, 1, 365)
+DEFAULT_MAX_AGE_DAYS = 7
+MAX_AGE_DAYS = env_int("MAX_AGE_DAYS", DEFAULT_MAX_AGE_DAYS, 1, 365)
 ONLY_REMOTE = os.getenv("ONLY_REMOTE", "true").strip().lower() not in {"0", "false", "no"}
+
+GRANDE_JOAO_PESSOA_CITIES = ("joao pessoa", "cabedelo", "bayeux", "santa rita")
+
+_BR_MARKET_TOKENS = frozenset({"br", "brasil", "brazil"})
+_NON_PB_UF_CODES = (
+    "ac", "al", "ap", "am", "ba", "ce", "df", "es", "go", "ma", "mt", "ms", "mg",
+    "pa", "pr", "pe", "pi", "rj", "rn", "rs", "ro", "rr", "sc", "sp", "se", "to",
+)
+_NON_PB_STATE_NAMES = (
+    "acre", "alagoas", "amapa", "amazonas", "bahia", "ceara", "distrito federal",
+    "espirito santo", "goias", "maranhao", "mato grosso", "minas gerais", "parana",
+    "pernambuco", "piaui", "rio de janeiro", "rio grande do norte", "rio grande do sul",
+    "rondonia", "roraima", "santa catarina", "sao paulo", "sergipe", "tocantins",
+)
+_FOREIGN_LOCATION_MARKERS = (
+    "united states", "estados unidos", "usa", "us only", "eua", "portugal", "lisboa",
+    "lisbon", "united kingdom", "great britain", "england", "london", "londres",
+    "madrid", "barcelona", "spain", "espanha", "argentina", "buenos aires", "chile",
+    "santiago", "colombia", "bogota", "mexico", "canada", "toronto", "germany",
+    "alemanha", "berlin", "france", "paris", "ireland", "dublin", "netherlands",
+    "amsterdam", "emea", "europe", "europa",
+)
+_HYBRID_ONSITE_RE = re.compile(
+    r"\b(?:hybrid|hibrid\w*|presencial|on[\s-]?site|in[\s-]?person|in[\s-]?office|semi[\s-]?presencial)\b"
+)
+_NON_PB_UF_SUFFIX_RE = re.compile(
+    r"(?:[-,/]\s*|\(\s*)(" + "|".join(_NON_PB_UF_CODES) + r")(?:\s*\)|\s*$|\s*[-,/])"
+)
+_SANTA_RITA_OTHER_RE = re.compile(r"\bsanta rita\s+(?:do|da|de|d)\b")
+_FOREIGN_ISO_SUFFIX_RE = re.compile(
+    r"(?:[-,/]\s*|\(\s*)(?:us|uk|pt|ca|de|fr|nl|ie|au|nz|mx|cl|ar|uy)(?:\s*\)|\s*$|\s*[-,/])"
+)
+
+
+def resolve_max_age_days(override=None):
+    """Retorna janela temporal (padrao 7d, aceitando 14d via override ou env MAX_AGE_DAYS)."""
+    if override is not None:
+        try:
+            value = int(override)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"max_age_days inválido: {override!r}") from exc
+        if value < 1 or value > 365:
+            raise ValueError(f"max_age_days fora do intervalo permitido (1..365): {value}")
+        return value
+    return env_int("MAX_AGE_DAYS", DEFAULT_MAX_AGE_DAYS, 1, 365)
 
 
 def text(value):
@@ -49,11 +109,60 @@ def norm(value):
     return re.sub(r"\s+", " ", value)
 
 
-def load_json_url(url):
+def _to_bool(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "sim", "yes", "y"}
+    return False
+
+
+def _parse_salary(value):
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return value
+    if isinstance(value, str):
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        try:
+            return int(cleaned)
+        except ValueError:
+            try:
+                return float(cleaned)
+            except ValueError:
+                return None
+    return None
+
+
+def is_safe_http_url(url):
+    if not isinstance(url, str):
+        return False
+    cleaned = url.strip()
+    if not cleaned or any(ord(ch) < 32 for ch in cleaned):
+        return False
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in {"http", "https"} and bool(parsed.netloc and parsed.hostname)
+
+
+def load_json_url(url, timeout=30, max_bytes=120_000_000):
+    if not is_safe_http_url(url):
+        raise ValueError("Unsafe URL/IP blocked: scheme must be http or https with valid host")
+    if max_bytes is None or int(max_bytes) <= 0:
+        raise ValueError(f"max_bytes inválido: {max_bytes!r}")
+    limit = int(max_bytes)
     req = Request(url, headers={"User-Agent": "agente-vagas-edson/1.1", "Accept": "application/json"})
-    with urlopen(req, timeout=120) as response:
+    with safe_urlopen(req, timeout=timeout) as response:
         content_type = response.headers.get("Content-Type", "")
-        payload = response.read()
+        payload = response.read(limit + 1)
+    if len(payload) > limit:
+        raise ValueError(f"Resposta da fonte excedeu o limite de {limit} bytes")
     if not payload:
         raise RuntimeError("Fonte retornou conteúdo vazio")
     try:
@@ -101,11 +210,28 @@ def decode_snapshot(data):
             values = dictionaries.get(name)
             if not isinstance(values, list):
                 return ""
+            if isinstance(code, bool) or code is None:
+                return ""
             try:
                 idx = int(code)
             except (TypeError, ValueError):
                 return ""
             return values[idx] if 0 <= idx < len(values) else ""
+
+        def lookup_or_text(dict_name, raw_value):
+            if raw_value is None:
+                return ""
+            if isinstance(raw_value, int) and not isinstance(raw_value, bool):
+                if isinstance(dictionaries.get(dict_name), list):
+                    return lookup(dict_name, raw_value)
+            return text(raw_value)
+
+        def lookup_currency(raw_value):
+            if raw_value is None or isinstance(raw_value, bool):
+                return ""
+            if isinstance(raw_value, str) and not raw_value.strip().isdigit():
+                return raw_value.strip()
+            return lookup("currency", raw_value)
 
         output = []
         for index in range(count):
@@ -126,6 +252,14 @@ def decode_snapshot(data):
                 "seniority": lookup("seniority", at("sen", index)),
                 "contract_types": [x.strip() for x in contracts_raw.split(" · ") if x.strip()],
                 "description": "",
+                "pcd": _to_bool(at("pcd", index, 0)),
+                "expires_at": text(at("exp", index, "")),
+                "job_status": lookup_or_text("status", at("status", index, "")),
+                "vacancy_type": lookup_or_text("type", at("type", index, "")),
+                "publication_type": lookup_or_text("publication_type", at("publication_type", index, "")),
+                "salary_min": _parse_salary(at("smin", index, None)),
+                "salary_max": _parse_salary(at("smax", index, None)),
+                "salary_currency": lookup_currency(at("cur", index, None)),
             })
         return output
 
@@ -160,6 +294,7 @@ def field(job, *names, default=""):
 
 
 def canonical(job):
+    pcd_raw = job.get("pcd") if "pcd" in job else job.get("is_pcd", False)
     return {
         "id": text(field(job, "id", "job_id")),
         "title": text(field(job, "title", "name", "job_title")),
@@ -177,6 +312,14 @@ def canonical(job):
         "categories": field(job, "categories", "category", default=[]),
         "contract_types": field(job, "contract_types", "contractTypes", default=[]),
         "seniority": text(field(job, "seniority")),
+        "pcd": _to_bool(pcd_raw),
+        "expires_at": text(field(job, "expires_at", "exp", "expiresAt")),
+        "job_status": text(field(job, "job_status", "status")),
+        "vacancy_type": text(field(job, "vacancy_type", "type", "vacancyType")),
+        "publication_type": text(field(job, "publication_type", "publicationType")),
+        "salary_min": _parse_salary(field(job, "salary_min", "smin", "salaryMin", default=None)),
+        "salary_max": _parse_salary(field(job, "salary_max", "smax", "salaryMax", default=None)),
+        "salary_currency": text(field(job, "salary_currency", "currency", "salaryCurrency")),
     }
 
 
@@ -189,8 +332,98 @@ def flatten(value):
 
 
 def is_remote(job):
-    model = norm(f"{job['work_model']} {job['city']}")
+    model = norm(f"{job.get('work_model', '')} {job.get('city', '')}")
     return any(x in model for x in ("remote", "remoto", "home office", "home-office", "anywhere", "totalmente remoto"))
+
+
+def _ensure_br_tz(dt):
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=BR_TZ)
+    return dt.astimezone(BR_TZ)
+
+
+def is_within_window(published, now, max_age_days=DEFAULT_MAX_AGE_DAYS, *, allow_missing=False):
+    """Valida janela de 7 dias (padrao) ou 14 dias (fallback explicito)."""
+    if max_age_days < 1:
+        raise ValueError(f"max_age_days deve ser >= 1; recebido: {max_age_days}")
+    if isinstance(published, str):
+        published = parse_date(published)
+    if published is None:
+        return bool(allow_missing)
+    now_br = _ensure_br_tz(now)
+    pub_br = _ensure_br_tz(published)
+    cutoff = now_br - timedelta(days=max_age_days)
+    return pub_br >= cutoff
+
+
+def _is_brazil_eligible(job):
+    country_norm = norm(job.get("country", ""))
+    market_norm = norm(job.get("market", ""))
+    country_tokens = set(re.findall(r"[a-z0-9]+", country_norm))
+    market_tokens = set(re.findall(r"[a-z0-9]+", market_norm))
+
+    if country_tokens:
+        if not country_tokens.intersection(_BR_MARKET_TOKENS):
+            return False
+    elif market_tokens:
+        if not market_tokens.intersection(_BR_MARKET_TOKENS):
+            return False
+
+    location_norm = norm(f"{job.get('city', '')} {job.get('state', '')}")
+    if _FOREIGN_ISO_SUFFIX_RE.search(location_norm):
+        return False
+    for marker in _FOREIGN_LOCATION_MARKERS:
+        if re.search(rf"\b{re.escape(marker)}\b", location_norm):
+            return False
+    return True
+
+
+def _matches_local_cities(job, local_cities):
+    state_norm = norm(job.get("state", ""))
+    if state_norm and state_norm not in {"pb", "paraiba"}:
+        return False
+
+    city_norm = norm(job.get("city", ""))
+    if not city_norm:
+        return False
+
+    if _NON_PB_UF_SUFFIX_RE.search(city_norm):
+        return False
+
+    for state_name in _NON_PB_STATE_NAMES:
+        if re.search(rf"\b{re.escape(state_name)}\b", city_norm):
+            return False
+
+    if _SANTA_RITA_OTHER_RE.search(city_norm):
+        return False
+
+    for city in local_cities:
+        city_key = norm(city)
+        if city_key and re.search(rf"\b{re.escape(city_key)}\b", city_norm):
+            return True
+    return False
+
+
+def classify_section(job, local_cities=GRANDE_JOAO_PESSOA_CITIES):
+    """Retorna 'remoto_br', 'grande_joao_pessoa' ou None (descartar)."""
+    if not isinstance(job, dict):
+        return None
+    if not _is_brazil_eligible(job):
+        return None
+
+    work_model_norm = norm(job.get("work_model", ""))
+    combined_model = norm(f"{job.get('work_model', '')} {job.get('city', '')}")
+
+    if _HYBRID_ONSITE_RE.search(combined_model):
+        return "grande_joao_pessoa" if _matches_local_cities(job, local_cities) else None
+
+    if is_remote(job) or work_model_norm == "true":
+        return "remoto_br"
+
+    if _matches_local_cities(job, local_cities):
+        return "grande_joao_pessoa"
+
+    return None
 
 
 def score_job(job, profile):
@@ -268,7 +501,7 @@ def main():
         if not isinstance(source_job, dict):
             continue
         job = canonical(source_job)
-        if not job["title"] or not job["url"]:
+        if not job["title"] or not is_safe_http_url(job["url"]):
             continue
 
         market = norm(f"{job['market']} {job['country']}")
@@ -299,13 +532,14 @@ def main():
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "vagas_ranqueadas.json").write_text(
-        json.dumps({"generated_at": now.isoformat(), "count": len(jobs), "jobs": jobs}, ensure_ascii=False, indent=2),
+        json.dumps({"generated_at": now.isoformat(), "count": len(jobs), "jobs": jobs}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
 
     columns = ["score", "published_at_br", "title", "company", "work_model", "city", "source", "url", "reasons"]
     with (OUT / "vagas_ranqueadas.csv").open("w", encoding="utf-8-sig", newline="") as fp:
-        writer = csv.DictWriter(fp, fieldnames=columns, extrasaction="ignore")
+        writer = csv.DictWriter(fp, fieldnames=columns, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         for job in jobs:
             row = dict(job)
@@ -322,7 +556,7 @@ def main():
             f"- Motivos: {'; '.join(job['reasons'])}",
             f"- Link: {job['url']}", "",
         ]
-    (OUT / "resumo.md").write_text("\n".join(lines), encoding="utf-8")
+    (OUT / "resumo.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"Pipeline concluído: {len(jobs)} vagas com score >= {MIN_SCORE}.")
 
 

@@ -38,8 +38,22 @@
       .trim();
   }
 
-  function escapeText(value) {
+  function cleanText(value) {
     return String(value ?? '').trim();
+  }
+
+  function safeHttpUrl(rawUrl) {
+    const value = cleanText(rawUrl);
+    if (!value) return null;
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.href;
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 
   function formatSource(value) {
@@ -50,7 +64,7 @@
       greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', solids: 'Sólides', solides: 'Sólides'
     };
     const key = normalize(value);
-    return labels[key] || escapeText(value) || 'Fonte não informada';
+    return labels[key] || cleanText(value) || 'Fonte não informada';
   }
 
   function isValidDate(value) {
@@ -78,7 +92,7 @@
   }
 
   function populateSources() {
-    const sources = [...new Set(state.all.map(job => escapeText(job.source)).filter(Boolean))]
+    const sources = [...new Set(state.all.map(job => cleanText(job.source)).filter(Boolean))]
       .sort((a, b) => formatSource(a).localeCompare(formatSource(b), 'pt-BR'));
     for (const source of sources) {
       const option = document.createElement('option');
@@ -107,8 +121,8 @@
       const coverage = Math.max(0, Math.min(100, Number(job.coverage) || 0));
       node.querySelector('.score').textContent = `${score}%`;
       node.querySelector('.score').title = `Aderência estimada com ${coverage}% de cobertura da análise`;
-      node.querySelector('.job-title').textContent = escapeText(job.title) || 'Vaga sem título';
-      node.querySelector('.company').textContent = escapeText(job.company) || 'Empresa não informada';
+      node.querySelector('.job-title').textContent = cleanText(job.title) || 'Vaga sem título';
+      node.querySelector('.company').textContent = cleanText(job.company) || 'Empresa não informada';
       node.querySelector('.source-pill').textContent = formatSource(job.source);
 
       const chips = node.querySelector('.chips');
@@ -118,7 +132,7 @@
         job.work_model ? String(job.work_model).toLowerCase() === 'remote' ? 'Remoto' : job.work_model : '',
         job.city,
         ...(Array.isArray(job.contract_types) ? job.contract_types : [])
-      ].map(escapeText).filter(Boolean);
+      ].map(cleanText).filter(Boolean);
       [...new Set(chipValues)].slice(0, 7).forEach(value => chips.append(makeChip(value)));
       if (!chips.childElementCount) chips.remove();
 
@@ -132,8 +146,11 @@
 
       node.querySelector('.published').textContent = relativeDate(job.published_at_br);
       const link = node.querySelector('.apply');
-      link.href = job.url || '#';
-      if (!job.url) {
+      const safeUrl = safeHttpUrl(job.url);
+      if (safeUrl) {
+        link.href = safeUrl;
+      } else {
+        link.href = '#';
         link.removeAttribute('target');
         link.setAttribute('aria-disabled', 'true');
       }
@@ -189,10 +206,12 @@
       els.status.textContent = 'Dados carregados com sucesso.';
     } catch (error) {
       console.error(error);
-      els.status.textContent = 'Não foi possível carregar as vagas agora.';
-      els.emptyState.hidden = false;
-      els.emptyState.querySelector('h2').textContent = 'Falha ao carregar os dados';
-      els.emptyState.querySelector('p').textContent = 'Atualize a página ou tente novamente em alguns instantes.';
+      if (els.status) els.status.textContent = 'Não foi possível carregar as vagas agora.';
+      if (els.emptyState) els.emptyState.hidden = false;
+      const heading = els.emptyState?.querySelector('h2');
+      const paragraph = els.emptyState?.querySelector('p');
+      if (heading) heading.textContent = 'Falha ao carregar os dados';
+      if (paragraph) paragraph.textContent = 'Atualize a página ou tente novamente em alguns instantes.';
     }
   }
 

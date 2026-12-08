@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Radar v3 · Command Center</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainPanels">Pular para o conteúdo principal</a>
+
+  <!-- Tela de Login Dark Command Center -->
+  <section id="loginView" class="login-screen" aria-label="Autenticação do Radar v3" hidden>
+    <div class="login-card">
+      <div class="login-accent-line" aria-hidden="true"></div>
+      <div class="login-header">
+        <div class="brand-mark brand-mark-lg" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="4.5"></circle>
+            <path d="M12 12l6.2-6.2"></path>
+            <circle cx="12" cy="12" r="1.4" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">RADAR V3 · OPERAÇÕES</p>
+          <h1 class="login-title">Command Center</h1>
+        </div>
+      </div>
+
+      <p class="login-subtitle">
+        Acesso autenticado ao painel operacional de vagas, CRM SQLite, auditoria do Hard-Constraint Gate e execução do pipeline híbrido.
+      </p>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="field">
+          <label class="field-label" for="loginUsername">Usuário</label>
+          <input id="loginUsername" name="username" type="text" class="input" autocomplete="username" placeholder="Seu usuário" required>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="loginPassword">Senha</label>
+          <input id="loginPassword" name="password" type="password" class="input" autocomplete="current-password" placeholder="••••••••••••" required>
+        </div>
+
+        <div id="loginError" class="alert alert-danger" role="alert" hidden></div>
+
+        <button id="loginSubmitBtn" type="submit" class="btn btn-primary btn-full">
+          Entrar no Command Center
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span class="mono-muted">Sessão protegida · HttpOnly + CSRF</span>
+        <button id="loginThemeToggleBtn" type="button" class="btn btn-ghost btn-sm" aria-label="Alternar tema claro e escuro">
+          Tema Claro
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Aplicação Principal -->
+  <div id="appShell" class="app-shell" hidden>
+    <!-- Header Global -->
+    <header class="topbar">
+      <div class="shell topbar-inner">
+        <div class="topbar-left">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="4.5"></circle>
+                <path d="M12 12l6.2-6.2"></path>
+                <circle cx="12" cy="12" r="1.4" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <div class="brand-text">
+              <span class="brand-title">Radar v3</span>
+              <span class="brand-tag">Command Center</span>
+            </div>
+          </div>
+
+          <div class="status-cluster" aria-live="polite">
+            <span id="liveStatusPill" class="status-pill status-idle">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="liveStatusText">Pronto</span>
+            </span>
+
+            <span id="geminiStatusPill" class="status-pill status-warn" title="Status do avaliador semântico Gemini Stage 3">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="geminiStatusText">Gemini Stage 3 · Verificando</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="headerUserBadge" class="user-badge mono-muted" hidden></span>
+
+          <button id="themeToggleBtn" type="button" class="btn btn-ghost btn-sm" aria-label="Alternar tema claro e escuro" title="Alternar tema Claro/Escuro">
+            <span id="themeToggleIcon" class="btn-icon" aria-hidden="true">☀</span>
+            <span id="themeToggleLabel">Claro</span>
+          </button>
+
+          <button id="quickNewRunBtn" type="button" class="btn btn-primary btn-sm">
+            Nova Busca
+          </button>
+
+          <button id="logoutBtn" type="button" class="btn btn-ghost btn-sm" hidden>
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de KPIs Globais -->
+    <section class="kpi-section" aria-label="Indicadores operacionais">
+      <div class="shell">
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span class="kpi-label">Base Dedup SQLite</span>
+              <span class="kpi-tag">WAL + FTS5</span>
+            </div>
+            <div class="kpi-value mono-num" id="kpiSeenUrls">0</div>
+            <p class="kpi-sub">
+              chaves bloqueadas · <strong id="kpiJobHistory" class="mono-num">0</strong> no histórico
+            </p>
+          </article>
+
+          <article class="kpi-card kpi-card-emerald">
+            <div class="kpi-head">
+              <span class="kpi-label">Aprovadas / Radar Tático</span>
+              <span class="kpi-tag">Score v3</span>
+            </div>
+            <div class="kpi-split">
+              <div class="kpi-split-item">
+                <span class="kpi-value mono-num text-emerald" id="kpiApproved70">0</span>
+                <span class="kpi-mini">&ge; 70%</span>
+              </div>
+              <span class="kpi-divider" aria-hidden="true">·</span>
+              <div class="kpi-split-item">
+                <span class="kpi-value mono-num text-amber" id="kpiTactical60">0</span>
+                <span class="kpi-mini">60–69%</span>
+              </div>
+            </div>
+            <p class="kpi-sub" id="kpiBandSub">Faixa principal e observação tática</p>
+          </article>
+
+          <button type="button" id="kpiCrmCard" class="kpi-card kpi-card-interactive" aria-label="Abrir aba CRM e Funil">
+            <div class="kpi-head">
+              <span class="kpi-label">Candidaturas CRM</span>
+              <span class="kpi-tag">Funil</span>
+            </div>
+            <div class="kpi-value mono-num text-indigo" id="kpiApplications">0</div>
+            <p class="kpi-sub" id="kpiCrmSub">acompanhadas no SQLite</p>
+          </button>
+
+          <button type="button" id="kpiAuditCard" class="kpi-card kpi-card-interactive kpi-card-coral" aria-label="Abrir aba Auditoria Hard Gate">
+            <div class="kpi-head">
+              <span class="kpi-label">Hard Gate &amp; Reposts</span>
+              <span class="kpi-tag">Auditoria</span>
+            </div>
+            <div class="kpi-split">
+              <div class="kpi-split-item">
+                <span class="kpi-value mono-num text-coral" id="kpiGateBlocks">0</span>
+                <span class="kpi-mini">bloqueios</span>
+              </div>
+              <span class="kpi-divider" aria-hidden="true">·</span>
+              <div class="kpi-split-item">
+                <span class="kpi-value mono-num text-amber" id="kpiReposts">0</span>
+                <span class="kpi-mini">reposts</span>
+              </div>
+            </div>
+            <p class="kpi-sub">Span literal auditado + deduplicação</p>
+          </button>
+        </div>
+
+        <div class="meta-strip">
+          <span class="meta-text">Última atualização dos dados: <strong id="overviewUpdatedAt" class="mono-num">—</strong></span>
+          <button id="refreshAllBtn" type="button" class="btn btn-ghost btn-xs">
+            Atualizar Painel
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navegação por 5 Abas -->
+    <nav class="tabs-bar" aria-label="Navegação principal do Radar v3">
+      <div class="shell">
+        <div class="tabs-list" role="tablist" aria-label="Módulos do Command Center">
+          <button id="tab-jobs" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-jobs" data-tab="jobs">
+            <span>Vagas &amp; Ranking</span>
+            <span id="tabCountJobs" class="tab-count mono-num">0</span>
+          </button>
+
+          <button id="tab-runs" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-runs" data-tab="runs" tabindex="-1">
+            <span>Executar Busca</span>
+            <span id="tabRunDot" class="tab-live-dot" hidden aria-label="Busca em execução"></span>
+          </button>
+
+          <button id="tab-crm" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-crm" data-tab="crm" tabindex="-1">
+            <span>CRM &amp; Funil</span>
+            <span id="tabCountCrm" class="tab-count mono-num">0</span>
+          </button>
+
+          <button id="tab-audit" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-audit" data-tab="audit" tabindex="-1">
+            <span>Auditoria Hard Gate</span>
+            <span id="tabCountAudit" class="tab-count mono-num">0</span>
+          </button>
+
+          <button id="tab-profile" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-profile" data-tab="profile" tabindex="-1">
+            <span>Perfil &amp; Fontes</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Conteúdo das 5 Abas -->
+    <main id="mainPanels" class="shell main-content">
+      <!-- ABA 1: Vagas & Ranking -->
+      <section id="panel-jobs" class="tab-panel" role="tabpanel" aria-labelledby="tab-jobs">
+        <div class="panel-card filter-panel">
+          <div class="filter-grid">
+            <label class="field filter-search">
+              <span class="field-label">Buscar vagas</span>
+              <input id="jobsQuery" type="search" class="input" placeholder="Cargo, empresa, evidência, lacuna, fonte ou URL..." autocomplete="off">
+            </label>
+
+            <label class="field">
+              <span class="field-label">Seção</span>
+              <select id="jobsSection" class="select">
+                <option value="">Todas</option>
+                <option value="remoto_br">100% Remoto Brasil</option>
+                <option value="grande_joao_pessoa">Grande João Pessoa/PB</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Faixa de score</span>
+              <select id="jobsBand" class="select">
+                <option value="">Todas</option>
+                <option value="approved">Aprovadas &ge; 70%</option>
+                <option value="tactical">Radar Tático 60–69%</option>
+                <option value="below">Abaixo de 60%</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Trilha CV</span>
+              <select id="jobsTrack" class="select">
+                <option value="">Todas</option>
+                <option value="A">Trilha A</option>
+                <option value="B">Trilha B</option>
+                <option value="C">Trilha C</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Status CRM</span>
+              <select id="jobsCrmStatus" class="select">
+                <option value="">Todos</option>
+                <option value="nova">nova</option>
+                <option value="salva">salva</option>
+                <option value="aplicada">aplicada</option>
+                <option value="entrevista">entrevista</option>
+                <option value="descartada">descartada</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Ordenar por</span>
+              <select id="jobsSort" class="select">
+                <option value="score">Maior aderência</option>
+                <option value="recent">Mais recentes</option>
+                <option value="company">Empresa A–Z</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="filter-footer">
+            <p id="jobsResultSummary" class="result-summary">Carregando vagas...</p>
+            <button id="jobsClearFilters" type="button" class="btn btn-ghost btn-xs">Limpar filtros</button>
+          </div>
+        </div>
+
+        <div id="jobsList" class="jobs-list" aria-live="polite"></div>
+
+        <div id="jobsEmpty" class="empty-state" hidden>
+          <h2 id="jobsEmptyTitle">Nenhuma vaga encontrada com os filtros atuais</h2>
+          <p id="jobsEmptyDesc">Ajuste os critérios acima ou execute uma nova varredura do Radar v3.</p>
+        </div>
+      </section>
+
+      <!-- ABA 2: Executar Busca -->
+      <section id="panel-runs" class="tab-panel" role="tabpanel" aria-labelledby="tab-runs" hidden>
+        <div class="runs-layout">
+          <!-- Coluna Esquerda: Configuração + Agendamento -->
+          <div class="runs-col">
+            <div class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Executar Pipeline Radar v3</h2>
+                  <p class="panel-subtitle">Configure a janela temporal, conectores locais e avaliação Gemini Stage 3.</p>
+                </div>
+              </div>
+
+              <form id="runConfigForm" class="stack-md">
+                <div class="form-row-2">
+                  <label class="field">
+                    <span class="field-label">Janela temporal</span>
+                    <select id="runWindowDays" name="max_age_days" class="select">
+                      <option value="7" selected>7 dias — padrão</option>
+                      <option value="14">14 dias — fallback</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span class="field-label">Piso mínimo de score (%)</span>
+                    <input id="runMinScore" name="min_score" type="number" class="input mono-num" min="0" max="100" value="70" required>
+                  </label>
+                </div>
+
+                <fieldset class="connectors-fieldset">
+                  <legend class="field-label">Conectores locais</legend>
+                  <div class="checkbox-grid">
+                    <label class="check-card">
+                      <input type="checkbox" name="connectors" value="gupy_mcp" checked>
+                      <span class="check-card-body">
+                        <strong>Gupy MCP</strong>
+                        <small class="mono-muted">gupy_mcp</small>
+                      </span>
+                    </label>
+
+                    <label class="check-card">
+                      <input type="checkbox" name="connectors" value="ats_watchlist" checked>
+                      <span class="check-card-body">
+                        <strong>ATS Watchlist</strong>
+                        <small class="mono-muted">Fintechs &amp; SaaS</small>
+                      </span>
+                    </label>
+
+                    <label class="check-card">
+                      <input type="checkbox" name="connectors" value="jobspy" checked>
+                      <span class="check-card-body">
+                        <strong>Indeed BR</strong>
+                        <small class="mono-muted">jobspy</small>
+                      </span>
+                    </label>
+
+                    <label class="check-card">
+                      <input type="checkbox" name="connectors" value="remotar" checked>
+                      <span class="check-card-body">
+                        <strong>Remotar</strong>
+                        <small class="mono-muted">remotar</small>
+                      </span>
+                    </label>
+
+                    <label class="check-card">
+                      <input type="checkbox" name="connectors" value="devops_brasil">
+                      <span class="check-card-body">
+                        <strong>DevOps Brasil</strong>
+                        <small class="mono-muted">devops_brasil · opcional</small>
+                      </span>
+                    </label>
+                  </div>
+                  <p class="helper-note">
+                    Nota: o agregador <code class="inline-code">todas-as-vagas</code> é sempre incluído automaticamente em modo somente leitura.
+                  </p>
+                </fieldset>
+
+                <div class="subpanel">
+                  <div class="subpanel-title">Estágio 3 &amp; Persistência</div>
+
+                  <label class="toggle-row">
+                    <input id="runEnableSemantic" name="enable_semantic" type="checkbox" checked>
+                    <span>
+                      <strong>Ativar Gemini Stage 3</strong>
+                      <small id="runGeminiHint" class="block-muted">Avaliação semântica dos finalistas com verificador de fatos do CV.</small>
+                    </span>
+                  </label>
+
+                  <div class="form-row-2">
+                    <label class="field">
+                      <span class="field-label">Workers (1–6)</span>
+                      <input id="runWorkers" name="semantic_workers" type="number" class="input mono-num" min="1" max="6" value="4" required>
+                    </label>
+
+                    <label class="field">
+                      <span class="field-label">Limite finalistas (0–30)</span>
+                      <input id="runSemanticLimit" name="semantic_limit" type="number" class="input mono-num" min="0" max="30" value="12" required>
+                    </label>
+                  </div>
+
+                  <label class="toggle-row">
+                    <input id="runPersistDb" name="persist_observations" type="checkbox" checked>
+                    <span>
+                      <strong>Persistir observações no SQLite</strong>
+                      <small class="block-muted">Atualiza deduplicação, histórico FTS5, reposts e log do Hard Gate.</small>
+                    </span>
+                  </label>
+                </div>
+
+                <div class="run-actions">
+                  <button id="startRunBtn" type="submit" class="btn btn-primary">
+                    Rodar Radar v3 Agora
+                  </button>
+                  <button id="cancelRunBtn" type="button" class="btn btn-danger" hidden>
+                    Cancelar Execução
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Card Informativo de Agendamento -->
+            <div class="panel-card schedule-card">
+              <div class="panel-header-compact">
+                <span class="badge badge-indigo">Automação Diária</span>
+                <span class="mono-muted">08:00 BRT</span>
+              </div>
+              <h3 class="card-title">Agendamento Diário Automático (08:00 BRT)</h3>
+              <p class="card-desc" id="scheduleDescription">
+                Execução programada diariamente às 08:00 (horário de Brasília / America/Fortaleza) cobrindo baseline <code class="inline-code">todas-as-vagas</code>, conectores locais ativos, Hard-Constraint Gate, deduplicação SQLite e Stage 3.
+              </p>
+              <div class="schedule-meta" id="scheduleMeta">
+                <span class="chip">Cadência: Diária · 08:00 BRT</span>
+                <span class="chip">Deduplicação: SQLite WAL</span>
+                <span class="chip">Modo baseline: Somente leitura</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Coluna Direita: Console Ao Vivo + Histórico -->
+          <div class="runs-col">
+            <div class="panel-card console-card">
+              <div class="console-header">
+                <div class="console-title-group">
+                  <h2 class="panel-title">Console de Logs Ao Vivo</h2>
+                  <span id="consoleRunId" class="mono-pill">Nenhuma execução selecionada</span>
+                </div>
+                <div class="console-controls">
+                  <span id="consoleTimer" class="mono-pill mono-num">00:00</span>
+                  <span id="consoleStatusBadge" class="badge badge-neutral">idle</span>
+                  <label class="inline-check">
+                    <input id="consoleAutoScroll" type="checkbox" checked>
+                    <span>Auto-scroll</span>
+                  </label>
+                </div>
+              </div>
+
+              <div id="consoleSummary" class="console-summary" hidden></div>
+
+              <pre id="consoleOutput" class="terminal-pre" tabindex="0">Pronto para iniciar uma execução do Radar v3 ou inspecionar uma execução recente abaixo.</pre>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">Últimas Execuções</h2>
+                  <p class="panel-subtitle">Clique em uma execução para inspecionar logs, parâmetros e duração.</p>
+                </div>
+                <button id="refreshRunsBtn" type="button" class="btn btn-ghost btn-xs">Recarregar</button>
+              </div>
+
+              <div id="runsHistoryList" class="runs-history-list"></div>
+              <div id="runsHistoryEmpty" class="empty-state empty-state-compact" hidden>
+                <p>Nenhuma execução registrada ainda nesta sessão.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 3: CRM & Funil -->
+      <section id="panel-crm" class="tab-panel" role="tabpanel" aria-labelledby="tab-crm" hidden>
+        <div class="crm-funnel-bar" id="crmCounters" role="group" aria-label="Filtrar candidaturas por status">
+          <button type="button" class="funnel-pill is-active" data-crm-filter="">
+            <span>Todos</span>
+            <strong id="crmCountAll" class="mono-num">0</strong>
+          </button>
+          <button type="button" class="funnel-pill" data-crm-filter="salva">
+            <span>Salva</span>
+            <strong id="crmCountSalva" class="mono-num">0</strong>
+          </button>
+          <button type="button" class="funnel-pill" data-crm-filter="aplicada">
+            <span>Aplicada</span>
+            <strong id="crmCountAplicada" class="mono-num">0</strong>
+          </button>
+          <button type="button" class="funnel-pill" data-crm-filter="entrevista">
+            <span>Entrevista</span>
+            <strong id="crmCountEntrevista" class="mono-num">0</strong>
+          </button>
+          <button type="button" class="funnel-pill" data-crm-filter="descartada">
+            <span>Descartada</span>
+            <strong id="crmCountDescartada" class="mono-num">0</strong>
+          </button>
+          <button type="button" class="funnel-pill" data-crm-filter="nova">
+            <span>Nova</span>
+            <strong id="crmCountNova" class="mono-num">0</strong>
+          </button>
+        </div>
+
+        <!-- Busca Full-Text FTS5 -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Busca Full-Text FTS5 no Histórico SQLite</h2>
+              <p class="panel-subtitle">Pesquise em todo o histórico indexado (cargo, empresa, descrição, motivos e seção).</p>
+            </div>
+          </div>
+
+          <form id="crmFtsForm" class="fts-form">
+            <label class="sr-only" for="crmFtsInput">Consulta FTS5 no histórico</label>
+            <input id="crmFtsInput" type="search" class="input" placeholder="Ex.: cartoes, splunk, datadog, sql, fintech, suporte n2..." autocomplete="off">
+            <button id="crmFtsSubmit" type="submit" class="btn btn-primary">Buscar no FTS5</button>
+            <button id="crmFtsClear" type="button" class="btn btn-ghost" hidden>Limpar</button>
+          </form>
+
+          <div id="crmFtsSection" class="fts-results-wrap" hidden>
+            <div class="fts-results-head">
+              <span id="crmFtsSummary" class="result-summary"></span>
+            </div>
+            <div id="crmFtsResults" class="crm-list"></div>
+          </div>
+        </div>
+
+        <!-- Lista de Candidaturas Salvas -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Candidaturas Acompanhadas</h2>
+              <p id="crmListSubtitle" class="panel-subtitle">Status, trilha de CV usada, anotações pessoais e link completo da vaga.</p>
+            </div>
+            <button id="refreshCrmBtn" type="button" class="btn btn-ghost btn-xs">Recarregar CRM</button>
+          </div>
+
+          <div id="crmList" class="crm-list"></div>
+          <div id="crmEmpty" class="empty-state empty-state-compact" hidden>
+            <h3>Nenhuma candidatura neste filtro</h3>
+            <p>Marque vagas na aba Vagas &amp; Ranking ou na busca FTS5 para acompanhar o funil aqui.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: Auditoria Hard Gate -->
+      <section id="panel-audit" class="tab-panel" role="tabpanel" aria-labelledby="tab-audit" hidden>
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Distribuição por Regra do Hard-Constraint Gate</h2>
+              <p class="panel-subtitle">Clique em uma regra para filtrar a tabela de rejeições auditadas com span literal.</p>
+            </div>
+            <div class="header-pills">
+              <span id="gateChartSourceBadge" class="badge badge-neutral">SQLite</span>
+              <button id="gateFilterReset" type="button" class="btn btn-ghost btn-xs" hidden>Mostrar todas as regras</button>
+            </div>
+          </div>
+
+          <div id="gateChart" class="gate-chart" aria-label="Gráfico de bloqueios por regra"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Rejeições Auditadas (Trecho Literal)</h2>
+              <p id="gateTableSubtitle" class="panel-subtitle">Cada bloqueio cita a regra oficial e o trecho exato encontrado na vaga.</p>
+            </div>
+            <button id="refreshAuditBtn" type="button" class="btn btn-ghost btn-xs">Recarregar Auditoria</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Empresa</th>
+                  <th>Cargo</th>
+                  <th>Regra</th>
+                  <th>Trecho Literal (span) &amp; Motivo</th>
+                  <th>Data</th>
+                </tr>
+              </thead>
+              <tbody id="gateRejectionsBody"></tbody>
+            </table>
+          </div>
+          <div id="gateRejectionsEmpty" class="empty-state empty-state-compact" hidden>
+            <p>Nenhuma rejeição auditada encontrada para este filtro.</p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Repostagens Detectadas</h2>
+              <p id="repostsSubtitle" class="panel-subtitle">Exibindo repostagens confirmadas (alinhado ao KPI Reposts do topo).</p>
+            </div>
+            <div class="header-pills">
+              <label class="inline-check">
+                <input id="repostsIncludeRecurring" type="checkbox">
+                <span>Incluir recorrentes (&ge; 2x)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Empresa</th>
+                  <th>Cargo</th>
+                  <th>Classificação</th>
+                  <th>Vezes Vistas</th>
+                  <th>Reposts</th>
+                  <th>URLs Distintas</th>
+                </tr>
+              </thead>
+              <tbody id="repostsBody"></tbody>
+            </table>
+          </div>
+          <div id="repostsEmpty" class="empty-state empty-state-compact" hidden>
+            <p id="repostsEmptyText">Nenhuma repostagem confirmada registrada no banco SQLite até o momento.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 5: Perfil & Fontes -->
+      <section id="panel-profile" class="tab-panel" role="tabpanel" aria-labelledby="tab-profile" hidden>
+        <!-- Funil Híbrido de 3 Estágios -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Arquitetura do Funil Híbrido de 3 Estágios</h2>
+              <p id="profileHeaderMeta" class="panel-subtitle">Fonte única da verdade para elegibilidade, scoring conservador e anti-alucinação.</p>
+            </div>
+          </div>
+
+          <div class="funnel-arch">
+            <article class="stage-card stage-1">
+              <div class="stage-num mono-num">ESTÁGIO 01</div>
+              <h3>Coleta, Enriquecimento &amp; Score Determinístico</h3>
+              <p>Agrega <code class="inline-code">todas-as-vagas</code> + conectores locais, amplia descrições com liveness check e pontua aderência pelas 3 trilhas do CV.</p>
+            </article>
+            <div class="stage-arrow" aria-hidden="true">→</div>
+            <article class="stage-card stage-2">
+              <div class="stage-num mono-num">ESTÁGIO 02</div>
+              <h3>Hard-Constraint Gate &amp; Dedup SQLite</h3>
+              <p>Bloqueia vagas inativas, falso remoto, idioma acima do básico, dev produção, DBA puro, ERP fiscal/contábil e bancos de talentos citando span literal.</p>
+            </article>
+            <div class="stage-arrow" aria-hidden="true">→</div>
+            <article class="stage-card stage-3">
+              <div class="stage-num mono-num">ESTÁGIO 03</div>
+              <h3>Gemini Semântico &amp; Verificador CV</h3>
+              <p>Avalia finalistas com evidências literais e aplica o escudo <code class="inline-code">verify_cv_facts</code> para impedir qualquer afirmação fora do perfil comprovado.</p>
+            </article>
+          </div>
+        </div>
+
+        <!-- 3 Trilhas de Currículo -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Trilhas de Currículo (A · B · C)</h2>
+              <p class="panel-subtitle">Seleção automática da trilha vencedora para cada vaga ranqueada.</p>
+            </div>
+          </div>
+          <div id="profileTracks" class="tracks-grid"></div>
+        </div>
+
+        <!-- Cargos-Alvo + Competências -->
+        <div class="two-col-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Cargos-Alvo Prioritários</h2>
+                <p class="panel-subtitle">Funções de maior aderência para priorização de coleta e ranking.</p>
+              </div>
+            </div>
+            <ul id="profileTargetRoles" class="role-list"></ul>
+          </div>
+
+          <div class="panel-card shield-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Escudo <code class="inline-code">verify_cv_facts</code></h2>
+                <p id="profileShieldSubtitle" class="panel-subtitle">Itens não evidenciados protegidos contra afirmação indevida.</p>
+              </div>
+              <span id="profileShieldCount" class="badge badge-coral mono-num">0 itens</span>
+            </div>
+            <div id="profileNonEvidenced" class="chip-cloud"></div>
+          </div>
+        </div>
+
+        <!-- Restrições Duras (Hard-Constraint Gate) -->
+        <div class="panel-card constraints-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Restrições Duras (Hard-Constraint Gate)</h2>
+              <p class="panel-subtitle">Regras objetivas de bloqueio automático e piso conservador do perfil ativo.</p>
+            </div>
+            <span id="profileConstraintsCount" class="badge badge-coral mono-num">0 regras</span>
+          </div>
+          <ul id="profileHardConstraints" class="constraints-grid"></ul>
+        </div>
+
+        <!-- Competências Evidenciadas -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Competências Evidenciadas</h2>
+              <p class="panel-subtitle">Domínios técnicos e operacionais comprovados no perfil ativo.</p>
+            </div>
+          </div>
+          <div id="profileCompetencies" class="comp-grid"></div>
+        </div>
+
+        <!-- Watchlist por ATS + Conectores -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Watchlist de Empresas por ATS &amp; Conectores</h2>
+              <p class="panel-subtitle">Monitoramento cirúrgico de fintechs, meios de pagamento e SaaS por plataforma de ATS.</p>
+            </div>
+          </div>
+
+          <div id="profileConnectors" class="connectors-status-bar"></div>
+          <div id="profileWatchlist" class="watchlist-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Reutilizável de CRM (Status / Trilha / Nota) -->
+  <dialog id="crmModal" class="modal-dialog" aria-labelledby="crmModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">GESTÃO CRM · SQLITE</p>
+          <h2 id="crmModalTitle" class="modal-title">Atualizar Candidatura</h2>
+        </div>
+        <button id="crmModalCloseBtn" type="button" class="btn btn-ghost btn-xs" aria-label="Fechar modal">✕</button>
+      </div>
+
+      <div class="modal-job-meta">
+        <div class="modal-job-top">
+          <strong id="crmModalJobTitle">—</strong>
+          <span id="crmModalJobScore" class="badge badge-neutral mono-num">—</span>
+        </div>
+        <div id="crmModalJobCompany" class="muted-sm">—</div>
+        <div id="crmModalJobUrl" class="mono-url-preview"></div>
+      </div>
+
+      <form id="crmModalForm" class="stack-md">
+        <input id="crmModalJobKey" type="hidden">
+
+        <div class="form-row-2">
+          <label class="field">
+            <span class="field-label">Status no Funil</span>
+            <select id="crmModalStatus" class="select" required>
+              <option value="nova">nova</option>
+              <option value="salva">salva</option>
+              <option value="aplicada">aplicada</option>
+              <option value="entrevista">entrevista</option>
+              <option value="descartada">descartada</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field-label">Trilha CV Utilizada</span>
+            <select id="crmModalTrack" class="select">
+              <option value="">Não definida</option>
+              <option value="A">Trilha A — Operações &amp; Cartões</option>
+              <option value="B">Trilha B — Especialista N2/N3</option>
+              <option value="C">Trilha C — Suporte N2 &amp; Incidentes</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Nota Pessoal / Próximo Passo</span>
+          <textarea id="crmModalNote" class="textarea" rows="4" placeholder="Ex.: Enviado CV Trilha B, contato do recrutador, pontos para destacar na entrevista..."></textarea>
+        </label>
+
+        <div class="modal-actions">
+          <button id="crmModalCancelBtn" type="button" class="btn btn-ghost">Cancelar</button>
+          <button id="crmModalSaveBtn" type="submit" class="btn btn-primary">Salvar no CRM</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

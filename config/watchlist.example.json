@@ -1,0 +1,85 @@
+{
+  "version": "1.0.0",
+  "description": "Watchlist publica sanitizada de Fintechs, Meios de Pagamento, Bancos Digitais e SaaS BR por ATS (Radar v3). Copie para config/local/watchlist.json para personalizar localmente.",
+  "title_filter_keywords": [
+    "suporte",
+    "sustentacao",
+    "service desk",
+    "help desk",
+    "application support",
+    "production support",
+    "techops",
+    "incident",
+    "operacoes",
+    "atendimento tecnico",
+    "noc",
+    "technical support",
+    "customer support",
+    "cre",
+    "customer reliability",
+    "servicos de ti",
+    "analista de servicos"
+  ],
+  "inhire": [
+    "dock",
+    "matera",
+    "celcoin",
+    "alelo",
+    "livelo",
+    "cielo",
+    "nibo",
+    "amcom",
+    "cora"
+  ],
+  "greenhouse": [
+    "stone",
+    "ifoodcarreiras",
+    "c6bank",
+    "elo",
+    "getnet",
+    "inter",
+    "xpinc",
+    "adyen",
+    "ebanx",
+    "ilia",
+    "clara",
+    "nubank"
+  ],
+  "workday": [
+    {
+      "company": "Santander",
+      "host": "santander.wd3.myworkdayjobs.com",
+      "tenant": "santander",
+      "site": "SantanderCareers"
+    },
+    {
+      "company": "Mastercard",
+      "host": "mastercard.wd1.myworkdayjobs.com",
+      "tenant": "mastercard",
+      "site": "CorporateCareers"
+    },
+    {
+      "company": "Fiserv",
+      "host": "fiserv.wd5.myworkdayjobs.com",
+      "tenant": "fiserv",
+      "site": "EXT"
+    }
+  ],
+  "oracle": [
+    {
+      "company": "PicPay",
+      "host": "fa-eucx-saasfaprod1.fa.ocs.oraclecloud.com",
+      "site": "CX_1001"
+    },
+    {
+      "company": "Banco Original",
+      "host": "fa-eucx-saasfaprod1.fa.ocs.oraclecloud.com",
+      "site": "CX_2001"
+    },
+    {
+      "company": "Dell",
+      "host": "fa-euwp-saasfaprod1.fa.ocs.oraclecloud.com",
+      "site": "CX_1"
+    }
+  ]
+}

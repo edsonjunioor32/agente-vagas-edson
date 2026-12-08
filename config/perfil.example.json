@@ -1,0 +1,278 @@
+{
+  "versao_schema": "1.0.0",
+  "atualizado_em": "2026-12-07",
+  "fontes_documentais": [
+    "Template sanitizado para versionamento público — copie para config/local/perfil_mestre_edson.json e preencha com seus dados comprovados"
+  ],
+  "candidato": {
+    "nome": "Candidato Exemplo (Template)",
+    "cidade": "João Pessoa",
+    "estado": "PB",
+    "pais": "Brasil",
+    "modalidade_prioritaria": "100% remoto nacional",
+    "elegibilidade_local_opcional": [
+      "João Pessoa",
+      "Cabedelo",
+      "Bayeux",
+      "Santa Rita"
+    ],
+    "disponibilidade": "imediata",
+    "formacao": "Tecnólogo em Redes de Computadores (exemplo)",
+    "idioma": {
+      "portugues": "nativo",
+      "ingles": "básico/técnico para leitura de documentação, logs e APIs com apoio — NÃO conversacional/fluente",
+      "resumo": "Português nativo; Inglês básico/técnico para leitura de documentação, logs e APIs com apoio — NÃO conversacional/fluente"
+    }
+  },
+  "trilhas_cv": {
+    "trilha_a_operacoes_cartoes": {
+      "titulo": "Suporte Técnico e Sustentação | Operações de Cartões | Integrações",
+      "paginas": 3,
+      "foco": "Foco amplo operacional, cartões/pagamentos, integrações, liderança e projetos IA"
+    },
+    "trilha_b_especialista_n2_n3": {
+      "titulo": "Especialista em Sustentação de Sistemas & Operações Críticas N2/N3 | Fintechs, APIs & SQL",
+      "paginas": 2,
+      "foco": "Foco Sênior/Especialista, RCA, SQL analítico avançado, microsserviços, liderança/mentoria"
+    },
+    "trilha_c_suporte_n2_incidentes": {
+      "titulo": "Analista de Suporte N2 | Sustentação de Aplicações | Gestão de Incidentes",
+      "paginas": 2,
+      "foco": "Foco direto N2/Application Support/ITSM/SLA/backlog/testes/homologação"
+    }
+  },
+  "experiencias_comprovadas": [
+    {
+      "empresa": "Empresa Fintech Exemplo A",
+      "cargo": "Analista de Suporte N2 Pleno",
+      "periodo": "2025–2026",
+      "modalidade": "Remoto",
+      "escopo_comprovado": [
+        "Sistemas financeiros e regulatórios",
+        "SQL / Oracle",
+        "Testes e homologação",
+        "Freshdesk"
+      ]
+    },
+    {
+      "empresa": "Empresa Pagamentos Exemplo B",
+      "cargos": [
+        {
+          "cargo": "Technical Customer Support II",
+          "periodo": "2021–2025",
+          "modalidade": "Remoto"
+        }
+      ],
+      "duracao_total_aproximada": "4+ anos",
+      "clientes_atendidos": [
+        "Clientes B2B financeiros e bancários (exemplo)"
+      ],
+      "escopo_comprovado": [
+        "ISO 8583",
+        "Autorização",
+        "Captura",
+        "Clearing",
+        "Conciliação Visa/Mastercard/Elo",
+        "Faturas",
+        "Embossing",
+        "BaaS",
+        "APIs REST",
+        "Webhooks",
+        "JSON",
+        "Postman",
+        "SQL / Oracle / MySQL / SQL Server",
+        "Splunk",
+        "Datadog",
+        "Grafana",
+        "Metabase",
+        "Jira",
+        "Confluence",
+        "Zendesk",
+        "Freshdesk",
+        "Topdesk",
+        "ITIL v3",
+        "GMUD",
+        "RCA",
+        "Runbooks"
+      ]
+    }
+  ],
+  "projetos_proprios": [
+    {
+      "nome": "Agregador / Radar de Vagas (exemplo)",
+      "url": "https://example.org/projeto-vagas",
+      "stack_e_praticas_comprovadas": [
+        "Python",
+        "SQLite",
+        "GitHub Actions",
+        "GitHub Pages",
+        "IA generativa com revisão humana"
+      ]
+    }
+  ],
+  "competencias_evidenciadas": {
+    "suporte_sustentacao": [
+      "Suporte Técnico N2/N3",
+      "Sustentação de Sistemas e Aplicações Críticas",
+      "Application Support",
+      "Technical Customer Support",
+      "Atendimento Técnico a Clientes",
+      "Gestão de Backlog",
+      "Testes e Homologação",
+      "Runbooks",
+      "Suporte a ERP e Automação Comercial"
+    ],
+    "cartoes_pagamentos": [
+      "Operações de Cartões",
+      "ISO 8583",
+      "Autorização",
+      "Captura",
+      "Clearing",
+      "Conciliação Visa/Mastercard/Elo",
+      "Faturas",
+      "Embossing",
+      "BaaS",
+      "Sistemas Financeiros e Regulatórios",
+      "TEF",
+      "NFC-e / SAT"
+    ],
+    "dados_integracoes": [
+      "SQL (incluindo SQL analítico avançado)",
+      "Oracle",
+      "MySQL",
+      "SQL Server",
+      "APIs REST",
+      "Webhooks",
+      "JSON",
+      "Postman",
+      "Sustentação e integrações com Microsserviços"
+    ],
+    "observabilidade_incidentes": [
+      "Splunk",
+      "Datadog",
+      "Grafana",
+      "Metabase",
+      "Gestão de Incidentes",
+      "RCA (Análise de Causa Raiz)"
+    ],
+    "itsm_processos": [
+      "Jira",
+      "Confluence",
+      "Zendesk",
+      "Freshdesk",
+      "Topdesk",
+      "ITIL v3",
+      "GMUD",
+      "SLA"
+    ],
+    "lideranca_operacoes": [
+      "Supervisão de Suporte e TI",
+      "Liderança e Mentoria Técnica",
+      "Gestão de Indicadores (SLA, NPS, TMA, TMR, FCR)",
+      "Gestão de Fornecedores"
+    ],
+    "infra_suporte_local": [
+      "Infraestrutura Local",
+      "Redes de Computadores",
+      "Microsoft 365",
+      "VPN",
+      "Técnico em Informática"
+    ],
+    "automacao_ia": [
+      "Python (projetos próprios)",
+      "SQLite (projetos próprios)",
+      "GitHub Actions (projetos próprios)",
+      "GitHub Pages (projetos próprios)",
+      "IA generativa com revisão humana (projetos próprios)"
+    ]
+  },
+  "nao_evidenciado_nao_afirmar": [
+    "Dynatrace (prática direta)",
+    "New Relic / NRQL (prática direta)",
+    "ServiceNow (prática direta)",
+    "Elasticsearch / Kibana",
+    "Intercom",
+    "Kafka",
+    "NFS-e",
+    "liveness",
+    "birôs de crédito",
+    "crédito consignado",
+    "contabilidade / fiscal / folha de pagamento",
+    "Power BI / Excel avançado",
+    "Cloud / Linux / CI-CD avançados",
+    "Desenvolvimento em produção (Java, .NET, C#, C++, Node, React, Angular)",
+    "DBA (administração, RMAN, RAC, Data Guard, tuning, backup/restore)",
+    "SAP (SD/FI/MM/CO/Basis/SuccessFactors)",
+    "TOTVS Protheus / Datasul / ADVPL",
+    "Salesforce (como core)",
+    "RPA / n8n",
+    "UML / BPMN formal",
+    "Inglês intermediário/avançado/fluente conversacional",
+    "Espanhol avançado/fluente"
+  ],
+  "cargos_alvo_prioritarios": [
+    "Analista de Suporte N2 / N3",
+    "Analista de Suporte Técnico / Technical Customer Support",
+    "Analista de Sustentação de Sistemas / Aplicações (Application Support)",
+    "Especialista em Sustentação de Sistemas & Operações Críticas N2/N3",
+    "Analista de Operações de Cartões / Meios de Pagamento / BaaS",
+    "Analista de Integrações e APIs (foco Suporte/Sustentação)",
+    "Analista de Gestão de Incidentes / Problemas / RCA",
+    "Supervisor / Líder de Suporte Técnico"
+  ],
+  "hard_constraints_rejeicao": [
+    {
+      "id": "hc_modalidade_inelegivel",
+      "regra": "Modalidade híbrida ou presencial fora da política elegível (incluindo falso remoto)"
+    },
+    {
+      "id": "hc_idioma_obrigatorio",
+      "regra": "Idioma obrigatório acima do nível básico (ex.: inglês intermediário/avançado/fluente conversacional ou espanhol avançado/fluente)"
+    },
+    {
+      "id": "hc_dev_producao",
+      "regra": "Vaga focada em desenvolvimento de software em produção (Java, .NET, C#, C++, Node, React, Angular)"
+    },
+    {
+      "id": "hc_dba_puro",
+      "regra": "Vaga de DBA puro (administração, RMAN, RAC, Data Guard, tuning, backup/restore)"
+    },
+    {
+      "id": "hc_erp_fiscal_contabil",
+      "regra": "Vaga focada em ERP fiscal/contábil/folha de pagamento ou CRM core (SAP, TOTVS Protheus/Datasul/ADVPL, Salesforce core, contabilidade/fiscal/folha)"
+    },
+    {
+      "id": "hc_tipo_vaga_inelegivel",
+      "regra": "Banco de talentos, estágio, jovem aprendiz ou vaga exclusiva PcD"
+    },
+    {
+      "id": "hc_vaga_inativa",
+      "regra": "Vaga encerrada, expirada, HTTP 404/410 ou respondendo soft-404"
+    },
+    {
+      "id": "hc_score_conservador_minimo",
+      "regra": "Score de aderência conservadora abaixo de 70%",
+      "piso_percentual": 70
+    }
+  ],
+  "fontes_suporte_locais": {
+    "modo_acesso": "read-only",
+    "todas_as_vagas_repo_principal": "<LOCAL_WORKSPACE>/todas-as-vagas",
+    "todas_as_vagas_snapshot_publico_url": "https://raw.githubusercontent.com/edsonjunioor32/todas-as-vagas/public-data/data/vagas.json",
+    "master_blacklist_urls": "<SCRATCH_DIR>/master_blacklist_urls.json",
+    "all_seen_urls": "<SCRATCH_DIR>/all_seen_urls.json",
+    "jobspy_suite": "<SCRATCH_DIR>/jobspy-suite",
+    "gupy_candidate_suite": "<SCRATCH_DIR>/gupy-candidate-suite",
+    "curriculo_ats_optimizer": "<SCRATCH_DIR>/curriculo-ats-optimizer",
+    "nao_ingerir_isolamento": [
+      {
+        "caminho": "<SCRATCH_DIR>/historico_interacoes.json",
+        "motivo": "Log de rede social não relacionado — NÃO é histórico de vagas"
+      },
+      {
+        "caminho": "<SCRATCH_DIR>/todas-as-vagas",
+        "motivo": "Clone divergente UI-only com backend desatualizado"
+      }
+    ]
+  }
+}

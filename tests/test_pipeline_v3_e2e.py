@@ -1,0 +1,1385 @@
+import base64
+import csv
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import dedup_store
+import enrichment
+import pipeline_v2
+import profile_loader
+import scoring_v3
+
+BR_TZ = timezone(timedelta(hours=-3))
+REF_NOW = datetime(2026, 12, 7, 14, 0, 0, tzinfo=BR_TZ)
+EXAMPLE_PROFILE_PATH = ROOT / "config" / "perfil.example.json"
+
+STRONG_REMOTE_DESC = (
+    "Atuacao 100% remota no Brasil como Analista de Suporte N2 em Operacoes de Cartoes "
+    "e Meios de Pagamento (BaaS). Responsavel por investigacao de incidentes criticos em "
+    "autorizacao, captura, clearing, liquidacao e conciliacao Visa/Mastercard/Elo, "
+    "consultas avancadas em SQL e Oracle, testes de APIs REST e Webhooks via Postman, "
+    "monitoramento de logs em Splunk e Datadog, analise de causa raiz (RCA), gestao de "
+    "mudancas (GMUD), ITIL v3, runbooks e atendimento tecnico em Jira e Zendesk."
+)
+
+STRONG_LOCAL_JP_DESC = (
+    "Atuacao hibrida em Cabedelo - PB / Grande Joao Pessoa como Analista de Suporte N2 "
+    "e Sustentacao de Aplicacoes Criticas. Investigacao de incidentes em sistemas "
+    "financeiros e meios de pagamento, consultas SQL em Oracle e SQL Server, analise de "
+    "APIs REST, JSON e Webhooks, monitoramento em Grafana e Datadog, gestao de backlog, "
+    "testes e homologacao, ITIL, SLA, Freshdesk e documentacao de runbooks."
+)
+
+GOOD_10D_DESC = (
+    "Vaga 100% remota Brasil para Especialista em Sustentacao de Sistemas N2/N3 em fintech. "
+    "Foco em analise de causa raiz (RCA), SQL analitico em Oracle e MySQL, sustentacao de "
+    "microsservicos, APIs REST, Webhooks, observabilidade com Splunk, Datadog e Grafana, "
+    "lideranca tecnica, mentoria e gestao de incidentes criticos."
+)
+
+N1_DESC = (
+    "Atuacao 100% remota Brasil para Analista de Suporte N1 em sistemas financeiros. "
+    "Triagem de chamados no Jira e Zendesk, consultas SQL basicas em Oracle, testes de "
+    "APIs REST com Postman, acompanhamento de SLA, ITIL, homologacao e gestao de incidentes."
+)
+
+N2_DESC = (
+    "Atuacao 100% remota Brasil para Analista de Suporte N2 em operacoes de cartoes e "
+    "sistemas criticos. Investigacao de autorizacao, clearing, conciliacao, SQL/Oracle, "
+    "APIs REST, Webhooks, Splunk, Datadog, RCA, ITIL v3, GMUD e gestao de incidentes."
+)
+
+
+def _make_v4_snapshot(records: list[dict]) -> dict:
+    """Constroi um snapshot compacto schema v4 compativel com pipeline.decode_snapshot."""
+    sources: list[str] = []
+    companies: list[str] = []
+    areas: list[str] = []
+    seniorities: list[str] = []
+    work_models: list[str] = []
+    markets: list[str] = []
+    countries: list[str] = []
+    currencies: list[str] = [""]
+
+    def _idx(bucket: list[str], value: str) -> int:
+        val = str(value or "")
+        if val not in bucket:
+            bucket.append(val)
+        return bucket.index(val)
+
+    jobs_cols: dict[str, list] = {
+        "title": [],
+        "src": [],
+        "cmp": [],
+        "area": [],
+        "sen": [],
+        "wm": [],
+        "mk": [],
+        "co": [],
+        "city": [],
+        "pub": [],
+        "seen": [],
+        "url": [],
+        "sk": [],
+        "ct": [],
+        "pcd": [],
+        "exp": [],
+        "status": [],
+        "type": [],
+        "publication_type": [],
+        "smin": [],
+        "smax": [],
+        "cur": [],
+    }
+
+    for rec in records:
+        jobs_cols["title"].append(rec["title"])
+        jobs_cols["src"].append(_idx(sources, rec.get("source", "gupy")))
+        jobs_cols["cmp"].append(_idx(companies, rec.get("company", "Empresa Exemplo")))
+        jobs_cols["area"].append(_idx(areas, rec.get("area", "Suporte, Atendimento e CS")))
+        jobs_cols["sen"].append(_idx(seniorities, rec.get("seniority", "Pleno")))
+        jobs_cols["wm"].append(_idx(work_models, rec.get("work_model", "remote")))
+        jobs_cols["mk"].append(_idx(markets, rec.get("market", "BR")))
+        jobs_cols["co"].append(_idx(countries, rec.get("country", "BR")))
+        jobs_cols["city"].append(rec.get("city", "Brasil"))
+        jobs_cols["pub"].append(rec.get("pub", "2026-12-05T12:00:00-03:00"))
+        jobs_cols["seen"].append(rec.get("seen", "2026-12-06T12:00:00-03:00"))
+        jobs_cols["url"].append(rec["url"])
+        jobs_cols["sk"].append(rec.get("skills", ""))
+        jobs_cols["ct"].append(rec.get("contract_types", "CLT"))
+        jobs_cols["pcd"].append(1 if rec.get("pcd") else 0)
+        jobs_cols["exp"].append(rec.get("exp", "2027-01-31"))
+        jobs_cols["status"].append(rec.get("status", "public_search"))
+        jobs_cols["type"].append(rec.get("vacancy_type", "vacancy_type_effective"))
+        jobs_cols["publication_type"].append(rec.get("publication_type", ""))
+        jobs_cols["smin"].append(rec.get("smin"))
+        jobs_cols["smax"].append(rec.get("smax"))
+        jobs_cols["cur"].append(_idx(currencies, rec.get("currency", "BRL")))
+
+    return {
+        "schema_version": 4,
+        "count": len(records),
+        "dict": {
+            "source": sources,
+            "company": companies,
+            "area": areas,
+            "seniority": seniorities,
+            "work_model": work_models,
+            "market": markets,
+            "country": countries,
+            "currency": currencies,
+        },
+        "jobs": jobs_cols,
+    }
+
+
+def _make_fetch_result(
+    description: str = "",
+    *,
+    status: str = "enriched",
+    method: str = "json-ld",
+    http_status: int | None = 200,
+    liveness_status: str = "alive",
+    liveness_span: str = "",
+    error: str = "",
+) -> dict:
+    return {
+        "status": status,
+        "method": method,
+        "error": error,
+        "description": description,
+        "http_status": http_status,
+        "liveness_status": liveness_status,
+        "liveness_span": liveness_span,
+        "is_active": True if liveness_status == "alive" else (False if "dead" in liveness_status else None),
+        "liveness_reason": liveness_span,
+    }
+
+
+@dataclass
+class _FakeInteraction:
+    output_text: str
+
+
+class _FakeInteractionsAPI:
+    def __init__(self, responses_by_title: dict[str, dict]):
+        self.responses_by_title = responses_by_title
+        self.calls: list[dict] = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        prompt = str(kwargs.get("input") or "")
+        for marker, payload in self.responses_by_title.items():
+            if marker in prompt:
+                return _FakeInteraction(output_text=json.dumps(payload, ensure_ascii=False))
+        default_payload = {
+            "score": 84,
+            "track_winner": "A",
+            "track_scores": {"A": 84, "B": 78, "C": 75},
+            "evidence_spans": ["Operacoes de Cartoes, SQL/Oracle, APIs REST e Splunk"],
+            "gaps": [],
+            "rationale_ptbr": "Aderencia forte em suporte N2 de cartoes, SQL/Oracle e APIs REST.",
+        }
+        return _FakeInteraction(output_text=json.dumps(default_payload, ensure_ascii=False))
+
+
+class _FakeGeminiClient:
+    def __init__(self, responses_by_title: dict[str, dict]):
+        self.interactions = _FakeInteractionsAPI(responses_by_title)
+
+
+class PipelineV3E2ETests(unittest.TestCase):
+    def _audit_regression_fixture(self) -> tuple[dict, dict[str, dict]]:
+        b64_token = base64.b64encode(json.dumps({"jobId": 9876543}).encode("utf-8")).decode("ascii")
+        url_good_remote = "https://fintechpay.gupy.io/jobs/9876543"
+        url_good_remote_utm = "https://fintechpay.gupy.io/jobs/9876543/?utm_source=linkedin"
+        url_good_remote_b64 = f"https://fintechpay.gupy.io/job/{b64_token}?jobBoardSource=mcp_candidate"
+        url_good_local = "https://localpb.gupy.io/jobs/5550001"
+        url_old_10d = "https://fintechold.gupy.io/jobs/5550002"
+        url_false_remote = "https://ntconsult.gupy.io/jobs/5550003"
+        url_dead_404 = "https://morta404.gupy.io/jobs/5550004"
+        url_soft_404 = "https://soft404.gupy.io/jobs/5550005"
+        url_english_req = "https://inglesreq.gupy.io/jobs/5550006"
+        url_dev_dotnet = "https://devcorp.gupy.io/jobs/5550007"
+        url_dba_pure = "https://dbacorp.gupy.io/jobs/5550008"
+        url_totvs_sap = "https://erpcorp.gupy.io/jobs/5550009"
+        url_pcd_exclusive = "https://pcdcorp.gupy.io/jobs/5550010"
+        url_empty_desc = "https://vazia.gupy.io/jobs/5550011"
+        url_dock_n1 = "https://dock.gupy.io/jobs/5550012"
+        url_dock_n2 = "https://dock.gupy.io/jobs/5550013"
+        url_hybrid_sp = "https://saopaulo.gupy.io/jobs/5550014"
+
+        records = [
+            # 3 copias intra-lote da mesma vaga (direta + utm + base64 Gupy)
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "FintechPay",
+                "url": url_good_remote,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T10:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes (Remoto)",
+                "company": "FintechPay",
+                "url": url_good_remote_utm,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T10:00:00-03:00",
+                "skills": "SQL · Oracle",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "FintechPay",
+                "url": url_good_remote_b64,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T10:00:00-03:00",
+                "skills": "SQL",
+            },
+            # Vaga boa local na Grande Joao Pessoa (Cabedelo - PB)
+            {
+                "title": "Analista de Suporte N2 - Sustentacao de Aplicacoes",
+                "company": "ParaibaTech",
+                "url": url_good_local,
+                "work_model": "hybrid",
+                "city": "Cabedelo - PB",
+                "pub": "2026-12-04T15:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · ITIL · Freshdesk",
+            },
+            # Vaga > 7d (10 dias atras: 2026-11-27)
+            {
+                "title": "Especialista em Sustentacao de Sistemas N2/N3",
+                "company": "FintechOld",
+                "url": url_old_10d,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-11-27T10:00:00-03:00",
+                "skills": "SQL · Oracle · Splunk · Datadog · RCA",
+            },
+            # Falso remoto NTConsult
+            {
+                "title": "Analista de Suporte N2 - Sustentacao",
+                "company": "NTConsult",
+                "url": url_false_remote,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · APIs REST · ITIL",
+            },
+            # HTTP 404
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "Morta404",
+                "url": url_dead_404,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST",
+            },
+            # Soft-404 Gupy
+            {
+                "title": "Analista de Suporte N2 - Meios de Pagamento",
+                "company": "Soft404",
+                "url": url_soft_404,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · Oracle · Splunk",
+            },
+            # Ingles avancado/fluente obrigatorio
+            {
+                "title": "Analista de Suporte N2 - Application Support",
+                "company": "GlobalPay",
+                "url": url_english_req,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · APIs REST · Datadog",
+            },
+            # Dev .NET/C# producao
+            {
+                "title": "Analista de Sustentacao de Sistemas N2",
+                "company": "DevCorp",
+                "url": url_dev_dotnet,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · APIs REST · .NET · C#",
+            },
+            # DBA puro
+            {
+                "title": "Analista de Banco de Dados Oracle",
+                "company": "DBACorp",
+                "url": url_dba_pure,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "Oracle · SQL",
+            },
+            # TOTVS Protheus / SAP
+            {
+                "title": "Analista de Suporte ERP Protheus",
+                "company": "ERPCorp",
+                "url": url_totvs_sap,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · Protheus",
+            },
+            # PcD exclusivo
+            {
+                "title": "Analista de Suporte N2 (Exclusiva PcD)",
+                "company": "PcDCorp",
+                "url": url_pcd_exclusive,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "SQL · Oracle · ITIL",
+                "pcd": True,
+            },
+            # Vaga sem descricao (nunca inflar para >= 70%)
+            {
+                "title": "Analista de Suporte a Aplicacoes N2",
+                "company": "SemDescricao",
+                "url": url_empty_desc,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T09:00:00-03:00",
+                "skills": "",
+            },
+            # N1 vs N2 da mesma empresa (nao devem colidir na deduplicacao)
+            {
+                "title": "Analista de Suporte N1",
+                "company": "Dock",
+                "url": url_dock_n1,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T11:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Jira · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2",
+                "company": "Dock",
+                "url": url_dock_n2,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T11:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            # Hibrido fora da PB (descartado na classificacao de secao)
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "SaoPauloBank",
+                "url": url_hybrid_sp,
+                "work_model": "hybrid",
+                "city": "Sao Paulo - SP",
+                "pub": "2026-12-06T10:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST",
+            },
+        ]
+
+        fetch_map = {
+            url_good_remote: _make_fetch_result(STRONG_REMOTE_DESC, method="json-ld"),
+            url_good_remote_utm: _make_fetch_result(STRONG_REMOTE_DESC, method="json-ld"),
+            url_good_remote_b64: _make_fetch_result(STRONG_REMOTE_DESC, method="json-ld"),
+            url_good_local: _make_fetch_result(STRONG_LOCAL_JP_DESC, method="html-text"),
+            url_old_10d: _make_fetch_result(GOOD_10D_DESC, method="json-ld"),
+            url_false_remote: _make_fetch_result(
+                "Sobre a vaga: esta e uma oportunidade hibrida em Sao Paulo (3x por semana no escritorio "
+                "na regiao da Paulista) para Analista de Suporte N2 em sustentacao de sistemas criticos "
+                "e meios de pagamento. Atuacao com consultas SQL em Oracle, investigacao de APIs REST, "
+                "monitoramento de logs em Splunk e Datadog, gestao de incidentes e ITIL v3.",
+                method="json-ld",
+            ),
+            url_dead_404: _make_fetch_result(
+                "",
+                status="closed_http_404",
+                method="",
+                http_status=404,
+                liveness_status="dead_http_404",
+                liveness_span="HTTP 404",
+                error="HTTP 404: Not Found",
+            ),
+            url_soft_404: _make_fetch_result(
+                "",
+                status="closed_soft_404",
+                method="",
+                http_status=200,
+                liveness_status="dead_soft_404",
+                liveness_span="Esta vaga nao esta mais disponivel",
+                error="soft-404: Esta vaga nao esta mais disponivel",
+            ),
+            url_english_req: _make_fetch_result(
+                "Atuacao 100% remota em Application Support N2 com foco em sustentacao de sistemas "
+                "financeiros, consultas SQL/Oracle, APIs REST, Webhooks, Datadog e gestao de incidentes. "
+                "Requisitos obrigatorios: Ingles avancado para reunioes diarias e atendimento direto "
+                "com clientes globais em tempo real.",
+                method="json-ld",
+            ),
+            url_dev_dotnet: _make_fetch_result(
+                "Atuacao 100% remota em sustentacao N2 de sistemas financeiros e integracoes de APIs. "
+                "Requisitos obrigatorios: experiencia solida em desenvolvimento backend .NET/C# e "
+                "correcao de bugs no codigo-fonte em producao, alem de criacao de novas funcionalidades "
+                "e manutencao evolutiva de microsservicos em C#.",
+                method="json-ld",
+            ),
+            url_dba_pure: _make_fetch_result(
+                "Atuacao 100% remota como especialista em bancos de dados corporativos de alta "
+                "disponibilidade. Principais atividades: administracao de banco de dados Oracle, "
+                "rotinas de backup/restore com RMAN, Oracle RAC, Data Guard, gestao de tablespaces "
+                "e performance tuning de instancia Oracle em ambiente critico.",
+                method="json-ld",
+            ),
+            url_totvs_sap: _make_fetch_result(
+                "Atuacao 100% remota no suporte e sustentacao de sistemas corporativos ERP. "
+                "Principais responsabilidades: atendimento de chamados em TOTVS Protheus, ADVPL, "
+                "Datasul e modulos SAP FI/CO para rotinas fiscais, SPED e fechamento contabil mensal.",
+                method="json-ld",
+            ),
+            url_pcd_exclusive: _make_fetch_result(
+                "Vaga exclusiva para pessoas com deficiencia (PcD) - obrigatorio laudo medico "
+                "caracterizador. Atuacao 100% remota como Analista de Suporte N2 em sistemas "
+                "financeiros com SQL, Oracle, APIs REST, Splunk, Datadog, RCA e processos ITIL.",
+                method="json-ld",
+            ),
+            url_empty_desc: _make_fetch_result(
+                "",
+                status="not_available",
+                method="",
+                http_status=200,
+                liveness_status="unknown",
+                error="descricao util nao encontrada",
+            ),
+            url_dock_n1: _make_fetch_result(N1_DESC, method="json-ld"),
+            url_dock_n2: _make_fetch_result(N2_DESC, method="json-ld"),
+        }
+        return _make_v4_snapshot(records), fetch_map
+
+    def test_e2e_deterministic_full_regression_and_output_contracts(self):
+        snapshot, fetch_map = self._audit_regression_fixture()
+
+        def fake_fetch(url, timeout=10, max_bytes=2500000):
+            return dict(fetch_map[url])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "output"
+            with mock.patch("enrichment.fetch_job_description", side_effect=fake_fetch):
+                with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
+                    payload = pipeline_v2.run_pipeline_v3(
+                        snapshot=snapshot,
+                        profile_path=EXAMPLE_PROFILE_PATH,
+                        output_dir=out_dir,
+                        now=REF_NOW,
+                        max_age_days=7,
+                        min_score=70,
+                        max_jobs=100,
+                        enable_semantic=False,
+                    )
+
+            # 1. Verifica contrato raiz retrocompativel + v3
+            self.assertEqual(payload["schema_version"], "3.0")
+            self.assertEqual(payload["window_days"], 7)
+            self.assertEqual(payload["min_score"], 70)
+            self.assertEqual(payload["count"], len(payload["jobs"]))
+            self.assertIn("generated_at", payload)
+            self.assertIn("sections", payload)
+            self.assertEqual(
+                payload["sections"]["remoto_br"] + payload["sections"]["grande_joao_pessoa"],
+                payload["count"],
+            )
+
+            # 2. Verifica enrichment stats (inclui dead_404 e dead_soft_404)
+            enr = payload["enrichment"]
+            for key in ("attempted", "enriched", "failed", "dead_404", "dead_soft_404", "methods"):
+                self.assertIn(key, enr)
+            self.assertGreaterEqual(enr["dead_404"], 1)
+            self.assertGreaterEqual(enr["dead_soft_404"], 1)
+            self.assertGreaterEqual(enr["attempted"], enr["enriched"])
+
+            # 3. Verifica hard_gate stats bloqueando TODAS as armadilhas da auditoria
+            hg = payload["hard_gate"]
+            for key in ("evaluated", "passed", "blocked", "by_rule"):
+                self.assertIn(key, hg)
+            self.assertEqual(hg["evaluated"], hg["passed"] + hg["blocked"])
+            by_rule = hg["by_rule"]
+            self.assertGreaterEqual(by_rule.get("hc_modalidade_inelegivel", 0), 1)
+            self.assertGreaterEqual(by_rule.get("hc_vaga_inativa", 0), 2)  # 404 + soft-404
+            self.assertGreaterEqual(by_rule.get("hc_idioma_obrigatorio", 0), 1)
+            self.assertGreaterEqual(by_rule.get("hc_dev_producao", 0), 1)
+            self.assertGreaterEqual(by_rule.get("hc_dba_puro", 0), 1)
+            self.assertGreaterEqual(by_rule.get("hc_erp_fiscal_contabil", 0), 1)
+            self.assertGreaterEqual(by_rule.get("hc_tipo_vaga_inelegivel", 0), 1)
+
+            # 4. Verifica vagas aprovadas e rejeitadas no ranking final
+            urls = [j["url"] for j in payload["jobs"]]
+            self.assertIn("https://fintechpay.gupy.io/jobs/9876543", urls)
+            self.assertIn("https://localpb.gupy.io/jobs/5550001", urls)
+            self.assertIn("https://dock.gupy.io/jobs/5550013", urls)
+
+            # Deduplicacao intra-lote: 3 copias da FintechPay viram 1 unico registro
+            fintech_entries = [j for j in payload["jobs"] if j["company"] == "FintechPay"]
+            self.assertEqual(len(fintech_entries), 1)
+
+            # Armadilhas, >7d, 404, soft-404, hibrido SP e vazia NUNCA entram no ranking
+            blocked_urls = {
+                "https://fintechold.gupy.io/jobs/5550002",
+                "https://ntconsult.gupy.io/jobs/5550003",
+                "https://morta404.gupy.io/jobs/5550004",
+                "https://soft404.gupy.io/jobs/5550005",
+                "https://inglesreq.gupy.io/jobs/5550006",
+                "https://devcorp.gupy.io/jobs/5550007",
+                "https://dbacorp.gupy.io/jobs/5550008",
+                "https://erpcorp.gupy.io/jobs/5550009",
+                "https://pcdcorp.gupy.io/jobs/5550010",
+                "https://vazia.gupy.io/jobs/5550011",
+                "https://saopaulo.gupy.io/jobs/5550014",
+            }
+            self.assertTrue(blocked_urls.isdisjoint(set(urls)))
+
+            # Secoes corretas
+            by_url = {j["url"]: j for j in payload["jobs"]}
+            self.assertEqual(by_url["https://fintechpay.gupy.io/jobs/9876543"]["section"], "remoto_br")
+            self.assertEqual(by_url["https://localpb.gupy.io/jobs/5550001"]["section"], "grande_joao_pessoa")
+            self.assertGreaterEqual(payload["sections"]["remoto_br"], 2)
+            self.assertEqual(payload["sections"]["grande_joao_pessoa"], 1)
+
+            # Contrato por vaga (docs/app.js + v3)
+            required_job_fields = (
+                "title", "company", "source", "work_model", "city", "score", "coverage",
+                "observed_fit", "reasons", "published_at", "published_at_br", "url",
+                "score_method", "enrichment_status", "enrichment_method", "section",
+                "track_winner", "track_scores", "matched_evidence", "evidence_spans",
+                "gaps", "cv_facts_verified", "liveness_status", "is_repost", "hard_gate",
+            )
+            for job in payload["jobs"]:
+                for field in required_job_fields:
+                    self.assertIn(field, job, f"Campo ausente em job: {field}")
+                self.assertEqual(job["score_method"], "radar_v3_deterministic")
+                self.assertIn(job["section"], {"remoto_br", "grande_joao_pessoa"})
+                self.assertIn(job["track_winner"], {"A", "B", "C"})
+                self.assertGreaterEqual(job["score"], 70)
+                self.assertTrue(job["cv_facts_verified"])
+                self.assertNotIn(job["liveness_status"], {"dead_http_404", "dead_soft_404"})
+                self.assertTrue(job["hard_gate"]["passed"])
+
+            # 5. Contrato dos 3 arquivos gerados
+            json_path = out_dir / "vagas_ranqueadas.json"
+            csv_path = out_dir / "vagas_ranqueadas.csv"
+            md_path = out_dir / "resumo.md"
+            self.assertTrue(json_path.is_file())
+            self.assertTrue(csv_path.is_file())
+            self.assertTrue(md_path.is_file())
+
+            # JSON valido UTF-8 sem BOM
+            json_bytes = json_path.read_bytes()
+            self.assertFalse(json_bytes.startswith(b"\xef\xbb\xbf"))
+            reloaded = json.loads(json_bytes.decode("utf-8"))
+            self.assertEqual(reloaded["count"], payload["count"])
+
+            # CSV UTF-8 com BOM
+            csv_bytes = csv_path.read_bytes()
+            self.assertTrue(csv_bytes.startswith(b"\xef\xbb\xbf"))
+            rows = list(csv.DictReader(io.StringIO(csv_bytes.decode("utf-8-sig"))))
+            self.assertEqual(len(rows), payload["count"])
+            self.assertIn("section", rows[0])
+            self.assertIn("track_winner", rows[0])
+            self.assertIn("url", rows[0])
+
+            # resumo.md: secoes separadas + URL completa por extenso
+            md_text = md_path.read_text(encoding="utf-8")
+            self.assertIn("100% Remoto Brasil", md_text)
+            self.assertIn("Grande João Pessoa/PB", md_text)
+            for job in payload["jobs"]:
+                self.assertIn(job["url"], md_text)
+            self.assertIn("Trilha", md_text)
+
+    def test_window_14_days_accepts_older_job_and_empty_desc_never_inflates_and_n1_n2_no_collision(self):
+        snapshot, fetch_map = self._audit_regression_fixture()
+
+        def fake_fetch(url, timeout=10, max_bytes=2500000):
+            return dict(fetch_map[url])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "output"
+            with mock.patch("enrichment.fetch_job_description", side_effect=fake_fetch):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=14,
+                    min_score=0,
+                    max_jobs=100,
+                    enable_semantic=False,
+                )
+
+        by_url = {j["url"]: j for j in payload["jobs"]}
+        # Vaga de 10 dias entra com max_age_days=14 e atinge >= 70
+        self.assertIn("https://fintechold.gupy.io/jobs/5550002", by_url)
+        self.assertGreaterEqual(by_url["https://fintechold.gupy.io/jobs/5550002"]["score"], 70)
+
+        # Vaga sem descricao nunca infla para >= 70 (teto conservador <= 55)
+        self.assertIn("https://vazia.gupy.io/jobs/5550011", by_url)
+        self.assertLessEqual(by_url["https://vazia.gupy.io/jobs/5550011"]["score"], 55)
+
+        # N1 e N2 da mesma empresa ("Dock") coexistem sem colisao na deduplicacao
+        self.assertIn("https://dock.gupy.io/jobs/5550012", by_url)
+        self.assertIn("https://dock.gupy.io/jobs/5550013", by_url)
+        self.assertNotEqual(
+            by_url["https://dock.gupy.io/jobs/5550012"]["title"],
+            by_url["https://dock.gupy.io/jobs/5550013"]["title"],
+        )
+
+    def test_local_section_enrichment_quota_prevents_starvation_by_remote_jobs(self):
+        records = []
+        fetch_map = {}
+        # 12 vagas remoto_br sem descricao inicial
+        for i in range(1, 13):
+            url = f"https://remoto{i}.gupy.io/jobs/{10000 + i}"
+            records.append({
+                "title": f"Analista de Suporte N2 - Cartoes {i}",
+                "company": f"RemoteCo{i}",
+                "url": url,
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST",
+            })
+            fetch_map[url] = _make_fetch_result(STRONG_REMOTE_DESC, method="json-ld")
+
+        # 2 vagas locais em Joao Pessoa / Cabedelo
+        local_url_1 = "https://jp1.gupy.io/jobs/20001"
+        local_url_2 = "https://jp2.gupy.io/jobs/20002"
+        records.append({
+            "title": "Analista de Suporte N2 - Sustentacao",
+            "company": "JPTech1",
+            "url": local_url_1,
+            "work_model": "hybrid",
+            "city": "Joao Pessoa - PB",
+            "pub": "2026-12-06T10:00:00-03:00",
+            "skills": "SQL · Oracle · APIs REST",
+        })
+        records.append({
+            "title": "Analista de Suporte N2 - Aplicacoes",
+            "company": "JPTech2",
+            "url": local_url_2,
+            "work_model": "onsite",
+            "city": "Cabedelo - PB",
+            "pub": "2026-12-06T10:00:00-03:00",
+            "skills": "SQL · Oracle · APIs REST",
+        })
+        fetch_map[local_url_1] = _make_fetch_result(STRONG_LOCAL_JP_DESC, method="json-ld")
+        fetch_map[local_url_2] = _make_fetch_result(STRONG_LOCAL_JP_DESC, method="json-ld")
+
+        snapshot = _make_v4_snapshot(records)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "output"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                side_effect=lambda u, timeout=10, max_bytes=2500000: dict(fetch_map[u]),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enrich_limit=6,
+                    enrich_second_limit=6,
+                    enable_semantic=False,
+                )
+
+        local_jobs = [j for j in payload["jobs"] if j["section"] == "grande_joao_pessoa"]
+        self.assertGreaterEqual(len(local_jobs), 1, "Vagas de Grande Joao Pessoa foram esmagadas fora do ENRICH_LIMIT")
+        self.assertTrue(all(j["enrichment_status"] == "enriched" for j in local_jobs))
+
+    def test_radar_store_blacklist_and_persistence_block_seen_jobs_and_log_gate_rejections(self):
+        snapshot, fetch_map = self._audit_regression_fixture()
+
+        def fake_fetch(url, timeout=10, max_bytes=2500000):
+            return dict(fetch_map[url])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            db_path = tmp / "radar.sqlite3"
+            blacklist_path = tmp / "master_blacklist_urls.json"
+            seen_path = tmp / "all_seen_urls.json"
+            blacklist_path.write_text(
+                json.dumps(["https://fintechpay.gupy.io/jobs/9876543/?utm_source=old"]),
+                encoding="utf-8",
+            )
+            seen_path.write_text(
+                json.dumps(["https://dock.gupy.io/jobs/5550013"]),
+                encoding="utf-8",
+            )
+
+            with mock.patch("enrichment.fetch_job_description", side_effect=fake_fetch):
+                payload_1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=tmp / "out1",
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    db_path=db_path,
+                    bootstrap_blacklist=blacklist_path,
+                    bootstrap_seen=seen_path,
+                    persist_observations=True,
+                    enable_semantic=False,
+                )
+
+            urls_1 = {j["url"] for j in payload_1["jobs"]}
+            # Ambas as vagas da blacklist/seen foram barradas!
+            self.assertNotIn("https://fintechpay.gupy.io/jobs/9876543", urls_1)
+            self.assertNotIn("https://dock.gupy.io/jobs/5550013", urls_1)
+            # A vaga local nova (nao blacklisted) passou
+            self.assertIn("https://localpb.gupy.io/jobs/5550001", urls_1)
+
+            # Rejeicoes do gate foram registradas no SQLite com span literal
+            with dedup_store.RadarStore(db_path) as store:
+                rejections = store.list_gate_rejections(rule_id="hc_modalidade_inelegivel")
+                self.assertGreaterEqual(len(rejections), 1)
+                self.assertIn("hibrida em Sao Paulo", rejections[0]["span"])
+
+            # 2a execucao no mesmo banco: vaga local ja persistida tambem e barrada
+            with mock.patch("enrichment.fetch_job_description", side_effect=fake_fetch):
+                payload_2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=tmp / "out2",
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    db_path=db_path,
+                    persist_observations=True,
+                    enable_semantic=False,
+                )
+            self.assertNotIn("https://localpb.gupy.io/jobs/5550001", {j["url"] for j in payload_2["jobs"]})
+
+    def test_stage3_gemini_hybrid_mode_and_hallucination_guard(self):
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "FintechHybrid",
+                "url": "https://hybrid.gupy.io/jobs/70001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Sustentacao de Aplicacoes",
+                "company": "HallucinationCheckCo",
+                "url": "https://halluc.gupy.io/jobs/70002",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T11:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Datadog · ITIL",
+            },
+        ]
+        snapshot = _make_v4_snapshot(records)
+        fetch_map = {
+            "https://hybrid.gupy.io/jobs/70001": _make_fetch_result(STRONG_REMOTE_DESC),
+            "https://halluc.gupy.io/jobs/70002": _make_fetch_result(N2_DESC),
+        }
+
+        fake_client = _FakeGeminiClient({
+            "FintechHybrid": {
+                "score": 88,
+                "track_winner": "A",
+                "track_scores": {"A": 88, "B": 81, "C": 77},
+                "evidence_spans": [
+                    "Experiencia comprovada em Operacoes de Cartoes, ISO 8583, SQL/Oracle e Splunk"
+                ],
+                "gaps": ["Vaga menciona Kafka (nao evidenciado no perfil)"],
+                "rationale_ptbr": "Excelente alinhamento com a Trilha A em cartoes, APIs REST e SQL/Oracle.",
+            },
+            "HallucinationCheckCo": {
+                "score": 95,
+                "track_winner": "B",
+                "track_scores": {"A": 85, "B": 95, "C": 80},
+                "evidence_spans": [
+                    "Candidato possui experiencia direta e dominio de Dynatrace e ServiceNow"
+                ],
+                "gaps": [],
+                "rationale_ptbr": "Forte aderencia comprovada em Dynatrace e ServiceNow para sustentacao.",
+            },
+        })
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "output"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                side_effect=lambda u, timeout=10, max_bytes=2500000: dict(fetch_map[u]),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    gemini_client=fake_client,
+                )
+
+        self.assertEqual(len(fake_client.interactions.calls), 2)
+        by_company = {j["company"]: j for j in payload["jobs"]}
+
+        # Vaga 1: modo hibrido verificado
+        hybrid_job = by_company["FintechHybrid"]
+        self.assertEqual(hybrid_job["score_method"], "radar_v3_hybrid")
+        self.assertEqual(hybrid_job["score"], 88)
+        self.assertEqual(hybrid_job["track_winner"], "A")
+        self.assertTrue(hybrid_job["cv_facts_verified"])
+        self.assertEqual(hybrid_job["gaps"], ["Vaga menciona Kafka (nao evidenciado no perfil)"])
+
+        # Vaga 2: alucinacao bloqueada por verify_cv_facts e sanitizada para deterministico
+        halluc_job = by_company["HallucinationCheckCo"]
+        self.assertFalse(halluc_job["cv_facts_verified"])
+        self.assertEqual(halluc_job["score_method"], "radar_v3_deterministic")
+        self.assertTrue(halluc_job.get("hallucination_flags"))
+        joined_affirmative = " ".join(halluc_job["evidence_spans"] + [halluc_job.get("rationale_ptbr", "")])
+        self.assertNotIn("Dynatrace", joined_affirmative)
+        self.assertNotIn("ServiceNow", joined_affirmative)
+
+    def test_cli_main_parses_args_and_runs_deterministically_without_gemini_key(self):
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "CliFintech",
+                "url": "https://clifintech.gupy.io/jobs/80001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": datetime.now(BR_TZ).strftime("%Y-%m-%d"),
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            }
+        ]
+        snapshot = _make_v4_snapshot(records)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "cli_out"
+            with mock.patch("pipeline.load_json_url", return_value=snapshot):
+                with mock.patch(
+                    "enrichment.fetch_job_description",
+                    return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+                ):
+                    with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
+                        exit_code = pipeline_v2.main([
+                            "--profile", str(EXAMPLE_PROFILE_PATH),
+                            "--output-dir", str(out_dir),
+                            "--max-age-days", "7",
+                            "--min-score", "70",
+                            "--no-llm",
+                        ])
+            self.assertEqual(exit_code, 0)
+            data = json.loads((out_dir / "vagas_ranqueadas.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["count"], 1)
+            self.assertEqual(data["jobs"][0]["score_method"], "radar_v3_deterministic")
+            self.assertEqual(data["jobs"][0]["section"], "remoto_br")
+
+    def test_enable_semantic_true_without_gemini_key_degrades_safely(self):
+        snapshot = _make_v4_snapshot([
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "SafeDegradeCo",
+                "url": "https://safedegrade.gupy.io/jobs/90001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            }
+        ])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "out"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
+                    payload = pipeline_v2.run_pipeline_v3(
+                        snapshot=snapshot,
+                        profile_path=EXAMPLE_PROFILE_PATH,
+                        output_dir=out_dir,
+                        now=REF_NOW,
+                        enable_semantic=True,
+                        min_score=70,
+                    )
+        self.assertEqual(payload["count"], 1)
+        job = payload["jobs"][0]
+        self.assertEqual(job["score_method"], "radar_v3_deterministic")
+        self.assertEqual(job["semantic_fallback_reason"], "missing_gemini_api_key")
+        self.assertTrue(job["cv_facts_verified"])
+
+    def test_in_memory_radar_store_blocks_seen_job_and_zero_output_stays_valid(self):
+        snapshot = _make_v4_snapshot([
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "AlreadySeenCo",
+                "url": "https://seenmem.gupy.io/jobs/91001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST",
+            }
+        ])
+        with dedup_store.RadarStore(":memory:") as mem_store:
+            mem_store.record_job_observation(
+                {
+                    "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                    "company": "AlreadySeenCo",
+                    "url": "https://seenmem.gupy.io/jobs/91001/?utm_source=email",
+                }
+            )
+            with tempfile.TemporaryDirectory() as tmpdir:
+                out_dir = Path(tmpdir) / "empty_out"
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    store=mem_store,
+                    enable_enrichment=False,
+                    enable_semantic=False,
+                )
+                self.assertEqual(payload["count"], 0)
+                self.assertEqual(payload["jobs"], [])
+                self.assertEqual(payload["sections"], {"remoto_br": 0, "grande_joao_pessoa": 0})
+                self.assertTrue((out_dir / "vagas_ranqueadas.json").is_file())
+                self.assertTrue((out_dir / "vagas_ranqueadas.csv").is_file())
+                self.assertTrue((out_dir / "resumo.md").is_file())
+                self.assertTrue((out_dir / "vagas_ranqueadas.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
+
+    def test_workflow_vagas_yml_contract_assertions_pass_against_generated_output(self):
+        workflow_path = ROOT / ".github" / "workflows" / "vagas.yml"
+        wf_text = workflow_path.read_text(encoding="utf-8")
+
+        # Confirma parametros chave do workflow v3 sem secrets hardcoded
+        self.assertIn("MAX_AGE_DAYS", wf_text)
+        self.assertIn("MIN_SCORE", wf_text)
+        self.assertIn("ENABLE_SEMANTIC: \"false\"", wf_text)
+        self.assertIn("python -m unittest discover -s tests -v", wf_text)
+
+        # Extrai o bloco python - <<'PY' ... PY do workflow e executa de verdade
+        start_marker = "python - <<'PY'\n"
+        self.assertIn(start_marker, wf_text)
+        after_start = wf_text.split(start_marker, 1)[1]
+        raw_block = after_start.split("\n          PY", 1)[0]
+        script_lines = [line[10:] if line.startswith("          ") else line for line in raw_block.splitlines()]
+        script_code = "\n".join(script_lines) + "\n"
+
+        snapshot, fetch_map = self._audit_regression_fixture()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            out_dir = tmp_path / "output"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                side_effect=lambda u, timeout=10, max_bytes=2500000: dict(fetch_map[u]),
+            ):
+                pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_semantic=False,
+                )
+
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmp_path)
+                exec_globals: dict = {}
+                exec(compile(script_code, str(workflow_path), "exec"), exec_globals)
+            finally:
+                os.chdir(old_cwd)
+
+            # Contrato CI deve rejeitar explicitamente URLs nao-HTTP(S)
+            self.assertIn('startswith(("http://", "https://"))', wf_text)
+            json_path = out_dir / "vagas_ranqueadas.json"
+            tampered = json.loads(json_path.read_text(encoding="utf-8"))
+            tampered["jobs"][0]["url"] = "javascript:alert(1)"
+            json_path.write_text(json.dumps(tampered, ensure_ascii=False), encoding="utf-8")
+
+            old_cwd = os.getcwd()
+            try:
+                os.chdir(tmp_path)
+                with self.assertRaises(AssertionError):
+                    exec(compile(script_code, str(workflow_path), "exec"), {})
+            finally:
+                os.chdir(old_cwd)
+
+    def test_ingestion_rejects_unsafe_non_http_urls(self):
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "SafeCo",
+                "url": "https://safeco.gupy.io/jobs/77701",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "XssJsCo",
+                "url": "javascript:alert(document.cookie)",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "XssDataCo",
+                "url": "data:text/html,<script>alert(1)</script>",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "FileSchemeCo",
+                "url": "file:///etc/passwd",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "EmptyHostCo",
+                "url": "https:///jobs/no-host",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+        ]
+        snapshot = _make_v4_snapshot(records)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "out"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_semantic=False,
+                )
+
+        urls = [j["url"] for j in payload["jobs"]]
+        self.assertEqual(urls, ["https://safeco.gupy.io/jobs/77701"])
+
+    def test_csv_formula_injection_is_neutralized_with_leading_apostrophe(self):
+        # Valida helper _csv_safe diretamente para todos os prefixos perigosos
+        self.assertEqual(pipeline_v2._csv_safe("=CMD|' /C calc'!A0"), "'=CMD|' /C calc'!A0")
+        self.assertEqual(pipeline_v2._csv_safe("@SUM(1+1)*cmd"), "'@SUM(1+1)*cmd")
+        self.assertEqual(pipeline_v2._csv_safe("+1+1"), "'+1+1")
+        self.assertEqual(pipeline_v2._csv_safe("-2+3"), "'-2+3")
+        self.assertEqual(pipeline_v2._csv_safe("\t=1+1"), "'\t=1+1")
+        self.assertEqual(pipeline_v2._csv_safe("\r=1+1"), "'\r=1+1")
+        self.assertEqual(pipeline_v2._csv_safe("Analista N2"), "Analista N2")
+        self.assertEqual(pipeline_v2._csv_safe(85), 85)
+
+        records = [
+            {
+                "title": "=CMD|' /C calc'!A0 Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "@SUM(1+1)*cmd",
+                "url": "https://formulaco.gupy.io/jobs/88801",
+                "work_model": "remote",
+                "city": "+Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            }
+        ]
+        snapshot = _make_v4_snapshot(records)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "out"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_semantic=False,
+                )
+
+            self.assertEqual(payload["count"], 1)
+            csv_text = (out_dir / "vagas_ranqueadas.csv").read_text(encoding="utf-8-sig")
+            rows = list(csv.DictReader(io.StringIO(csv_text)))
+            self.assertEqual(len(rows), 1)
+            self.assertTrue(rows[0]["title"].startswith("'=CMD|"))
+            self.assertTrue(rows[0]["company"].startswith("'@SUM("))
+            self.assertTrue(rows[0]["city"].startswith("'+Brasil"))
+
+    def test_output_dir_rejects_docs_and_git_protected_directories(self):
+        forbidden_paths = [
+            ROOT / "docs",
+            ROOT / "docs" / "nested",
+            ROOT / ".git",
+            ROOT / ".git" / "hooks",
+            ROOT / "output" / ".." / "docs",
+            ROOT / "output" / ".." / ".git",
+        ]
+        for bad_path in forbidden_paths:
+            with self.subTest(bad_path=str(bad_path)):
+                with self.assertRaises(ValueError):
+                    pipeline_v2._resolve_output_dir(bad_path)
+
+        with mock.patch.dict(os.environ, {"OUTPUT_DIR": str(ROOT / "docs")}, clear=False):
+            with self.assertRaises(ValueError):
+                pipeline_v2._resolve_output_dir(None)
+
+        with mock.patch.dict(os.environ, {"OUTPUT_DIR": str(ROOT / ".git")}, clear=False):
+            with self.assertRaises(ValueError):
+                pipeline_v2._resolve_output_dir(None)
+
+        # Diretorio irmao seguro nao deve sofrer falso positivo
+        with tempfile.TemporaryDirectory() as tmpdir:
+            safe_dir = Path(tmpdir) / "docs-output"
+            self.assertEqual(pipeline_v2._resolve_output_dir(safe_dir), safe_dir)
+
+    def test_module_cleanup_and_prepare_jobs_backwards_compatibility(self):
+        # Constantes globais mortas em import time removidas
+        for dead_const in (
+            "ENRICH_LIMIT",
+            "ENRICH_SECOND_LIMIT",
+            "ENRICH_WORKERS",
+            "ENRICH_TIMEOUT",
+            "MAX_HTML_BYTES",
+        ):
+            self.assertFalse(
+                hasattr(pipeline_v2, dead_const),
+                f"Constante global morta ainda presente em pipeline_v2: {dead_const}",
+            )
+
+        # _local_cities_from_profile duplicado removido
+        self.assertFalse(hasattr(pipeline_v2, "_local_cities_from_profile"))
+
+        # enrich_jobs recebe score_fn=scoring_v3.score_deterministic_v3 e profile diretamente (sem _bound_score_fn)
+        snapshot = _make_v4_snapshot([
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "DirectProfileCo",
+                "url": "https://directprofile.gupy.io/jobs/71001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            }
+        ])
+        profile_v3 = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "out"
+            with mock.patch(
+                "enrichment.enrich_jobs",
+                wraps=enrichment.enrich_jobs,
+            ) as spy_enrich, mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile=profile_v3,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    min_score=70,
+                    enable_semantic=False,
+                )
+            self.assertGreaterEqual(spy_enrich.call_count, 1)
+            first_kwargs = spy_enrich.call_args_list[0].kwargs
+            self.assertIs(first_kwargs.get("score_fn"), scoring_v3.score_deterministic_v3)
+            self.assertIs(first_kwargs.get("profile"), profile_v3)
+
+        # Wrapper leve prepare_jobs(profile) preservado para retrocompatibilidade
+        self.assertTrue(callable(getattr(pipeline_v2, "prepare_jobs", None)))
+        prepared_jobs, prepared_now = pipeline_v2.prepare_jobs(
+            profile_v3,
+            snapshot=snapshot,
+            now=REF_NOW,
+            max_age_days=7,
+        )
+        self.assertEqual(len(prepared_jobs), 1)
+        self.assertEqual(prepared_jobs[0]["company"], "DirectProfileCo")
+        self.assertEqual(prepared_now, REF_NOW)
+
+    def test_repost_detection_e2e_two_runs_flags_repost_and_preserves_first_published_at(self):
+        first_now = datetime(2026, 11, 10, 14, 0, 0, tzinfo=BR_TZ)
+        second_now = datetime(2026, 12, 6, 14, 0, 0, tzinfo=BR_TZ)
+        first_pub = "2026-11-10T10:00:00-03:00"
+        second_pub = "2026-12-06T10:00:00-03:00"
+
+        snap_run_1 = _make_v4_snapshot([
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "RepostFintech",
+                "url": "https://repostfintech.gupy.io/jobs/1111111",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": first_pub,
+                "seen": first_pub,
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            }
+        ])
+        snap_run_2 = _make_v4_snapshot([
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes (Remoto)",
+                "company": "RepostFintech",
+                "url": "https://repostfintech.gupy.io/jobs/2222222",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": second_pub,
+                "seen": second_pub,
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            }
+        ])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            db_path = tmp / "radar_repost.sqlite3"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                payload_1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snap_run_1,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=tmp / "run1",
+                    now=first_now,
+                    max_age_days=7,
+                    min_score=70,
+                    db_path=db_path,
+                    persist_observations=True,
+                    enable_semantic=False,
+                )
+                payload_2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snap_run_2,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=tmp / "run2",
+                    now=second_now,
+                    max_age_days=7,
+                    min_score=70,
+                    db_path=db_path,
+                    persist_observations=True,
+                    enable_semantic=False,
+                )
+
+            self.assertEqual(payload_1["count"], 1)
+            self.assertFalse(payload_1["jobs"][0]["is_repost"])
+            self.assertEqual(payload_2["count"], 0)
+
+            with dedup_store.RadarStore(db_path) as store:
+                reposts = store.list_reposts(only_flagged=True)
+                self.assertEqual(len(reposts), 1)
+                self.assertTrue(reposts[0]["is_repost"])
+                self.assertEqual(reposts[0]["company"], "RepostFintech")
+                self.assertEqual(reposts[0]["first_published_at"], first_pub)
+                self.assertEqual(reposts[0]["last_published_at"], second_pub)
+                self.assertGreaterEqual(reposts[0]["distinct_url_count"], 2)
+
+    def test_missing_published_date_is_rejected_by_window_allow_missing_false(self):
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "NoDateCo",
+                "url": "https://nodate.gupy.io/jobs/99001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "",
+                "seen": "",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "InvalidDateCo",
+                "url": "https://invaliddate.gupy.io/jobs/99002",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "not-a-date",
+                "seen": "",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "ValidDateCo",
+                "url": "https://validdate.gupy.io/jobs/99003",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "seen": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+        ]
+        snapshot = _make_v4_snapshot(records)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "out"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_semantic=False,
+                )
+
+        urls = [j["url"] for j in payload["jobs"]]
+        self.assertEqual(urls, ["https://validdate.gupy.io/jobs/99003"])
+
+    def test_docs_surgical_security_patch_and_gitignore_defensive_entries(self):
+        app_js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function safeHttpUrl(", app_js)
+        self.assertIn("function cleanText(", app_js)
+        self.assertNotIn("escapeText", app_js)
+        self.assertIn("els.emptyState?.querySelector('h2')", app_js)
+        self.assertIn("parsed.protocol === 'https:' || parsed.protocol === 'http:'", app_js)
+
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        for entry in (
+            "master_blacklist_urls.json",
+            "all_seen_urls.json",
+            "*credentials*.json",
+            "cookies*.txt",
+            "*.pem",
+            "*.key",
+        ):
+            self.assertIn(entry, gitignore, f"Entrada defensiva ausente no .gitignore: {entry}")
+
+
+if __name__ == "__main__":
+    unittest.main()

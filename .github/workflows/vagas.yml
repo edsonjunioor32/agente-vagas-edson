@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       min_score:
-        description: "Aderência mínima estimada (0-100)"
+        description: "Aderência conservadora mínima (0-100)"
         required: false
-        default: "35"
+        default: "70"
+      max_age_days:
+        description: "Janela temporal em dias (7 padrão, 14 opcional)"
+        required: false
+        default: "7"
       max_jobs:
         description: "Máximo de vagas"
         required: false
@@ -16,6 +20,7 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "config/perfil.example.json"
       - "perfil.json"
       - ".github/workflows/vagas.yml"
   schedule:
@@ -40,20 +45,36 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validar sintaxe
-        run: python -m py_compile src/pipeline.py src/scoring_v2.py src/enrichment.py src/pipeline_v2.py
+        run: >
+          python -m py_compile
+          src/profile_loader.py
+          src/pipeline.py
+          src/enrichment.py
+          src/hard_gate.py
+          src/scoring_v2.py
+          src/scoring_v3.py
+          src/cv_fact_verifier.py
+          src/semantic_evaluator.py
+          src/dedup_store.py
+          src/crm_cli.py
+          src/connectors/*.py
+          src/pipeline_v2.py
       - name: Executar testes
         run: python -m unittest discover -s tests -v
       - name: Executar pipeline
         env:
-          MIN_SCORE: ${{ github.event.inputs.min_score || '35' }}
+          MIN_SCORE: ${{ github.event.inputs.min_score || '70' }}
+          MAX_AGE_DAYS: ${{ github.event.inputs.max_age_days || '7' }}
           MAX_JOBS: ${{ github.event.inputs.max_jobs || '100' }}
-          MAX_AGE_DAYS: "60"
-          ONLY_REMOTE: "true"
           ENRICH_LIMIT: "40"
           ENRICH_SECOND_LIMIT: "60"
           ENRICH_WORKERS: "6"
           ENRICH_TIMEOUT: "10"
           MAX_HTML_BYTES: "2500000"
+          RADAR_DB_PATH: ""
+          ENABLE_SEMANTIC: "false"
+          ENABLE_LOCAL_CONNECTORS: "false"
+          SEMANTIC_LIMIT: "20"
         run: python src/pipeline_v2.py
       - name: Validar resultados
         run: |
@@ -63,18 +84,63 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
+
           data = json.loads(Path("output/vagas_ranqueadas.json").read_text(encoding="utf-8"))
+          assert data.get("schema_version") == "3.0", "schema_version divergente"
           assert isinstance(data.get("jobs"), list), "jobs ausente"
           assert data.get("count") == len(data["jobs"]), "count divergente"
+
+          sections = data.get("sections")
+          assert isinstance(sections, dict), "resumo de seções ausente"
+          assert all(k in sections for k in ("remoto_br", "grande_joao_pessoa")), "chaves de seções incompletas"
+          assert sections["remoto_br"] + sections["grande_joao_pessoa"] == data["count"], "contagem de seções divergente"
+
           assert all(j.get("url") and j.get("title") for j in data["jobs"]), "vaga sem título/URL"
+          assert all(j.get("url", "").startswith(("http://", "https://")) for j in data["jobs"]), "URL não HTTP(S) vazou para output"
           assert all(0 <= int(j.get("score", -1)) <= 100 for j in data["jobs"]), "score fora de 0-100"
           assert all(0 <= int(j.get("coverage", -1)) <= 100 for j in data["jobs"]), "coverage ausente ou fora de 0-100"
-          assert all(j.get("score_method") == "observed_evidence_v3" for j in data["jobs"]), "método de score incorreto"
+          assert all(
+              j.get("score_method") in {"radar_v3_hybrid", "radar_v3_deterministic"}
+              for j in data["jobs"]
+          ), "método de score incorreto"
+          assert all(
+              j.get("section") in {"remoto_br", "grande_joao_pessoa"}
+              for j in data["jobs"]
+          ), "seção geográfica inválida"
+          assert all(
+              j.get("track_winner") in {"A", "B", "C"}
+              for j in data["jobs"]
+          ), "track_winner inválido"
+          assert all(
+              j.get("liveness_status") not in {"dead_http_404", "dead_soft_404"}
+              for j in data["jobs"]
+          ), "vaga morta 404/soft-404 vazou para output"
+
           enrichment = data.get("enrichment")
           assert isinstance(enrichment, dict), "resumo de enriquecimento ausente"
-          assert all(k in enrichment for k in ("attempted", "enriched", "failed", "methods")), "estatísticas de enriquecimento incompletas"
+          assert all(
+              k in enrichment
+              for k in ("attempted", "enriched", "failed", "dead_404", "dead_soft_404", "methods")
+          ), "estatísticas de enriquecimento incompletas"
           assert enrichment["attempted"] >= enrichment["enriched"] >= 0, "estatísticas de enriquecimento inválidas"
-          print(f"Resultados validados: {data['count']} vagas; enriquecidas: {enrichment['enriched']}/{enrichment['attempted']}")
+          assert enrichment["dead_404"] >= 0 and enrichment["dead_soft_404"] >= 0, "contadores de liveness inválidos"
+
+          hard_gate = data.get("hard_gate")
+          assert isinstance(hard_gate, dict), "resumo do hard_gate ausente"
+          assert all(
+              k in hard_gate
+              for k in ("evaluated", "passed", "blocked", "by_rule")
+          ), "estatísticas do hard_gate incompletas"
+          assert hard_gate["evaluated"] == hard_gate["passed"] + hard_gate["blocked"], "contagem do hard_gate inconsistente"
+          assert isinstance(hard_gate["by_rule"], dict), "hard_gate.by_rule deve ser dict"
+
+          print(
+              f"Resultados validados (Radar v3): {data['count']} vagas "
+              f"(remoto_br={sections['remoto_br']}, grande_joao_pessoa={sections['grande_joao_pessoa']}); "
+              f"enriquecidas: {enrichment['enriched']}/{enrichment['attempted']} "
+              f"(404={enrichment['dead_404']}, soft_404={enrichment['dead_soft_404']}); "
+              f"hard_gate bloqueou: {hard_gate['blocked']}/{hard_gate['evaluated']}"
+          )
           PY
       - name: Publicar resultados atualizados
         run: |

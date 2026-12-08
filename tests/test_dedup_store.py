@@ -1,0 +1,911 @@
+import base64
+import json
+import sqlite3
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import dedup_store
+
+
+class DedupKeyExtractionTests(unittest.TestCase):
+    def test_url_norm_strips_query_fragment_trailing_slash_and_lowercases(self):
+        k1 = dedup_store.extract_dedup_keys(
+            "HTTPS://Empresa.Gupy.io/jobs/9876543/?utm_source=linkedin&utm_medium=social#apply"
+        )
+        k2 = dedup_store.extract_dedup_keys("https://empresa.gupy.io/jobs/9876543")
+
+        self.assertIsInstance(k1, dedup_store.DedupKeys)
+        self.assertEqual(k1.url_norm, "https://empresa.gupy.io/jobs/9876543")
+        self.assertEqual(k1.url_norm, k2.url_norm)
+        self.assertIn("url_norm:https://empresa.gupy.io/jobs/9876543", k1.as_prefixed_keys())
+
+    def test_gupy_base64_is_decoded_case_sensitively_before_lowercase_and_matches_direct_url(self):
+        mcp_url = (
+            "https://darede.gupy.io/job/"
+            "eyJqb2JJZCI6MTI3NDA3MDksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ=="
+            "?jobBoardSource=mcp_candidate"
+        )
+        direct_url = "https://darede.gupy.io/jobs/12740709/?utm_source=gupy"
+        unpadded_url = "https://empresa.gupy.io/job/eyJqb2JJZCI6MTIzNDV9"
+        urlencoded_url = (
+            "https://darede.gupy.io/job/"
+            "eyJqb2JJZCI6MTI3NDA3MDksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ%3D%3D"
+        )
+
+        k_mcp = dedup_store.extract_dedup_keys(mcp_url)
+        k_direct = dedup_store.extract_dedup_keys(direct_url)
+        k_unpadded = dedup_store.extract_dedup_keys(unpadded_url)
+        k_urlencoded = dedup_store.extract_dedup_keys(urlencoded_url)
+
+        self.assertEqual(k_mcp.gupy_id, "12740709")
+        self.assertEqual(k_direct.gupy_id, "12740709")
+        self.assertEqual(k_urlencoded.gupy_id, "12740709")
+        self.assertEqual(k_unpadded.gupy_id, "12345")
+        self.assertIn("gupy_id:12740709", k_mcp.as_prefixed_keys())
+        self.assertIn("gupy_id:12740709", k_direct.as_prefixed_keys())
+
+        # Invalid base64 token on Gupy must never raise
+        k_bad = dedup_store.extract_dedup_keys("https://empresa.gupy.io/job/not_valid_base64!!!")
+        self.assertIsNone(k_bad.gupy_id)
+
+        # URL-safe base64 (with '-'/'_' and no padding) + uppercase host/JOB path
+        urlsafe_tok = base64.urlsafe_b64encode(b'{"jobId":98765432,"tag":"?>?"}').decode("ascii").rstrip("=")
+        self.assertTrue("-" in urlsafe_tok or "_" in urlsafe_tok)
+        k_urlsafe = dedup_store.extract_dedup_keys(f"HTTPS://DAREDE.GUPY.IO/JOB/{urlsafe_tok}?src=test")
+        self.assertEqual(k_urlsafe.gupy_id, "98765432")
+        self.assertIn("gupy_id:98765432", k_urlsafe.as_prefixed_keys())
+
+    def test_linkedin_id_from_view_slug_and_current_job_id(self):
+        k_view = dedup_store.extract_dedup_keys("https://www.linkedin.com/jobs/view/4496777622/?trk=abc")
+        k_slug = dedup_store.extract_dedup_keys(
+            "https://br.linkedin.com/jobs/view/analista-de-suporte-n2-at-dock-4496777622/"
+        )
+        k_query = dedup_store.extract_dedup_keys(
+            "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4496777622&utm_source=x"
+        )
+        k_other_query = dedup_store.extract_dedup_keys(
+            "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=999888777"
+        )
+
+        self.assertEqual(k_view.linkedin_id, "4496777622")
+        self.assertEqual(k_slug.linkedin_id, "4496777622")
+        self.assertEqual(k_query.linkedin_id, "4496777622")
+        self.assertIn("linkedin_id:4496777622", k_view.as_prefixed_keys())
+        self.assertIn("linkedin_id:4496777622", k_query.as_prefixed_keys())
+        # Two different currentJobId on the same generic collection path must NOT share any prefixed key
+        self.assertEqual(set(k_query.as_prefixed_keys()).intersection(k_other_query.as_prefixed_keys()), set())
+
+    def test_inhire_uuid_from_vagas_and_public_api_urls(self):
+        uuid_upper = "550E8400-E29B-41D4-A716-446655440000"
+        uuid_lower = uuid_upper.lower()
+        k_web = dedup_store.extract_dedup_keys(
+            f"https://fintech.inhire.app/vagas/{uuid_upper}/analista-suporte-n2?utm_campaign=x"
+        )
+        k_api = dedup_store.extract_dedup_keys(
+            f"https://api.inhire.app/job-posts/public/pages/{uuid_upper}"
+        )
+
+        self.assertEqual(k_web.inhire_uuid, uuid_lower)
+        self.assertEqual(k_api.inhire_uuid, uuid_lower)
+        self.assertIn(f"inhire_uuid:{uuid_lower}", k_web.as_prefixed_keys())
+        self.assertIn(f"inhire_uuid:{uuid_lower}", k_api.as_prefixed_keys())
+
+    def test_greenhouse_board_and_id_extraction(self):
+        k_boards = dedup_store.extract_dedup_keys("https://boards.greenhouse.io/Nubank/jobs/5544332?gh_src=x")
+        k_job_boards = dedup_store.extract_dedup_keys("https://job-boards.greenhouse.io/nubank/jobs/5544332/")
+        k_api = dedup_store.extract_dedup_keys("https://boards-api.greenhouse.io/v1/boards/Nubank/jobs/5544332?content=true")
+        k_embed = dedup_store.extract_dedup_keys("https://boards.greenhouse.io/embed/job_app?for=Nubank&token=5544332")
+
+        for k in (k_boards, k_job_boards, k_api, k_embed):
+            self.assertEqual(k.greenhouse_id, "nubank:5544332")
+            self.assertIn("greenhouse_id:nubank:5544332", k.as_prefixed_keys())
+
+    def test_greenhouse_rejects_dot_and_dotdot_traversal_boards(self):
+        malicious_urls = (
+            "https://boards.greenhouse.io/../jobs/5544332",
+            "https://boards.greenhouse.io/./jobs/5544332",
+            "https://boards.greenhouse.io/foo..bar/jobs/5544332",
+            "https://boards.greenhouse.io/embed/job_app?for=..&token=5544332",
+            "https://boards.greenhouse.io/embed/job_app?for=.&token=5544332",
+            "https://boards.greenhouse.io/embed/job_app?for=a..b&token=5544332",
+            "https://boards-api.greenhouse.io/v1/boards/../jobs/5544332",
+        )
+        for bad_url in malicious_urls:
+            keys = dedup_store.extract_dedup_keys(bad_url)
+            self.assertIsNone(keys.greenhouse_id, f"Board traversal não pode ser aceito em: {bad_url}")
+
+    def test_dedup_keys_positional_order_and_extract_dedup_keys_url_kwarg(self):
+        # design.md:160-165: (url_norm, gupy_id, linkedin_id, inhire_uuid, cross_board_key)
+        positional = dedup_store.DedupKeys(
+            "https://empresa.gupy.io/jobs/101",
+            "101",
+            None,
+            None,
+            "empresa|analista de suporte n2",
+        )
+        self.assertEqual(positional.url_norm, "https://empresa.gupy.io/jobs/101")
+        self.assertEqual(positional.gupy_id, "101")
+        self.assertIsNone(positional.linkedin_id)
+        self.assertIsNone(positional.inhire_uuid)
+        self.assertEqual(positional.cross_board_key, "empresa|analista de suporte n2")
+        self.assertIsNone(positional.greenhouse_id)
+        self.assertFalse(positional.url_is_generic_container)
+
+        # extract_dedup_keys(url=..., company=..., title=...) deve funcionar sem TypeError
+        kw_keys = dedup_store.extract_dedup_keys(
+            url="https://empresa.gupy.io/jobs/101/?utm_source=test",
+            company="Empresa Ltda",
+            title="Analista de Suporte N2 (Remoto)",
+        )
+        self.assertEqual(kw_keys.url_norm, "https://empresa.gupy.io/jobs/101")
+        self.assertEqual(kw_keys.gupy_id, "101")
+        self.assertEqual(kw_keys.cross_board_key, "empresa|analista de suporte n2")
+
+        # Também mantém compatibilidade com job_or_url=...
+        kw_compat = dedup_store.extract_dedup_keys(
+            job_or_url={"url": "https://empresa.gupy.io/jobs/101", "company": "Empresa", "title": "Suporte N2"}
+        )
+        self.assertEqual(kw_compat.gupy_id, "101")
+        self.assertEqual(kw_compat.cross_board_key, "empresa|suporte n2")
+
+    def test_indeed_jk_and_glassdoor_jl_extraction_without_generic_url_collision(self):
+        k_ind_1 = dedup_store.extract_dedup_keys("https://br.indeed.com/viewjob?jk=a1b2c3d4e5f60708&utm_source=x")
+        k_ind_2 = dedup_store.extract_dedup_keys("https://br.indeed.com/viewjob?jk=ffffffff11112222&utm_source=y")
+        k_gd_1 = dedup_store.extract_dedup_keys(
+            "https://www.glassdoor.com.br/job-listing/analista-suporte-n2-JV.htm?jl=100923456789"
+        )
+        k_gd_2 = dedup_store.extract_dedup_keys(
+            "https://www.glassdoor.com/partner/jobListing.htm?jobListingId=100923456789"
+        )
+
+        self.assertEqual(k_ind_1.indeed_jk, "a1b2c3d4e5f60708")
+        self.assertIn("indeed_jk:a1b2c3d4e5f60708", k_ind_1.as_prefixed_keys())
+        self.assertEqual(set(k_ind_1.as_prefixed_keys()).intersection(k_ind_2.as_prefixed_keys()), set())
+
+        self.assertEqual(k_gd_1.glassdoor_jl, "100923456789")
+        self.assertEqual(k_gd_2.glassdoor_jl, "100923456789")
+        self.assertIn("glassdoor_jl:100923456789", k_gd_1.as_prefixed_keys())
+        self.assertIn("glassdoor_jl:100923456789", k_gd_2.as_prefixed_keys())
+
+    def test_cross_board_key_preserves_levels_without_collision_and_strips_modality(self):
+        # N1 vs N2 vs N3 must NEVER collide
+        k_n1 = dedup_store.extract_dedup_keys("https://a.gupy.io/jobs/1", company="Dock", title="Analista de Suporte N1")
+        k_n2 = dedup_store.extract_dedup_keys("https://a.gupy.io/jobs/2", company="Dock", title="Analista de Suporte N2")
+        k_n3 = dedup_store.extract_dedup_keys("https://a.gupy.io/jobs/3", company="Dock", title="Analista de Suporte N3")
+
+        self.assertEqual(k_n1.cross_board_key, "dock|analista de suporte n1")
+        self.assertEqual(k_n2.cross_board_key, "dock|analista de suporte n2")
+        self.assertEqual(k_n3.cross_board_key, "dock|analista de suporte n3")
+        self.assertEqual(len({k_n1.cross_board_key, k_n2.cross_board_key, k_n3.cross_board_key}), 3)
+
+        # Same role across LinkedIn and Gupy with modality/contract noise MUST match
+        k_li = dedup_store.extract_dedup_keys(
+            {
+                "url": "https://www.linkedin.com/jobs/view/4496777622",
+                "company": "Empresa X Ltda.",
+                "title": "Vaga Analista de Suporte N2 (100% Remoto - CLT)",
+            }
+        )
+        k_gupy = dedup_store.extract_dedup_keys(
+            {
+                "url": "https://empresax.gupy.io/jobs/123456",
+                "company": "Empresa X",
+                "title": "Analista de Suporte N2 — Home Office | PJ",
+            }
+        )
+        self.assertEqual(k_li.cross_board_key, "empresa x|analista de suporte n2")
+        self.assertEqual(k_li.cross_board_key, k_gupy.cross_board_key)
+        self.assertIn("cross_board_key:empresa x|analista de suporte n2", k_li.as_prefixed_keys())
+
+        # L1/L2/L3, Jr/Pl/Sr, Especialista/Supervisor/Coordenador, I/II/III must remain distinct
+        distinct_titles = [
+            "Analista de Suporte L1",
+            "Analista de Suporte L2",
+            "Analista de Suporte L3",
+            "Analista de Suporte Jr",
+            "Analista de Suporte Pl",
+            "Analista de Suporte Sr",
+            "Analista de Suporte Especialista",
+            "Analista de Suporte Supervisor",
+            "Analista de Suporte Coordenador",
+            "Analista de Suporte I",
+            "Analista de Suporte II",
+            "Analista de Suporte III",
+        ]
+        keys_seen = [
+            dedup_store.extract_dedup_keys("https://x.com/1", company="Empresa Y", title=t).cross_board_key
+            for t in distinct_titles
+        ]
+        self.assertEqual(len(set(keys_seen)), len(distinct_titles), f"Colisão inesperada: {keys_seen}")
+
+        # Jr == Júnior, Pl == Pleno, Sr == Sênior (mesmo nível, grafias equivalentes)
+        k_jr = dedup_store.extract_dedup_keys("https://x.com/1", company="Empresa Y", title="Analista de Suporte Jr.")
+        k_junior = dedup_store.extract_dedup_keys("https://x.com/2", company="Empresa Y", title="Analista de Suporte Júnior")
+        self.assertEqual(k_jr.cross_board_key, k_junior.cross_board_key)
+
+        k_sr = dedup_store.extract_dedup_keys("https://x.com/3", company="Empresa Y", title="Analista de Suporte Sr (Híbrido)")
+        k_senior = dedup_store.extract_dedup_keys("https://x.com/4", company="Empresa Y", title="Analista de Suporte Sênior - Presencial")
+        self.assertEqual(k_sr.cross_board_key, k_senior.cross_board_key)
+
+        # Missing company or title produces empty cross_board_key
+        k_no_company = dedup_store.extract_dedup_keys("https://x.com/5", company="", title="Suporte N2")
+        self.assertEqual(k_no_company.cross_board_key, "")
+
+
+class RadarStoreSchemaTests(unittest.TestCase):
+    def test_file_store_initializes_wal_foreign_keys_and_idempotent_tables(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "nested" / "radar_test.sqlite3"
+            with dedup_store.RadarStore(db_path) as store:
+                journal_mode = store.conn.execute("PRAGMA journal_mode;").fetchone()[0].lower()
+                fk_enabled = store.conn.execute("PRAGMA foreign_keys;").fetchone()[0]
+                tables = {
+                    row[0]
+                    for row in store.conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                }
+                views = {
+                    row[0]
+                    for row in store.conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='view'"
+                    ).fetchall()
+                }
+                self.assertEqual(journal_mode, "wal")
+                self.assertEqual(fk_enabled, 1)
+                for expected in ("seen_urls", "job_history", "jobs_fts", "gate_audit_log", "applications"):
+                    self.assertIn(expected, tables)
+                self.assertIn("seen_keys", views)
+
+            # Reopening the same DB must be completely idempotent
+            with dedup_store.RadarStore(db_path) as store2:
+                self.assertTrue(store2.enabled)
+                self.assertEqual(store2.stats()["seen_urls"], 0)
+                self.assertEqual(store2.stats()["seen_keys"], 0)
+
+    def test_init_closes_sqlite_connection_if_schema_setup_fails(self):
+        created_conns: list[sqlite3.Connection] = []
+        real_connect = sqlite3.connect
+
+        def tracking_connect(*args, **kwargs):
+            conn = real_connect(*args, **kwargs)
+            created_conns.append(conn)
+            return conn
+
+        with mock.patch("dedup_store.sqlite3.connect", side_effect=tracking_connect):
+            with mock.patch.object(
+                dedup_store.RadarStore,
+                "_configure_and_init_schema",
+                side_effect=RuntimeError("DDL failure simulated"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    dedup_store.RadarStore(":memory:")
+
+        self.assertEqual(len(created_conns), 1)
+        with self.assertRaises(sqlite3.ProgrammingError):
+            # Conexão fechada deve lançar ProgrammingError ao tentar executar SQL
+            created_conns[0].execute("SELECT 1")
+
+    def test_in_memory_and_disabled_modes_for_ci(self):
+        with dedup_store.RadarStore(":memory:") as mem_store:
+            self.assertTrue(mem_store.enabled)
+            fk_enabled = mem_store.conn.execute("PRAGMA foreign_keys;").fetchone()[0]
+            self.assertEqual(fk_enabled, 1)
+            self.assertFalse(mem_store.is_seen("https://empresa.gupy.io/jobs/12345"))
+
+        with dedup_store.RadarStore(None) as disabled_store:
+            self.assertFalse(disabled_store.enabled)
+            self.assertIsNone(disabled_store.conn)
+            self.assertFalse(disabled_store.is_seen("https://empresa.gupy.io/jobs/12345"))
+            self.assertEqual(disabled_store.is_seen_or_blacklisted("https://empresa.gupy.io/jobs/12345"), (False, ""))
+            self.assertEqual(disabled_store.stats()["seen_keys"], 0)
+
+
+class BootstrapBlacklistTests(unittest.TestCase):
+    def test_bootstrap_is_idempotent_cross_matches_gupy_ids_and_imports_5000_urls_under_1s(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            blacklist_path = tmp_dir / "master_blacklist_urls.json"
+            seen_path = tmp_dir / "all_seen_urls.json"
+
+            urls_blacklist = [
+                "https://darede.gupy.io/job/eyJqb2JJZCI6MTI3NDA3MDksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate",
+                "https://www.linkedin.com/jobs/view/4496777622/?trk=public",
+            ] + [f"https://empresa{i % 25}.gupy.io/jobs/{100000 + i}?utm_source=feed" for i in range(3000)]
+
+            urls_seen = [
+                "https://empresa0.gupy.io/jobs/100000",  # overlap with blacklist
+                "https://fintech.inhire.app/vagas/550e8400-e29b-41d4-a716-446655440000/suporte-n2",
+            ] + [f"https://boards.greenhouse.io/board{i % 10}/jobs/{500000 + i}" for i in range(2000)]
+
+            blacklist_path.write_text(json.dumps(urls_blacklist), encoding="utf-8")
+            seen_path.write_text(json.dumps(urls_seen), encoding="utf-8")
+
+            with dedup_store.RadarStore(tmp_dir / "radar.sqlite3") as store:
+                t0 = time.perf_counter()
+                first = store.bootstrap_historical_lists(blacklist_path, seen_path)
+                elapsed = time.perf_counter() - t0
+
+                self.assertLess(elapsed, 1.0, f"Bootstrap de 5000+ URLs demorou {elapsed:.3f}s (limite 1.0s)")
+                self.assertEqual(first["files_processed"], 2)
+                self.assertEqual(first["urls_read"], len(urls_blacklist) + len(urls_seen))
+                self.assertGreater(first["keys_inserted"], 5000)
+
+                # Direct Gupy URL matches MCP Base64 URL imported from blacklist!
+                seen_direct, reason_direct = store.is_seen_or_blacklisted("https://darede.gupy.io/jobs/12740709")
+                self.assertTrue(seen_direct)
+                self.assertIn("gupy_id:12740709", reason_direct)
+                self.assertTrue(store.is_seen("https://www.linkedin.com/jobs/search/?currentJobId=4496777622"))
+                self.assertTrue(
+                    store.is_seen("https://api.inhire.app/job-posts/public/pages/550e8400-e29b-41d4-a716-446655440000")
+                )
+                self.assertFalse(store.is_seen("https://novaempresa.gupy.io/jobs/99999999"))
+
+                # Second execution is strictly idempotent
+                count_before = store.stats()["seen_keys"]
+                second = store.bootstrap_blacklists([blacklist_path, seen_path])
+                self.assertEqual(second["keys_inserted"], 0)
+                self.assertEqual(store.stats()["seen_keys"], count_before)
+
+    def test_bootstrap_rejects_unrelated_instagram_and_non_url_json_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            insta_path = tmp_dir / "historico_interacoes.json"
+            insta_path.write_text(
+                json.dumps([{"usuario": "conta_exemplo", "acao": "like", "timestamp": "2026-01-01"}]),
+                encoding="utf-8",
+            )
+            dict_path = tmp_dir / "random_object.json"
+            dict_path.write_text(json.dumps({"not": "a list"}), encoding="utf-8")
+
+            non_url_list_path = tmp_dir / "bad_strings.json"
+            non_url_list_path.write_text(json.dumps(["usuario_1", "usuario_2"]), encoding="utf-8")
+
+            valid_path = tmp_dir / "master_blacklist_urls.json"
+            valid_path.write_text(json.dumps(["https://empresa.gupy.io/jobs/77777"]), encoding="utf-8")
+
+            with dedup_store.RadarStore(":memory:") as store:
+                with self.assertRaises(ValueError):
+                    store.bootstrap_blacklists([insta_path])
+                with self.assertRaises(ValueError):
+                    store.bootstrap_blacklists([dict_path])
+                with self.assertRaises(ValueError):
+                    store.bootstrap_blacklists([non_url_list_path])
+
+                # Non-strict mode skips bad files cleanly while importing valid URL lists
+                summary = store.bootstrap_blacklists(
+                    [insta_path, dict_path, non_url_list_path, valid_path],
+                    strict=False,
+                )
+                self.assertEqual(summary["files_processed"], 1)
+                self.assertEqual(len(summary["rejected_files"]), 3)
+                self.assertTrue(store.is_seen("https://empresa.gupy.io/jobs/77777"))
+
+    def test_bootstrap_rejects_suspicious_parent_dirs_symlink_targets_and_oversized_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            # 1. Diretório pai suspeito (ex.: secrets/urls.json, instagram/urls.json)
+            secret_dir = tmp_dir / "secrets"
+            secret_dir.mkdir()
+            secret_urls = secret_dir / "urls.json"
+            secret_urls.write_text(json.dumps(["https://empresa.gupy.io/jobs/1"]), encoding="utf-8")
+
+            # 2. Alvo resolvido de symlink apontando para arquivo suspeito
+            safe_alias = tmp_dir / "lista_segura.json"
+            safe_alias.write_text(json.dumps(["https://empresa.gupy.io/jobs/2"]), encoding="utf-8")
+            suspicious_target = tmp_dir / "historico_interacoes.json"
+            suspicious_target.write_text(json.dumps(["https://empresa.gupy.io/jobs/2"]), encoding="utf-8")
+
+            # 3. Arquivo excedendo MAX_BLACKLIST_BYTES
+            oversized = tmp_dir / "huge_blacklist.json"
+            oversized.write_text(json.dumps(["https://empresa.gupy.io/jobs/3"] * 10), encoding="utf-8")
+
+            with dedup_store.RadarStore(":memory:") as store:
+                with self.assertRaises(ValueError):
+                    store.bootstrap_blacklists([secret_urls])
+
+                # Simula resolução de symlink para alvo suspeito (determinístico em Windows sem privilégios elevados)
+                with mock.patch.object(Path, "resolve", return_value=suspicious_target):
+                    with self.assertRaises(ValueError):
+                        store.bootstrap_blacklists([safe_alias])
+
+                # Limite de bytes verificado antes de carregar o arquivo
+                with mock.patch.object(dedup_store, "MAX_BLACKLIST_BYTES", 32):
+                    with self.assertRaises(ValueError):
+                        store.bootstrap_blacklists([oversized])
+
+    def test_bootstrap_tolerates_sparse_truncated_historical_urls_and_double_scheme(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            hist_path = tmp_dir / "master_blacklist_urls.json"
+            urls = [
+                "https://empresa1.gupy.io/jobs/11111",
+                "https://empresa2.gupy.io/jobs/22222",
+                "https://empresa3.gupy.io/jobs/33333",
+                "https://empresa4.gupy.io/jobs/44444",
+                "https://empresa5.gupy.io/jobs/55555",
+                "https://empresa6.gupy.io/jobs/66666",
+                "https://empresa7.gupy.io/jobs/77777",
+                "https://empresa8.gupy.io/jobs/88888",
+                "https://https://dasatecnologia.gupy.io/eyJzb3VyY2UiOiJndXB5X3BvcnRhbCJ9.gupy.io/job/eyJqb2JJZCI6MTIyMDIxMjMsInNvdXJjZSI6Imd1cHlfcG9ydGFsIn0=?jobBoardSource=gupy_portal",
+                "https://f",
+                "https://verte",
+            ]
+            hist_path.write_text(json.dumps(urls), encoding="utf-8")
+
+            with dedup_store.RadarStore(":memory:") as store:
+                summary = store.bootstrap_blacklists([hist_path])
+                self.assertEqual(summary["files_processed"], 1)
+                self.assertEqual(summary["urls_read"], 9)
+                self.assertEqual(summary["skipped_invalid_entries"], 2)
+                self.assertTrue(store.is_seen("https://dasatecnologia.gupy.io/jobs/12202123"))
+                self.assertTrue(store.is_seen("https://empresa1.gupy.io/jobs/11111"))
+
+
+
+class BatchDeduplicationTests(unittest.TestCase):
+    def test_deduplicate_jobs_eliminates_intra_batch_duplicates_and_keeps_best_version(self):
+        # 5 copies of DocuSign (same cross-board / URL variations) + Gupy MCP vs LinkedIn + distinct N1 vs N2
+        docusign_copies = [
+            {
+                "title": "Application Support Engineer N2 (100% Remoto)",
+                "company": "DocuSign",
+                "url": "https://boards.greenhouse.io/docusign/jobs/1001?utm_source=a",
+                "description": "Short text",
+                "liveness_status": "unknown",
+            },
+            {
+                "title": "Application Support Engineer N2",
+                "company": "DocuSign",
+                "url": "https://job-boards.greenhouse.io/docusign/jobs/1001",
+                "description": "Very long description on a dead link " * 40,
+                "liveness_status": "dead_http_404",
+            },
+            {
+                "title": "Application Support Engineer N2 - CLT",
+                "company": "DocuSign",
+                "url": "https://www.linkedin.com/jobs/view/888111222",
+                "description": "Alive medium description for support N2 role",
+                "liveness_status": "alive",
+            },
+            {
+                "title": "Application Support Engineer N2 (Home Office)",
+                "company": "DocuSign",
+                "url": "https://docusign.gupy.io/jobs/555111",
+                "description": "Alive COMPLETE description with SQL, APIs REST, Splunk, Datadog, RCA and ITIL " * 5,
+                "liveness_status": "alive",
+            },
+            {
+                "title": "Application Support Engineer N2",
+                "company": "DocuSign",
+                "url": "https://boards.greenhouse.io/docusign/jobs/1001/",
+                "description": "",
+                "liveness_status": "unknown",
+            },
+        ]
+
+        gupy_mcp = {
+            "title": "Analista de Suporte N2",
+            "company": "Darede",
+            "url": "https://darede.gupy.io/job/eyJqb2JJZCI6MTI3NDA3MDksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==",
+            "description": "Short",
+            "liveness_status": "unknown",
+        }
+        gupy_direct = {
+            "title": "Analista de Suporte N2 (100% Remoto)",
+            "company": "Darede",
+            "url": "https://darede.gupy.io/jobs/12740709",
+            "description": "Descrição completa de Suporte N2 na Darede com SQL e APIs REST",
+            "liveness_status": "alive",
+        }
+        darede_n1 = {
+            "title": "Analista de Suporte N1",
+            "company": "Darede",
+            "url": "https://darede.gupy.io/jobs/12740710",
+            "description": "Vaga distinta nível N1",
+            "liveness_status": "alive",
+        }
+
+        batch = docusign_copies + [gupy_mcp, gupy_direct, darede_n1]
+        deduped = dedup_store.deduplicate_jobs(batch, check_store=False)
+
+        self.assertEqual(len(deduped), 3)
+        # DocuSign winner must be the alive one with longest description (copy index 3)
+        self.assertEqual(deduped[0]["url"], "https://docusign.gupy.io/jobs/555111")
+        # Darede N2 winner must be the alive direct URL with full description
+        self.assertEqual(deduped[1]["url"], "https://darede.gupy.io/jobs/12740709")
+        # Darede N1 MUST NOT collide with Darede N2
+        self.assertEqual(deduped[2]["url"], "https://darede.gupy.io/jobs/12740710")
+
+    def test_deduplicate_jobs_checks_store_and_filters_transitive_cross_board_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bl_path = Path(tmp) / "master_blacklist_urls.json"
+            bl_path.write_text(
+                json.dumps(["https://darede.gupy.io/jobs/12740709"]),
+                encoding="utf-8",
+            )
+            with dedup_store.RadarStore(Path(tmp) / "radar.sqlite3") as store:
+                store.bootstrap_blacklists([bl_path])
+                jobs = [
+                    {
+                        "title": "Analista de Suporte N2",
+                        "company": "Darede",
+                        "url": "https://darede.gupy.io/job/eyJqb2JJZCI6MTI3NDA3MDksInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==",
+                        "description": "Gupy MCP copy",
+                    },
+                    {
+                        "title": "Analista de Suporte N2 (100% Remoto)",
+                        "company": "Darede",
+                        "url": "https://www.linkedin.com/jobs/view/4496777622",
+                        "description": "LinkedIn cross-board copy of blacklisted Darede N2",
+                    },
+                    {
+                        "title": "Analista de Suporte N2",
+                        "company": "Fintech Nova",
+                        "url": "https://fintechnova.gupy.io/jobs/9990001",
+                        "description": "Vaga inédita elegível",
+                    },
+                ]
+
+                filtered = store.deduplicate_jobs(jobs, check_store=True)
+                self.assertEqual(len(filtered), 1)
+                self.assertEqual(filtered[0]["company"], "Fintech Nova")
+
+                # check_store=False skips DB check and only deduplicates intra-batch (Darede cluster + Fintech Nova)
+                intra_only = store.deduplicate_jobs(jobs, check_store=False)
+                self.assertEqual(len(intra_only), 2)
+
+    def test_deduplicate_jobs_tracks_reposts_when_blocked_by_cross_board_key_with_new_url_or_pub(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with dedup_store.RadarStore(Path(tmp) / "radar.sqlite3") as store:
+                # Execução 1: vaga original salva em job_history (2026-11-10)
+                job_run1 = {
+                    "title": "Analista de Suporte N2 - Cartões",
+                    "company": "Fintech Repost",
+                    "url": "https://fintechrepost.gupy.io/jobs/10001",
+                    "published_date": "2026-11-10",
+                    "description": "Descrição completa da vaga de suporte N2 em cartões e SQL/Oracle.",
+                    "score": 86,
+                    "track_winner": "A",
+                }
+                saved = store.record_job_observation(
+                    job_run1,
+                    decision="recommended",
+                    score=86,
+                    track_winner="A",
+                    seen_at="2026-11-11T10:00:00-03:00",
+                )
+                self.assertFalse(saved["is_repost"])
+
+                # Re-leitura idêntica (mesma URL + mesma data) bloqueia mas NÃO incrementa repost
+                same_batch = [dict(job_run1)]
+                out_same = dedup_store.deduplicate_jobs(same_batch, store=store, check_store=True)
+                self.assertEqual(out_same, [])
+                after_same = store.get_job(saved["job_key"])
+                self.assertEqual(after_same["seen_count"], 1)
+                self.assertEqual(after_same["repost_count"], 1)
+                self.assertFalse(after_same["is_repost"])
+
+                # Execução 2 (26 dias depois): mesma empresa/cargo com NOVA URL e data mais recente
+                job_run2 = {
+                    "title": "Analista de Suporte N2 - Cartões (100% Remoto)",
+                    "company": "Fintech Repost",
+                    "url": "https://www.linkedin.com/jobs/view/9988776655",
+                    "published_date": "2026-12-06",
+                    "description": "",
+                    "score": 40,  # pré-score curto não deve sobrescrever last_score=86 consolidado
+                }
+                out_run2 = dedup_store.deduplicate_jobs([job_run2], store=store, check_store=True)
+                self.assertEqual(out_run2, [])
+
+                updated = store.get_job(saved["job_key"])
+                self.assertEqual(updated["first_seen_at"], "2026-11-11T10:00:00-03:00")
+                self.assertEqual(updated["first_published_at"], "2026-11-10")
+                self.assertEqual(updated["last_published_at"], "2026-12-06")
+                self.assertEqual(updated["seen_count"], 2)
+                self.assertEqual(updated["repost_count"], 2)
+                self.assertEqual(updated["distinct_url_count"], 2)
+                self.assertTrue(updated["is_repost"])
+                self.assertEqual(updated["last_score"], 86)
+
+                flagged = store.list_reposts(only_flagged=True)
+                self.assertEqual(len(flagged), 1)
+                self.assertEqual(flagged[0]["job_key"], saved["job_key"])
+
+                # track_reposts=False não registra nova observação
+                job_run3 = {
+                    "title": "Analista de Suporte N2 - Cartões",
+                    "company": "Fintech Repost",
+                    "url": "https://fintechrepost.gupy.io/jobs/30003",
+                    "published_date": "2026-12-07",
+                }
+                out_run3 = dedup_store.deduplicate_jobs(
+                    [job_run3], store=store, check_store=True, track_reposts=False
+                )
+                self.assertEqual(out_run3, [])
+                self.assertEqual(store.get_job(saved["job_key"])["repost_count"], 2)
+
+
+class ObservationRepostAndCrmTests(unittest.TestCase):
+    def test_record_job_observation_tracks_reposts_preserving_first_seen_and_first_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with dedup_store.RadarStore(Path(tmp) / "radar.sqlite3") as store:
+                job_run1 = {
+                    "title": "Analista de Suporte N2 — Operações de Cartões",
+                    "company": "Fintech Alfa",
+                    "url": "https://fintechalfa.gupy.io/jobs/10001",
+                    "source": "gupy",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "published_date": "2026-11-10",
+                    "description": "Sustentação N2 com SQL, Oracle, APIs REST, Splunk e ISO 8583.",
+                    "reasons": ["Trilha A", "Cartões e Pagamentos"],
+                    "liveness_status": "alive",
+                }
+                obs1 = store.record_job_observation(
+                    job_run1,
+                    decision="recommended",
+                    score=84,
+                    track_winner="A",
+                    seen_at="2026-11-11T10:00:00-03:00",
+                )
+                self.assertEqual(obs1["first_published_at"], "2026-11-10")
+                self.assertEqual(obs1["first_seen_at"], "2026-11-11T10:00:00-03:00")
+                self.assertEqual(obs1["seen_count"], 1)
+                self.assertEqual(obs1["repost_count"], 1)
+                self.assertFalse(obs1["is_repost"])
+                self.assertTrue(store.is_seen(job_run1))
+
+                # Re-observing exact same URL & same published_date must NOT increment repost_count
+                obs1_repeat = store.record_job_observation(
+                    job_run1,
+                    decision="recommended",
+                    score=84,
+                    track_winner="A",
+                    seen_at="2026-11-12T10:00:00-03:00",
+                )
+                self.assertEqual(obs1_repeat["first_seen_at"], "2026-11-11T10:00:00-03:00")
+                self.assertEqual(obs1_repeat["first_published_at"], "2026-11-10")
+                self.assertEqual(obs1_repeat["seen_count"], 2)
+                self.assertEqual(obs1_repeat["repost_count"], 1)
+                self.assertFalse(obs1_repeat["is_repost"])
+
+                # Run 2 (26 days later, new URL, same cross_board_key): ADD-04 Cenário 1!
+                job_run2 = {
+                    "title": "Analista de Suporte N2 — Operações de Cartões (100% Remoto)",
+                    "company": "Fintech Alfa",
+                    "url": "https://www.linkedin.com/jobs/view/4496777622",
+                    "source": "linkedin",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "published_date": "2026-12-06",
+                    "description": "",  # shorter description must NOT clobber richer stored description
+                    "liveness_status": "alive",
+                }
+                obs2 = store.record_job_observation(
+                    job_run2,
+                    decision="recommended",
+                    score=86,
+                    track_winner="A",
+                    seen_at="2026-12-07T09:00:00-03:00",
+                )
+                self.assertEqual(obs2["job_key"], obs1["job_key"])
+                self.assertEqual(obs2["first_seen_at"], "2026-11-11T10:00:00-03:00")
+                self.assertEqual(obs2["last_seen_at"], "2026-12-07T09:00:00-03:00")
+                self.assertEqual(obs2["first_published_at"], "2026-11-10")
+                self.assertEqual(obs2["last_published_at"], "2026-12-06")
+                self.assertEqual(obs2["repost_count"], 2)
+                self.assertEqual(obs2["distinct_url_count"], 2)
+                self.assertTrue(obs2["is_repost"])
+                self.assertIn("ISO 8583", obs2["description"])
+
+                reposts = store.list_reposts(min_seen_count=2)
+                self.assertEqual(len(reposts), 1)
+                self.assertEqual(reposts[0]["job_key"], obs1["job_key"])
+                self.assertTrue(reposts[0]["is_repost"])
+
+    def test_fts5_search_gate_audit_and_crm_applications_workflow(self):
+        class _FakeViolation:
+            def __init__(self, rule_id, reason, span):
+                self.rule_id = rule_id
+                self.reason = reason
+                self.span = span
+
+        class _FakeGateResult:
+            def __init__(self, violations):
+                self.passed = False
+                self.violations = violations
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with dedup_store.RadarStore(Path(tmp) / "radar.sqlite3") as store:
+                job_ok = {
+                    "title": "Especialista em Sustentação de Sistemas N2/N3",
+                    "company": "Pagamentos Beta",
+                    "url": "https://pagamentosbeta.gupy.io/jobs/70001",
+                    "section": "remoto_br",
+                    "published_date": "2026-12-05",
+                    "description": "Investigação de incidentes críticos com SQL, Oracle, APIs REST e conciliação de cartões.",
+                    "reasons": ["Trilha B", "Sustentação N2/N3"],
+                    "score": 88,
+                    "track_winner": "B",
+                }
+                saved = store.upsert_job(job_ok, seen_at="2026-12-06T12:00:00-03:00")
+                # Upsert again to ensure FTS5 has NO duplicate entries
+                store.upsert_job(job_ok, seen_at="2026-12-07T12:00:00-03:00")
+
+                # Accent-insensitive FTS5 search
+                hits_accent = store.search_fts("sustentacao conciliacao cartoes")
+                self.assertEqual(len(hits_accent), 1)
+                self.assertEqual(hits_accent[0]["job_key"], saved["job_key"])
+
+                # Query with special FTS punctuation must not crash
+                hits_punct = store.search_fts("N2/N3")
+                self.assertEqual(len(hits_punct), 1)
+
+                # Record gate rejection via design.md seam + record_job_observation seam
+                job_blocked = {
+                    "title": "Analista de Suporte N2",
+                    "company": "Consultoria Gama",
+                    "url": "https://consultoriagama.gupy.io/jobs/70002",
+                    "published_date": "2026-12-06",
+                    "description": "Oportunidade híbrida em São Paulo 3x por semana.",
+                }
+                keys_blocked = dedup_store.extract_dedup_keys(job_blocked)
+                gate_res = _FakeGateResult(
+                    [
+                        _FakeViolation(
+                            "hc_modalidade_inelegivel",
+                            "Falso remoto exigindo modelo híbrido em São Paulo",
+                            "Oportunidade híbrida em São Paulo 3x por semana",
+                        )
+                    ]
+                )
+                store.record_gate_rejection(
+                    job_blocked,
+                    keys_blocked,
+                    gate_res,
+                    rejected_at="2026-12-07T13:00:00-03:00",
+                )
+                rejections = store.list_gate_rejections(rule_id="hc_modalidade_inelegivel")
+                self.assertEqual(len(rejections), 1)
+                self.assertEqual(rejections[0]["span"], "Oportunidade híbrida em São Paulo 3x por semana")
+
+                # CRM applications table (ready for T14)
+                app = store.set_application_status(
+                    saved["job_key"],
+                    status="aplicada",
+                    track_used="B",
+                    note="Enviado via Gupy",
+                )
+                self.assertEqual(app["status"], "aplicada")
+                self.assertEqual(app["track_used"], "B")
+
+                applied = store.list_applications(status="aplicada")
+                self.assertEqual(len(applied), 1)
+                self.assertEqual(applied[0]["job_key"], saved["job_key"])
+                self.assertEqual(applied[0]["note"], "Enviado via Gupy")
+
+                # Invalid status or invalid track or unknown job_key rejected cleanly
+                with self.assertRaises(ValueError):
+                    store.set_application_status(saved["job_key"], status="invalido")
+                with self.assertRaises(ValueError):
+                    store.set_application_status(saved["job_key"], status="salva", track_used="Z")
+                with self.assertRaises(sqlite3.IntegrityError):
+                    store.set_application_status("job_key_inexistente", status="salva")
+
+    def test_repost_triggers_on_three_distinct_urls_and_in_place_republish_and_disabled_store_ops(self):
+        with dedup_store.RadarStore(":memory:") as store:
+            # 3 distinct URLs within 10 days -> seen_count >= 3 + distinct_url_count >= 2 => is_repost=True
+            for idx, url in enumerate(
+                (
+                    "https://br.indeed.com/viewjob?jk=1111aaaa2222bbbb",
+                    "https://br.indeed.com/viewjob?jk=3333cccc4444dddd",
+                    "https://br.indeed.com/viewjob?jk=5555eeee6666ffff",
+                ),
+                start=1,
+            ):
+                obs = store.record_job_observation(
+                    {
+                        "title": "Analista de Suporte N2",
+                        "company": "Empresa Repost",
+                        "url": url,
+                        "published_date": f"2026-12-0{idx}",
+                        "description": "Atendimento N2 com SQL e APIs",
+                    },
+                    seen_at=f"2026-12-0{idx}T10:00:00-03:00",
+                )
+            self.assertEqual(obs["first_published_at"], "2026-12-01")
+            self.assertEqual(obs["last_published_at"], "2026-12-03")
+            self.assertEqual(obs["distinct_url_count"], 3)
+            self.assertEqual(obs["repost_count"], 3)
+            self.assertTrue(obs["is_repost"])
+
+            # Weird FTS queries must degrade safely without throwing sqlite3.OperationalError
+            self.assertEqual(store.search_fts("***"), [])
+            self.assertEqual(store.search_fts("OR"), [])
+
+        # Disabled store supports full API surface safely for CI without touching disk
+        with dedup_store.RadarStore(None) as disabled:
+            obs_ci = disabled.record_job_observation(
+                {"title": "Suporte N2", "company": "CI Corp", "url": "https://cicorp.gupy.io/jobs/1"},
+                decision="recommended",
+                score=80,
+                track_winner="C",
+            )
+            self.assertEqual(obs_ci["job_key"], "ci corp|suporte n2")
+            self.assertEqual(disabled.search_fts("suporte"), [])
+            self.assertEqual(disabled.list_reposts(), [])
+            self.assertEqual(disabled.list_applications(), [])
+            self.assertEqual(disabled.list_gate_rejections(), [])
+            deduped_ci = disabled.deduplicate_jobs(
+                [
+                    {"title": "Suporte N2", "company": "CI Corp", "url": "https://cicorp.gupy.io/jobs/1", "description": "a"},
+                    {"title": "Suporte N2 (100% Remoto)", "company": "CI Corp", "url": "https://cicorp.gupy.io/jobs/1/", "description": "longer description"},
+                ],
+                check_store=True,
+            )
+            self.assertEqual(len(deduped_ci), 1)
+            self.assertEqual(deduped_ci[0]["description"], "longer description")
+
+    def test_search_fts_sanitizes_operators_by_default_and_query_methods_clamp_limits(self):
+        with dedup_store.RadarStore(":memory:") as store:
+            j1 = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte Oracle",
+                    "company": "Empresa Um",
+                    "url": "https://um.gupy.io/jobs/1",
+                    "description": "Sustentação N2 com banco Oracle e APIs REST.",
+                },
+                seen_at="2026-12-01T10:00:00-03:00",
+            )
+            j2 = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte MySQL",
+                    "company": "Empresa Dois",
+                    "url": "https://dois.gupy.io/jobs/2",
+                    "description": "Sustentação N2 com banco MySQL e APIs REST.",
+                },
+                seen_at="2026-12-02T10:00:00-03:00",
+            )
+            store.set_application_status(j1["job_key"], status="salva")
+            store.set_application_status(j2["job_key"], status="salva")
+
+            # Por padrão (raw_fts=False), operadores FTS5 (NOT, prefix *, column filter) são neutralizados
+            self.assertEqual(store.search_fts("Suporte NOT Oracle"), [])
+            self.assertEqual(store.search_fts("Orac*"), [])
+            # Com raw_fts=True, operador explícito funciona
+            raw_not = store.search_fts("Suporte NOT Oracle", raw_fts=True)
+            self.assertEqual([row["job_key"] for row in raw_not], [j2["job_key"]])
+
+            # limit=-1 (que no SQLite significaria ilimitado!) ou 0 é clampado para 1
+            self.assertEqual(len(store.search_fts("Suporte", limit=-1)), 1)
+            self.assertEqual(len(store.search_fts("Suporte", limit=0)), 1)
+            self.assertEqual(len(store.list_applications(limit=-1)), 1)
+            self.assertEqual(len(store.list_applications(limit=0)), 1)
+            self.assertEqual(len(store.list_reposts(min_seen_count=1, limit=-1)), 1)
+
+            store.record_gate_rejection(
+                {"title": "Dev Java 1", "company": "A", "url": "https://a.gupy.io/jobs/91"},
+                gate_result=[{"rule_id": "hc_dev_producao", "reason": "Dev", "span": "Java"}],
+            )
+            store.record_gate_rejection(
+                {"title": "Dev Java 2", "company": "B", "url": "https://b.gupy.io/jobs/92"},
+                gate_result=[{"rule_id": "hc_dev_producao", "reason": "Dev", "span": "Java"}],
+            )
+            self.assertEqual(len(store.list_gate_rejections(limit=-1)), 1)
+            self.assertEqual(len(store.list_gate_rejections(limit=0)), 1)
+            # Limite máximo superior (1000) aceito sem erro
+            self.assertEqual(len(store.list_gate_rejections(limit=99999)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
