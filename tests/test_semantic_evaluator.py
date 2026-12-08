@@ -718,6 +718,64 @@ class SemanticEvaluatorTests(unittest.TestCase):
             self.assertEqual(spy_pool.call_count, 1)
             self.assertLessEqual(spy_pool.call_args.kwargs.get("max_workers", 0), 6)
 
+    def test_passes_low_thinking_level_and_retries_single_transient_server_error(self):
+        import semantic_evaluator
+
+        class InternalServerError(Exception):
+            status_code = 500
+
+        class PermissionDeniedError(Exception):
+            status_code = 403
+
+        valid_payload = json.dumps(
+            {
+                "score": 86,
+                "track_winner": "A",
+                "track_scores": {"A": 86, "B": 80, "C": 78},
+                "evidence_spans": ["Operações de cartões, SQL/Oracle e APIs REST"],
+                "gaps": [],
+                "rationale_ptbr": "Aderência forte em operações de cartões, SQL/Oracle e APIs REST.",
+            },
+            ensure_ascii=False,
+        )
+
+        attempts = {"count": 0}
+
+        def flaky_500_then_ok(kwargs):
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                raise InternalServerError("transient 500")
+            return valid_payload
+
+        flaky_client = _FakeGenAIClient(flaky_500_then_ok)
+        with mock.patch.object(semantic_evaluator.time, "sleep") as spy_sleep:
+            ev = semantic_evaluator.evaluate_job_gemini(
+                _eligible_job(1),
+                self.profile,
+                client=flaky_client,
+            )
+        self.assertEqual(ev.score_method, "radar_v3_hybrid")
+        self.assertTrue(ev.cv_facts_verified)
+        self.assertEqual(attempts["count"], 2)
+        self.assertEqual(spy_sleep.call_count, 1)
+        self.assertEqual(
+            flaky_client.interactions.calls[0].get("generation_config"),
+            {"thinking_level": "low"},
+        )
+
+        # Erro não-transitório (403) NÃO faz retry
+        perm_client = _FakeGenAIClient(lambda kwargs: PermissionDeniedError("forbidden"))
+        with mock.patch.object(semantic_evaluator.time, "sleep") as spy_sleep_perm:
+            ev_perm = semantic_evaluator.evaluate_job_gemini(
+                _eligible_job(2),
+                self.profile,
+                client=perm_client,
+            )
+        self.assertEqual(ev_perm.score_method, "radar_v3_deterministic")
+        self.assertEqual(ev_perm.semantic_fallback_reason, "api_error:PermissionDeniedError")
+        self.assertEqual(len(perm_client.interactions.calls), 1)
+        self.assertEqual(spy_sleep_perm.call_count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

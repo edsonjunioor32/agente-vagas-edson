@@ -3,6 +3,8 @@ import json
 import os
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from email.message import Message
 from pathlib import Path
@@ -65,10 +67,12 @@ class _FakeHTTPResponse:
 
 
 class _SpyHTTPError(HTTPError):
-    def __init__(self, url, code, msg="Error", body=b"error"):
-        headers = Message()
+    def __init__(self, url, code, msg="Error", body=b"error", headers=None):
+        hdrs = Message()
+        for key, value in (headers or {}).items():
+            hdrs[key] = value
         fp = io.BytesIO(body)
-        super().__init__(url, code, msg, headers, fp)
+        super().__init__(url, code, msg, hdrs, fp)
         self.was_closed = False
 
     def close(self):
@@ -111,11 +115,48 @@ class WatchlistConfigAndLoaderTests(unittest.TestCase):
         oracle_companies = {item["company"] for item in loaded["oracle"]}
 
         self.assertTrue({"dock", "matera", "celcoin", "cielo", "alelo", "livelo", "nibo", "amcom", "cora"}.issubset(inhire_tenants))
+        expected_new_inhire = {
+            "valecard", "paytrack", "facilitapay", "trampay", "bancopine",
+            "sicredi", "bankme", "warren", "educbank", "bancotoyota",
+            "credipronto", "contaazul", "qive", "olist", "nuvemshop-tiendanube",
+            "riachuelo", "db1", "solutis", "dtidigital", "semantix",
+        }
+        self.assertTrue(expected_new_inhire.issubset(inhire_tenants))
+        self.assertEqual(len(loaded["inhire"]), 29)
+        self.assertEqual(len(inhire_tenants), 29)
         self.assertTrue({"mercadobitcoin", "asaas", "omie"}.isdisjoint(inhire_tenants))
+
         self.assertTrue({"stone", "c6bank", "inter", "adyen"}.issubset(greenhouse_boards))
+        expected_new_greenhouse = {
+            "agibank", "bancopan", "bees", "brex", "capco", "vtex",
+            "hotmartcareersbr", "blip-global", "rdstation", "stripe", "wise", "payoneer",
+        }
+        self.assertTrue(expected_new_greenhouse.issubset(greenhouse_boards))
+        self.assertEqual(len(loaded["greenhouse"]), 24)
+        self.assertEqual(len(greenhouse_boards), 24)
         self.assertTrue({"wellhub", "cloudwalk"}.isdisjoint(greenhouse_boards))
+
         self.assertEqual(workday_tenants, {"santander", "mastercard", "fiserv"})
+        self.assertEqual(len(loaded["workday"]), 3)
         self.assertTrue({"PicPay", "Banco Original", "Dell"}.issubset(oracle_companies))
+        self.assertEqual(len(loaded["oracle"]), 3)
+
+        total_companies = (
+            len(loaded["inhire"])
+            + len(loaded["greenhouse"])
+            + len(loaded["workday"])
+            + len(loaded["oracle"])
+        )
+        self.assertEqual(total_companies, 59)
+
+        for tenant in loaded["inhire"]:
+            ats_watchlist.validate_inhire_tenant(tenant["tenant"] if isinstance(tenant, dict) else tenant)
+        for board in loaded["greenhouse"]:
+            ats_watchlist.validate_greenhouse_board(board["board"] if isinstance(board, dict) else board)
+        for wd_entry in loaded["workday"]:
+            ats_watchlist.validate_workday_entry(wd_entry)
+        for or_entry in loaded["oracle"]:
+            ats_watchlist.validate_oracle_entry(or_entry)
 
         keywords = [pipeline.norm(k) for k in loaded.get("title_filter_keywords", [])]
         for expected_kw in (
@@ -135,8 +176,23 @@ class WatchlistConfigAndLoaderTests(unittest.TestCase):
         self.assertTrue(
             ats_watchlist.matches_title_keywords("Analista de Serviços de TI N2", loaded["title_filter_keywords"])
         )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("IT Support Specialist", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("Analista de Integração de APIs", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("Analista de Implantação de Sistemas", loaded["title_filter_keywords"])
+        )
         self.assertFalse(
             ats_watchlist.matches_title_keywords("Analista de Crédito Pleno", loaded["title_filter_keywords"])
+        )
+        self.assertFalse(
+            ats_watchlist.matches_title_keywords("Senior Microservices Software Engineer", loaded["title_filter_keywords"])
+        )
+        self.assertFalse(
+            ats_watchlist.matches_title_keywords("Sales Support Representative", loaded["title_filter_keywords"])
         )
 
     def test_load_watchlist_precedence_explicit_env_local_example(self):
@@ -729,6 +785,172 @@ class WorkdayCollectorTests(unittest.TestCase):
                 expected_iso,
                 msg=f"Falha ao parsear data Workday: {raw_label!r}",
             )
+
+    def test_workday_retries_http_429_with_capped_retry_after_and_backoff(self):
+        entry = {
+            "company": "Santander",
+            "host": "santander.wd3.myworkdayjobs.com",
+            "tenant": "santander",
+            "site": "SantanderCareers",
+        }
+        ok_payload = {
+            "total": 1,
+            "jobPostings": [
+                {
+                    "title": "Analista de Suporte N2",
+                    "externalPath": "/job/Brazil---Remote/Suporte-N2_JR-2001",
+                    "locationsText": "Brazil - Remote",
+                    "postedOn": "Posted Today",
+                    "remoteType": "Remote",
+                }
+            ],
+        }
+
+        # 1. Recupera apos dois 429 respeitando Retry-After limitado a <= 5s
+        sleeps: list[float] = []
+        errors_created: list[_SpyHTTPError] = []
+        attempts = {"n": 0}
+
+        def opener_recover(req, timeout=12):
+            attempts["n"] += 1
+            if attempts["n"] == 1:
+                err = _SpyHTTPError(req.full_url, 429, "Too Many Requests", headers={"Retry-After": "2"})
+                errors_created.append(err)
+                raise err
+            if attempts["n"] == 2:
+                err = _SpyHTTPError(req.full_url, 429, "Too Many Requests", headers={"Retry-After": "90"})
+                errors_created.append(err)
+                raise err
+            return _FakeHTTPResponse(ok_payload)
+
+        jobs = ats_watchlist.fetch_workday_site(
+            entry,
+            opener=opener_recover,
+            title_keywords=["suporte"],
+            sleep_fn=sleeps.append,
+        )
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(attempts["n"], 3)
+        self.assertEqual(sleeps, [2.0, 5.0])
+        self.assertTrue(all(e.was_closed for e in errors_created))
+
+        # 2. Sem Retry-After usa backoff exponencial <= 5s e para apos max_retries=2
+        sleeps_backoff: list[float] = []
+        errors_exhausted: list[_SpyHTTPError] = []
+
+        def opener_always_429(req, timeout=12):
+            err = _SpyHTTPError(req.full_url, 429, "Too Many Requests")
+            errors_exhausted.append(err)
+            raise err
+
+        with self.assertRaises(HTTPError) as ctx:
+            ats_watchlist.fetch_workday_site(
+                entry,
+                opener=opener_always_429,
+                backoff_base=1.5,
+                sleep_fn=sleeps_backoff.append,
+            )
+        self.assertEqual(ctx.exception.code, 429)
+        self.assertEqual(len(errors_exhausted), 3)
+        self.assertEqual(sleeps_backoff, [1.5, 3.0])
+        self.assertTrue(all(e.was_closed for e in errors_exhausted))
+
+        # 3. HTTP 500 nao aciona retry
+        sleeps_500: list[float] = []
+        err_500 = _SpyHTTPError("https://santander.wd3.myworkdayjobs.com/wday/cxs/santander/SantanderCareers/jobs", 500, "Server Error")
+
+        def opener_500(req, timeout=12):
+            raise err_500
+
+        with self.assertRaises(HTTPError) as ctx500:
+            ats_watchlist.fetch_workday_site(entry, opener=opener_500, sleep_fn=sleeps_500.append)
+        self.assertEqual(ctx500.exception.code, 500)
+        self.assertEqual(sleeps_500, [])
+        self.assertTrue(err_500.was_closed)
+
+    def test_workday_gentle_spacing_in_watchlist_and_single_concurrency_guard(self):
+        watchlist = {
+            "title_filter_keywords": ["suporte"],
+            "workday": [
+                {
+                    "company": "Santander",
+                    "host": "santander.wd3.myworkdayjobs.com",
+                    "tenant": "santander",
+                    "site": "SantanderCareers",
+                },
+                {
+                    "company": "Mastercard",
+                    "host": "mastercard.wd1.myworkdayjobs.com",
+                    "tenant": "mastercard",
+                    "site": "CorporateCareers",
+                },
+                {
+                    "company": "Fiserv",
+                    "host": "fiserv.wd5.myworkdayjobs.com",
+                    "tenant": "fiserv",
+                    "site": "EXT",
+                },
+            ],
+        }
+        sleeps: list[float] = []
+        mastercard_calls = {"n": 0}
+
+        def fake_opener(req, timeout=12):
+            if "mastercard" in req.full_url:
+                mastercard_calls["n"] += 1
+                if mastercard_calls["n"] == 1:
+                    raise _SpyHTTPError(req.full_url, 429, "Too Many Requests", headers={"Retry-After": "1.5"})
+            return _FakeHTTPResponse({"jobPostings": []})
+
+        res = ats_watchlist.fetch_watchlist_jobs(
+            watchlist,
+            ats_filter="workday",
+            opener=fake_opener,
+            sleep_fn=sleeps.append,
+        )
+        self.assertEqual(res.errors, [])
+        self.assertEqual(mastercard_calls["n"], 2)
+        # Espacamento gentil antes da 2a entrada + retry 429 da Mastercard + espacamento antes da 3a entrada
+        self.assertEqual(
+            sleeps,
+            [
+                ats_watchlist.DEFAULT_WORKDAY_SPACING,
+                1.5,
+                ats_watchlist.DEFAULT_WORKDAY_SPACING,
+            ],
+        )
+
+        # Guarda de concorrencia garante no maximo 1 requisicao Workday ativa simultaneamente
+        in_flight = 0
+        max_in_flight = 0
+        state_lock = threading.Lock()
+
+        def slow_opener(req, timeout=12):
+            nonlocal in_flight, max_in_flight
+            with state_lock:
+                in_flight += 1
+                max_in_flight = max(max_in_flight, in_flight)
+            try:
+                time.sleep(0.05)
+                return _FakeHTTPResponse({"jobPostings": []})
+            finally:
+                with state_lock:
+                    in_flight -= 1
+
+        entry = watchlist["workday"][0]
+        threads = [
+            threading.Thread(
+                target=ats_watchlist.fetch_workday_site,
+                args=(entry,),
+                kwargs={"opener": slow_opener, "sleep_fn": lambda _: None},
+            )
+            for _ in range(3)
+        ]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5.0)
+        self.assertEqual(max_in_flight, 1)
 
 
 class OracleCollectorTests(unittest.TestCase):

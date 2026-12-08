@@ -8,6 +8,7 @@ import json
 import os
 import re
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -128,12 +129,37 @@ def _resolve_effective_limit(limit: int, top_n: int | None) -> int:
     return max(MIN_SEMANTIC_LIMIT, min(MAX_SEMANTIC_LIMIT, value))
 
 
-DEFAULT_GEMINI_TIMEOUT_MS = 25_000
+DEFAULT_GEMINI_TIMEOUT_MS = 30_000
+DEFAULT_THINKING_LEVEL = "low"
+VALID_THINKING_LEVELS: frozenset[str] = frozenset({"minimal", "low", "medium", "high"})
+DEFAULT_TRANSIENT_RETRIES = 1
+DEFAULT_TRANSIENT_RETRY_BACKOFF = 0.75
+_TRANSIENT_ERROR_NAMES: frozenset[str] = frozenset(
+    {"InternalServerError", "ServiceUnavailable", "ServiceUnavailableError", "BadGatewayError", "GatewayTimeoutError"}
+)
+_TRANSIENT_STATUS_CODES: frozenset[int] = frozenset({500, 502, 503, 504})
 MAX_CONSECUTIVE_API_ERRORS = 2
 DEFAULT_SEMANTIC_WORKERS = 4
 MIN_SEMANTIC_WORKERS = 1
 MAX_SEMANTIC_WORKERS = 6
 CIRCUIT_BREAKER_FALLBACK_REASON = "api_circuit_breaker"
+
+
+def _resolve_thinking_level() -> str:
+    raw = os.getenv("GEMINI_THINKING_LEVEL", "").strip().lower()
+    return raw if raw in VALID_THINKING_LEVELS else DEFAULT_THINKING_LEVEL
+
+
+def _is_transient_server_error(exc: Exception) -> bool:
+    if type(exc).__name__ in _TRANSIENT_ERROR_NAMES:
+        return True
+    status_code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    try:
+        if status_code is not None and int(status_code) in _TRANSIENT_STATUS_CODES:
+            return True
+    except (TypeError, ValueError):
+        pass
+    return False
 
 
 def _resolve_effective_workers(workers: int | None) -> int:
@@ -612,22 +638,36 @@ def _evaluate_job_with_runtime(
     system_instruction: str,
 ) -> SemanticEvaluation:
     untrusted_job_input = build_untrusted_job_input(job)
-    try:
-        interaction = active_client.interactions.create(
-            model=resolved_model,
-            system_instruction=system_instruction,
-            input=untrusted_job_input,
-            store=False,
-            response_format={
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": EVALUATION_JSON_SCHEMA,
-            },
-        )
-    except Exception as exc:
+    thinking_level = _resolve_thinking_level()
+    last_exc: Exception | None = None
+    interaction = None
+    for attempt in range(DEFAULT_TRANSIENT_RETRIES + 1):
+        try:
+            interaction = active_client.interactions.create(
+                model=resolved_model,
+                system_instruction=system_instruction,
+                input=untrusted_job_input,
+                store=False,
+                generation_config={"thinking_level": thinking_level},
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": EVALUATION_JSON_SCHEMA,
+                },
+            )
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < DEFAULT_TRANSIENT_RETRIES and _is_transient_server_error(exc):
+                time.sleep(DEFAULT_TRANSIENT_RETRY_BACKOFF)
+                continue
+            break
+
+    if last_exc is not None:
         return _deterministic_evaluation_from_baseline(
             det,
-            fallback_reason=f"api_error:{type(exc).__name__}",
+            fallback_reason=f"api_error:{type(last_exc).__name__}",
             model_used=resolved_model,
         )
 

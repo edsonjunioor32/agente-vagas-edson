@@ -5,14 +5,19 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import re
 import sys
-from collections.abc import Sequence
+import threading
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request
 
@@ -58,8 +63,14 @@ ORACLE_ALLOWED_HOST_SUFFIXES: tuple[str, ...] = (".oraclecloud.com",)
 DEFAULT_TIMEOUT = 12
 DEFAULT_MAX_BYTES = 5_000_000
 DEFAULT_WORKDAY_LIMIT = 20
+DEFAULT_WORKDAY_MAX_RETRIES = 2
+DEFAULT_WORKDAY_BACKOFF_BASE = 1.0
+DEFAULT_WORKDAY_MAX_RETRY_AFTER = 5.0
+DEFAULT_WORKDAY_SPACING = 0.75
 DEFAULT_ORACLE_LIMIT = 50
 USER_AGENT = "AgenteVagasEdson/3.0"
+
+_WORKDAY_SEMAPHORE = threading.BoundedSemaphore(1)
 
 _INHIRE_TENANT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _INHIRE_JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{2,119}$")
@@ -945,6 +956,80 @@ def _build_workday_url(host: str, site: str, external_path: str) -> str:
     return url if pipeline.is_safe_http_url(url) else ""
 
 
+def _parse_workday_retry_after(
+    exc: HTTPError,
+    default_delay: float,
+    *,
+    max_delay: float = DEFAULT_WORKDAY_MAX_RETRY_AFTER,
+) -> float:
+    cap = max(0.0, float(max_delay))
+    headers = getattr(exc, "headers", None)
+    if headers is not None and hasattr(headers, "get"):
+        raw_val = headers.get("Retry-After")
+        if raw_val is None:
+            raw_val = headers.get("retry-after")
+        if raw_val is not None:
+            raw_str = str(raw_val).strip()
+            try:
+                parsed = float(raw_str)
+                if math.isfinite(parsed) and parsed >= 0:
+                    return min(parsed, cap)
+            except ValueError:
+                try:
+                    retry_dt = parsedate_to_datetime(raw_str)
+                    if retry_dt.tzinfo is None:
+                        retry_dt = retry_dt.replace(tzinfo=timezone.utc)
+                    delta = (retry_dt - datetime.now(timezone.utc)).total_seconds()
+                    if math.isfinite(delta):
+                        return min(max(0.0, delta), cap)
+                except (TypeError, ValueError, OverflowError):
+                    pass
+    return min(max(0.0, float(default_delay)), cap)
+
+
+def _request_workday_json(
+    endpoint: str,
+    payload_bytes: bytes,
+    *,
+    timeout: int = DEFAULT_TIMEOUT,
+    max_bytes: int = DEFAULT_MAX_BYTES,
+    opener: Any = None,
+    max_retries: int = DEFAULT_WORKDAY_MAX_RETRIES,
+    backoff_base: float = DEFAULT_WORKDAY_BACKOFF_BASE,
+    max_retry_after: float = DEFAULT_WORKDAY_MAX_RETRY_AFTER,
+    sleep_fn: Callable[[float], None] | None = None,
+) -> Any:
+    """Executa POST no Workday CXS com guarda de concorrencia (1 por vez) e retry leve em HTTP 429."""
+    resolved_sleep = sleep_fn if sleep_fn is not None else time.sleep
+    attempts = max(1, int(max_retries) + 1)
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+    }
+    for attempt in range(attempts):
+        req = Request(
+            endpoint,
+            data=payload_bytes,
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with _WORKDAY_SEMAPHORE:
+                return _request_json(req, timeout=timeout, max_bytes=max_bytes, opener=opener)
+        except HTTPError as exc:
+            if getattr(exc, "code", None) == 429 and attempt < attempts - 1:
+                delay = _parse_workday_retry_after(
+                    exc,
+                    backoff_base * (2**attempt),
+                    max_delay=max_retry_after,
+                )
+                resolved_sleep(delay)
+                continue
+            raise
+    raise RuntimeError("Falha ao consultar Workday CXS")
+
+
 def _fetch_workday_site_internal(
     entry: dict[str, Any],
     *,
@@ -954,6 +1039,9 @@ def _fetch_workday_site_internal(
     limit: int = DEFAULT_WORKDAY_LIMIT,
     search_text: str = "",
     max_bytes: int = DEFAULT_MAX_BYTES,
+    max_retries: int = DEFAULT_WORKDAY_MAX_RETRIES,
+    backoff_base: float = DEFAULT_WORKDAY_BACKOFF_BASE,
+    sleep_fn: Callable[[float], None] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     validated = validate_workday_entry(entry)
     host = validated["host"]
@@ -968,17 +1056,16 @@ def _fetch_workday_site_internal(
         "offset": 0,
         "searchText": str(search_text or ""),
     }).encode("utf-8")
-    req = Request(
+    data = _request_workday_json(
         endpoint,
-        data=payload_bytes,
-        headers={
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "User-Agent": USER_AGENT,
-        },
-        method="POST",
+        payload_bytes,
+        timeout=timeout,
+        max_bytes=max_bytes,
+        opener=opener,
+        max_retries=max_retries,
+        backoff_base=backoff_base,
+        sleep_fn=sleep_fn,
     )
-    data = _request_json(req, timeout=timeout, max_bytes=max_bytes, opener=opener)
     postings = data.get("jobPostings") if isinstance(data, dict) else []
     if not isinstance(postings, list):
         postings = []
@@ -1058,14 +1145,20 @@ def fetch_workday_site(
     opener: Any = None,
     title_keywords: Sequence[str] | None = None,
     max_bytes: int = DEFAULT_MAX_BYTES,
+    max_retries: int = DEFAULT_WORKDAY_MAX_RETRIES,
+    backoff_base: float = DEFAULT_WORKDAY_BACKOFF_BASE,
+    sleep_fn: Callable[[float], None] | None = None,
 ) -> list[dict[str, Any]]:
-    """Coleta vagas de um site Workday CXS via POST JSON com filtro BR."""
+    """Coleta vagas de um site Workday CXS via POST JSON com filtro BR e retry leve em 429."""
     jobs, _ = _fetch_workday_site_internal(
         entry,
         timeout=timeout,
         opener=opener,
         title_keywords=title_keywords,
         max_bytes=max_bytes,
+        max_retries=max_retries,
+        backoff_base=backoff_base,
+        sleep_fn=sleep_fn,
     )
     return jobs
 
@@ -1266,9 +1359,20 @@ def fetch_watchlist_jobs(
     root: Path | None = None,
     fetch_inhire_details: bool = True,
     max_bytes: int = DEFAULT_MAX_BYTES,
+    workday_max_retries: int = DEFAULT_WORKDAY_MAX_RETRIES,
+    workday_backoff_base: float = DEFAULT_WORKDAY_BACKOFF_BASE,
+    workday_spacing: float | None = None,
+    sleep_fn: Callable[[float], None] | None = None,
 ) -> WatchlistResult:
     """Orquestra a coleta multi-ATS isolando falhas por empresa/endpoint."""
     selected_ats = _normalize_ats_filter(ats_filter)
+    resolved_sleep = sleep_fn if sleep_fn is not None else time.sleep
+    if workday_spacing is not None:
+        effective_workday_spacing = max(0.0, float(workday_spacing))
+    elif opener is None or sleep_fn is not None:
+        effective_workday_spacing = DEFAULT_WORKDAY_SPACING
+    else:
+        effective_workday_spacing = 0.0
 
     if watchlist is None:
         config = load_watchlist(explicit_path=explicit_path, root=root)
@@ -1299,8 +1403,10 @@ def fetch_watchlist_jobs(
             ats_stats["errors"] += 1
             continue
 
-        for entry in entries:
+        for entry_idx, entry in enumerate(entries):
             label = _entry_label(entry)
+            if ats_name == "workday" and entry_idx > 0 and effective_workday_spacing > 0:
+                resolved_sleep(effective_workday_spacing)
             try:
                 if ats_name == "inhire":
                     jobs, skipped, detail_errors = _fetch_inhire_tenant_internal(
@@ -1329,6 +1435,9 @@ def fetch_watchlist_jobs(
                         opener=opener,
                         title_keywords=title_keywords,
                         max_bytes=max_bytes,
+                        max_retries=workday_max_retries,
+                        backoff_base=workday_backoff_base,
+                        sleep_fn=resolved_sleep,
                     )
                 elif ats_name == "oracle":
                     jobs, skipped = _fetch_oracle_site_internal(

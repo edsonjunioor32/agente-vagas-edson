@@ -19,7 +19,6 @@ if _SRC_DIR not in sys.path:
 
 try:
     from .base import (
-        DEFAULT_SURGICAL_QUERIES,
         ConnectorResult,
         is_missing_value,
         normalize_connector_job,
@@ -30,7 +29,6 @@ try:
     )
 except ImportError:
     from connectors.base import (
-        DEFAULT_SURGICAL_QUERIES,
         ConnectorResult,
         is_missing_value,
         normalize_connector_job,
@@ -43,6 +41,16 @@ except ImportError:
 GUPY_MCP_ENDPOINT = "https://candidates.mcp.api.gupy.io/mcp"
 CONNECTOR_NAME = "gupy_mcp"
 DEFAULT_GUPY_JOB_TYPES = "vacancy_type_effective,vacancy_legal_entity"
+DEFAULT_GUPY_QUERIES: tuple[str, ...] = (
+    "Suporte",
+    "Service Desk",
+    "Sustentação",
+    "Analista de Serviços",
+    "Sistemas",
+    "Operações",
+)
+DEFAULT_GUPY_LOCAL_CITIES = "João Pessoa,Cabedelo,Bayeux,Santa Rita"
+DEFAULT_GUPY_LOCAL_QUERIES: tuple[str, ...] = ("Suporte", "TI", "Analista")
 _PARSE_MAX_DEPTH = 8
 _parse_bool_flag = parse_bool_flag
 
@@ -291,6 +299,7 @@ def _call_gupy_mcp_query(
     limit_per_query: int,
     remote_only: bool,
     job_types: str | None = DEFAULT_GUPY_JOB_TYPES,
+    city: str | None = None,
     timeout: int,
     max_bytes: int,
     max_retries: int,
@@ -301,9 +310,10 @@ def _call_gupy_mcp_query(
     """Chama tools/call search_jobs no servidor MCP Streamable HTTP da Gupy com retry leve em 429.
 
     Nota de schema: o endpoint oficial candidates.mcp.api.gupy.io/mcp define
-    `additionalProperties: false` com `isRemote`, `workplaceTypes` e `jobTypes`
+    `additionalProperties: false` com `isRemote`, `workplaceTypes`, `city` e `jobTypes`
     (enquanto `isRemoteWork` aparece nos payloads de resposta normalizados em
-    `parse_gupy_mcp_payload`).
+    `parse_gupy_mcp_payload`). Quando `city` e informado (consulta local), `isRemote`
+    e `workplaceTypes` sao omitidos para incluir vagas presenciais/hibridas da regiao.
     """
     arguments: dict[str, Any] = {
         "term": query,
@@ -311,7 +321,10 @@ def _call_gupy_mcp_query(
         "sortBy": "publishedDate",
         "sortOrder": "desc",
     }
-    if remote_only:
+    clean_city = str(city).strip() if city is not None else ""
+    if clean_city:
+        arguments["city"] = clean_city
+    elif remote_only:
         arguments["isRemote"] = True
         arguments["workplaceTypes"] = "remote"
     if job_types is not None and str(job_types).strip():
@@ -359,9 +372,12 @@ def _call_gupy_mcp_query(
 def fetch_gupy_mcp_jobs(
     queries: Iterable[str] | None = None,
     *,
-    limit_per_query: int = 20,
+    limit_per_query: int = 40,
     remote_only: bool = True,
     job_types: str | None = DEFAULT_GUPY_JOB_TYPES,
+    include_local_cities: bool | None = None,
+    local_cities: str = DEFAULT_GUPY_LOCAL_CITIES,
+    local_queries: Iterable[str] | None = None,
     workers: int = 3,
     timeout: int = 12,
     max_bytes: int = 5_000_000,
@@ -370,19 +386,49 @@ def fetch_gupy_mcp_jobs(
     sleep_fn: Callable[[float], None] | None = None,
     opener: Any = None,
 ) -> ConnectorResult:
-    """Consulta o MCP oficial da Gupy para queries cirurgicas com isolamento total de falhas."""
-    query_list = [str(q).strip() for q in (queries if queries is not None else DEFAULT_SURGICAL_QUERIES) if str(q).strip()]
+    """Consulta o MCP oficial da Gupy para queries remotas e locais com isolamento total de falhas."""
+    used_default_queries = queries is None
+    primary_queries = [
+        str(q).strip()
+        for q in (DEFAULT_GUPY_QUERIES if used_default_queries else queries)
+        if str(q).strip()
+    ]
+    effective_include_local = (
+        used_default_queries if include_local_cities is None else bool(include_local_cities)
+    )
+    clean_local_cities = str(local_cities or "").strip()
+
+    call_specs: list[tuple[str, str, bool, str | None]] = [
+        (query, query, remote_only, None)
+        for query in primary_queries
+    ]
+    if effective_include_local and clean_local_cities:
+        resolved_local_queries = [
+            str(q).strip()
+            for q in (DEFAULT_GUPY_LOCAL_QUERIES if local_queries is None else local_queries)
+            if str(q).strip()
+        ]
+        for local_q in resolved_local_queries:
+            call_specs.append((f"{local_q} [local:{clean_local_cities}]", local_q, False, clean_local_cities))
+
     resolved_sleep = sleep_fn if sleep_fn is not None else time.sleep
     resolved_workers = max(1, int(workers))
 
-    def _run_query(idx: int, query: str) -> tuple[str, Any, Exception | None]:
+    def _run_query(
+        idx: int,
+        label: str,
+        query: str,
+        call_remote_only: bool,
+        call_city: str | None,
+    ) -> tuple[str, Any, Exception | None]:
         try:
             decoded = _call_gupy_mcp_query(
                 query,
                 request_id=idx,
                 limit_per_query=limit_per_query,
-                remote_only=remote_only,
+                remote_only=call_remote_only,
                 job_types=job_types,
+                city=call_city,
                 timeout=timeout,
                 max_bytes=max_bytes,
                 max_retries=max_retries,
@@ -390,24 +436,24 @@ def fetch_gupy_mcp_jobs(
                 sleep_fn=resolved_sleep,
                 opener=opener,
             )
-            return query, decoded, None
+            return label, decoded, None
         except Exception as exc:
-            return query, None, exc
+            return label, None, exc
 
-    if len(query_list) > 1 and resolved_workers > 1 and opener is None:
-        worker_count = min(resolved_workers, len(query_list))
+    if len(call_specs) > 1 and resolved_workers > 1 and opener is None:
+        worker_count = min(resolved_workers, len(call_specs))
         query_outcomes: list[tuple[str, Any, Exception | None]] = []
         with ThreadPoolExecutor(max_workers=worker_count) as executor:
             futures = [
-                executor.submit(_run_query, idx, query)
-                for idx, query in enumerate(query_list, start=1)
+                executor.submit(_run_query, idx, label, query, call_remote_only, call_city)
+                for idx, (label, query, call_remote_only, call_city) in enumerate(call_specs, start=1)
             ]
             for future in futures:
                 query_outcomes.append(future.result())
     else:
         query_outcomes = [
-            _run_query(idx, query)
-            for idx, query in enumerate(query_list, start=1)
+            _run_query(idx, label, query, call_remote_only, call_city)
+            for idx, (label, query, call_remote_only, call_city) in enumerate(call_specs, start=1)
         ]
 
     jobs: list[dict[str, Any]] = []

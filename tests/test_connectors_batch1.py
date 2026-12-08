@@ -727,6 +727,161 @@ class TestGupyMcpAdapter(unittest.TestCase):
             nested = {"result": {"content": [{"type": "text", "text": json.dumps(nested)}]}}
         self.assertEqual(_extract_raw_records(nested), [])
 
+    def test_default_gupy_queries_and_local_city_queries_run_with_dedup(self):
+        from connectors.gupy_mcp_adapter import (
+            DEFAULT_GUPY_LOCAL_CITIES,
+            DEFAULT_GUPY_LOCAL_QUERIES,
+            DEFAULT_GUPY_QUERIES,
+            fetch_gupy_mcp_jobs,
+        )
+
+        self.assertEqual(
+            DEFAULT_GUPY_QUERIES,
+            ("Suporte", "Service Desk", "Sustentação", "Analista de Serviços", "Sistemas", "Operações"),
+        )
+        self.assertEqual(DEFAULT_GUPY_LOCAL_CITIES, "João Pessoa,Cabedelo,Bayeux,Santa Rita")
+        self.assertEqual(DEFAULT_GUPY_LOCAL_QUERIES, ("Suporte", "TI", "Analista"))
+
+        remote_job = self._sample_gupy_job(
+            id=301,
+            name="Analista de Suporte N2 Remoto",
+            jobUrl="https://fintech.gupy.io/jobs/301",
+            workplaceType="remote",
+            isRemoteWork=True,
+        )
+        local_job = self._sample_gupy_job(
+            id=302,
+            name="Analista de Suporte Local JP",
+            jobUrl="https://empresa-pb.gupy.io/jobs/302",
+            workplaceType="hybrid",
+            isRemoteWork=False,
+            city="João Pessoa",
+            state="PB",
+        )
+        captured_args: list[dict] = []
+
+        def fake_opener(req: Request, timeout: int = 12):
+            body_json = json.loads((req.data or b"{}").decode("utf-8"))
+            args = body_json["params"]["arguments"]
+            captured_args.append(args)
+            if "city" in args:
+                # Simula sobreposicao com remote_job + vaga local nova
+                data = [remote_job, local_job] if args["term"] == "Suporte" else []
+            else:
+                data = [remote_job] if args["term"] == "Suporte" else []
+            payload = {
+                "jsonrpc": "2.0",
+                "id": body_json["id"],
+                "result": {"content": [{"type": "text", "text": json.dumps({"data": data})}]},
+            }
+            return _FakeHTTPResponse(json.dumps(payload).encode("utf-8"))
+
+        res = fetch_gupy_mcp_jobs(opener=fake_opener)
+        self.assertEqual(res.errors, [])
+        self.assertEqual(len(captured_args), 9)
+
+        remote_calls = captured_args[:6]
+        local_calls = captured_args[6:]
+        self.assertEqual(tuple(c["term"] for c in remote_calls), DEFAULT_GUPY_QUERIES)
+        self.assertEqual(tuple(c["term"] for c in local_calls), DEFAULT_GUPY_LOCAL_QUERIES)
+
+        for args in remote_calls:
+            self.assertEqual(args["limit"], 40)
+            self.assertIs(args["isRemote"], True)
+            self.assertEqual(args["workplaceTypes"], "remote")
+            self.assertNotIn("city", args)
+            self.assertEqual(args["jobTypes"], "vacancy_type_effective,vacancy_legal_entity")
+
+        for args in local_calls:
+            self.assertEqual(args["limit"], 40)
+            self.assertEqual(args["city"], DEFAULT_GUPY_LOCAL_CITIES)
+            self.assertNotIn("isRemote", args)
+            self.assertNotIn("workplaceTypes", args)
+            self.assertEqual(args["jobTypes"], "vacancy_type_effective,vacancy_legal_entity")
+
+        self.assertEqual(len(res.jobs), 2)
+        self.assertEqual(res.fetched_count, 3)
+        self.assertEqual(res.skipped_count, 1)  # remote_job deduplicada entre busca remota e local
+        by_url = {j["url"]: j for j in res.jobs}
+        self.assertEqual(pipeline.classify_section(by_url[remote_job["jobUrl"]]), "remoto_br")
+        self.assertEqual(pipeline.classify_section(by_url[local_job["jobUrl"]]), "grande_joao_pessoa")
+
+        # include_local_cities=False mesmo com queries=None desabilita consultas locais
+        only_remote_args: list[dict] = []
+
+        def remote_only_opener(req: Request, timeout: int = 12):
+            body_json = json.loads((req.data or b"{}").decode("utf-8"))
+            only_remote_args.append(body_json["params"]["arguments"])
+            payload = {
+                "jsonrpc": "2.0",
+                "id": body_json["id"],
+                "result": {"content": [{"type": "text", "text": json.dumps({"data": []})}]},
+            }
+            return _FakeHTTPResponse(json.dumps(payload).encode("utf-8"))
+
+        fetch_gupy_mcp_jobs(include_local_cities=False, opener=remote_only_opener)
+        self.assertEqual(len(only_remote_args), 6)
+        self.assertTrue(all("city" not in a for a in only_remote_args))
+
+    def test_explicit_queries_preserve_retrocompat_and_support_local_city_opt_in(self):
+        from connectors.gupy_mcp_adapter import _call_gupy_mcp_query, fetch_gupy_mcp_jobs
+
+        captured_args: list[dict] = []
+
+        def capture_opener(req: Request, timeout: int = 12):
+            body_json = json.loads((req.data or b"{}").decode("utf-8"))
+            captured_args.append(body_json["params"]["arguments"])
+            payload = {
+                "jsonrpc": "2.0",
+                "id": body_json["id"],
+                "result": {"content": [{"type": "text", "text": json.dumps({"data": []})}]},
+            }
+            return _FakeHTTPResponse(json.dumps(payload).encode("utf-8"))
+
+        # 1. queries explicito nao inclui consultas locais por padrao (100% retrocompativel)
+        res_explicit = fetch_gupy_mcp_jobs(queries=("Suporte", "TechOps"), opener=capture_opener)
+        self.assertEqual(res_explicit.errors, [])
+        self.assertEqual(len(captured_args), 2)
+        self.assertEqual([a["term"] for a in captured_args], ["Suporte", "TechOps"])
+        self.assertTrue(all(a["limit"] == 40 and a.get("isRemote") is True and "city" not in a for a in captured_args))
+
+        # 2. opt-in explicito de consulta local combinado com queries explicito
+        captured_args.clear()
+        res_opt_in = fetch_gupy_mcp_jobs(
+            queries=("Suporte",),
+            include_local_cities=True,
+            local_cities="João Pessoa,Cabedelo",
+            opener=capture_opener,
+        )
+        self.assertEqual(res_opt_in.errors, [])
+        self.assertEqual(len(captured_args), 4)
+        self.assertNotIn("city", captured_args[0])
+        self.assertIs(captured_args[0]["isRemote"], True)
+        for local_arg in captured_args[1:]:
+            self.assertEqual(local_arg["city"], "João Pessoa,Cabedelo")
+            self.assertNotIn("isRemote", local_arg)
+            self.assertNotIn("workplaceTypes", local_arg)
+
+        # 3. _call_gupy_mcp_query com city sempre omite isRemote/workplaceTypes mesmo se remote_only=True
+        captured_args.clear()
+        _call_gupy_mcp_query(
+            "Suporte",
+            request_id=99,
+            limit_per_query=25,
+            remote_only=True,
+            city="João Pessoa,Cabedelo,Bayeux,Santa Rita",
+            timeout=10,
+            max_bytes=1_000_000,
+            max_retries=0,
+            backoff_base=0.1,
+            sleep_fn=lambda _: None,
+            opener=capture_opener,
+        )
+        self.assertEqual(len(captured_args), 1)
+        self.assertEqual(captured_args[0]["city"], "João Pessoa,Cabedelo,Bayeux,Santa Rita")
+        self.assertNotIn("isRemote", captured_args[0])
+        self.assertNotIn("workplaceTypes", captured_args[0])
+
 
 class _FakeDataFrame:
     """Stub duck-typed de pandas.DataFrame para testes sem dependencia externa."""

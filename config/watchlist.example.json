@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Watchlist publica sanitizada de Fintechs, Meios de Pagamento, Bancos Digitais e SaaS BR por ATS (Radar v3). Copie para config/local/watchlist.json para personalizar localmente.",
   "title_filter_keywords": [
     "suporte",
@@ -15,10 +15,16 @@
     "noc",
     "technical support",
     "customer support",
+    "it support",
+    "support engineer",
+    "support analyst",
     "cre",
     "customer reliability",
     "servicos de ti",
-    "analista de servicos"
+    "analista de servicos",
+    "integracao",
+    "integracoes",
+    "implantacao"
   ],
   "inhire": [
     "dock",
@@ -29,7 +35,27 @@
     "cielo",
     "nibo",
     "amcom",
-    "cora"
+    "cora",
+    "valecard",
+    "paytrack",
+    "facilitapay",
+    "trampay",
+    "bancopine",
+    "sicredi",
+    "bankme",
+    "warren",
+    "educbank",
+    "bancotoyota",
+    "credipronto",
+    "contaazul",
+    "qive",
+    "olist",
+    "nuvemshop-tiendanube",
+    "riachuelo",
+    "db1",
+    "solutis",
+    "dtidigital",
+    "semantix"
   ],
   "greenhouse": [
     "stone",
@@ -43,7 +69,19 @@
     "ebanx",
     "ilia",
     "clara",
-    "nubank"
+    "nubank",
+    "agibank",
+    "bancopan",
+    "bees",
+    "brex",
+    "capco",
+    "vtex",
+    "hotmartcareersbr",
+    "blip-global",
+    "rdstation",
+    "stripe",
+    "wise",
+    "payoneer"
   ],
   "workday": [
     {
