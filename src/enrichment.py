@@ -1174,3 +1174,96 @@ def enrich_jobs(
             if score_fn is not None:
                 job["score"], job["reasons"] = score_fn(job, profile)
     return summarize_enrichment(jobs)
+
+
+def verify_cached_finalists_liveness(
+    jobs,
+    score_fn=None,
+    limit=20,
+    workers=6,
+    timeout=10,
+    max_bytes=2500000,
+    profile=None,
+):
+    """Verifica liveness HTTP ao vivo apenas nos finalistas hidratados do cache local."""
+    safe_limit = max(0, int(limit or 0))
+    targets = [
+        job
+        for job in (jobs or [])[:safe_limit]
+        if isinstance(job, dict)
+        and job.get("liveness_status") == "cached"
+        and job.get("url")
+    ]
+    stats = {
+        "checked": 0,
+        "alive": 0,
+        "dead_404": 0,
+        "dead_soft_404": 0,
+        "unchanged_cached": 0,
+    }
+    if not targets:
+        return stats
+
+    safe_workers = max(1, int(workers or 1))
+    with ThreadPoolExecutor(max_workers=safe_workers) as executor:
+        futures = {
+            executor.submit(fetch_job_description, job["url"], timeout, max_bytes): job
+            for job in targets
+        }
+        for future in as_completed(futures):
+            job = futures[future]
+            stats["checked"] += 1
+            try:
+                result = future.result()
+            except Exception as exc:
+                result = _make_fetch_result(
+                    status="error",
+                    method="",
+                    error=f"{type(exc).__name__}: {_sanitize_error_text(exc)}",
+                    description="",
+                    http_status=None,
+                    liveness_status="unknown",
+                    liveness_reason=type(exc).__name__,
+                )
+
+            liveness_status = result.get("liveness_status", "unknown")
+            http_status = result.get("http_status")
+
+            if liveness_status in DEAD_LIVENESS_STATUSES:
+                job["liveness_status"] = liveness_status
+                job["liveness_span"] = result.get("liveness_span", "")
+                job["liveness_reason"] = result.get("liveness_reason", "")
+                job["http_status"] = http_status
+                job["is_active"] = False
+                job["enrichment_status"] = (
+                    "closed_http_404" if liveness_status == "dead_http_404" else "closed_soft_404"
+                )
+                job["enrichment_error"] = _sanitize_error_text(result.get("error", ""))
+                job["enrichment_attempts"] = max(1, int(job.get("enrichment_attempts") or 0))
+                if liveness_status == "dead_http_404":
+                    stats["dead_404"] += 1
+                else:
+                    stats["dead_soft_404"] += 1
+            elif liveness_status == "alive" or (
+                http_status == 200 and liveness_status not in DEAD_LIVENESS_STATUSES
+            ):
+                job["liveness_status"] = "alive"
+                job["http_status"] = http_status
+                job["is_active"] = True
+                previous = str(job.get("description") or "")
+                fetched = str(result.get("description") or "")
+                if len(fetched) >= 180 and len(fetched) > len(previous):
+                    job["description"] = fetched
+                    job["description_length"] = len(fetched)
+                    job["enrichment_method"] = result.get("method") or job.get("enrichment_method", "")
+                    if score_fn is not None:
+                        scored = score_fn(job, profile)
+                        if isinstance(scored, tuple) and len(scored) == 2:
+                            job["score"], job["reasons"] = scored
+                stats["alive"] += 1
+            else:
+                if http_status is not None:
+                    job["http_status"] = http_status
+                stats["unchanged_cached"] += 1
+
+    return stats

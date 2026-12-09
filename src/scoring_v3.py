@@ -27,12 +27,34 @@ _ROLE_STOPWORDS = frozenset({
     "para", "por", "com", "foco", "amplo", "direto",
 })
 
+_GENERIC_ROLE_TOKENS = frozenset({
+    "analista", "especialista", "specialist", "senior", "sr", "pleno", "pl",
+    "junior", "jr", "lider", "lead", "coordenador", "coordenacao", "coordenadora",
+    "gestao", "gestor", "gerente", "manager", "operacoes", "operacao", "operations",
+    "sistemas", "sistema", "tecnologia", "ti", "tech", "technical", "tecnico",
+    "engenharia", "engineer", "engenheiro", "produtos", "produto", "product",
+    "solucoes", "solucao", "projetos", "projeto", "negocios", "negocio",
+    "dados", "data", "n1", "n2", "n3", "l1", "l2", "l3", "pessoa",
+    "remoto", "remote", "hibrido", "presencial", "ii", "iii", "iv",
+    "criticas", "criticos", "servicos", "servico", "aplicacoes", "aplicacao",
+    "assistente", "auxiliar", "supervisor", "associate", "staff",
+})
+
 _NON_TARGET_ROLE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:vendas|sales|executivo\s+de\s+contas|account\s+executive|sdr|bdr|closer|prospeccao|comercial)\b"),
     re.compile(r"\b(?:marketing|social\s+media|copywriter|trafego\s+pago|seo|growth\s+marketing)\b"),
     re.compile(r"\b(?:designer|ux\s+designer|ui\s+designer|product\s+designer|motion|editor\s+de\s+video)\b"),
     re.compile(r"\b(?:recrutador|tech\s+recruiter|recursos\s+humanos|departamento\s+pessoal|advogad[oa]|juridico)\b"),
     re.compile(r"\b(?:estagi[oa]|estagiari[oa]|aprendiz|trainee)\b"),
+    re.compile(r"\b(?:engenheir[oa]|analista|especialista|cientista|lider|coordenador\w*|gerente)\s+(?:de\s+)?dados\b"),
+    re.compile(r"\b(?:data|analytics|ml|ai|machine\s+learning)\s+(?:engineer|scientist|analyst)\b"),
+    re.compile(r"\b(?:mlops|forward\s+deployed\s+engineer|dados\s*/\s*gis)\b"),
+    re.compile(r"\b(?:cyber|ciberseguranca|appsec|devsecops|dfir|soc[\s-]*mdr|pentest|red\s+team|blue\s+team|iam|seguranca\s+(?:da\s+informacao|de\s+aplicacoes|cibernetica)|operacoes\s+de\s+seguranca)\b"),
+    re.compile(r"\b(?:software\s+engineer|desenvolvedor\w*|especialista\s+de\s+desenvolvimento|front[\s-]?end|back[\s-]?end|full[\s-]?stack)\b"),
+    re.compile(r"\b(?:arquiteto|especialista\s+de\s+arquitetura|solutions?\s+architect)\b"),
+    re.compile(r"\bcitrix\b"),
+    re.compile(r"\b(?:analista|consultor\w*|especialista)\s+(?:de\s+)?(?:sistemas?\s+)?erp\b"),
+    re.compile(r"\b(?:pmo|product\s+manager|product\s+owner|scrum\s+master|agile\s+(?:master|coach)|lider\s+de\s+projetos|gerente\s+de\s+projetos|especialista\s+de\s+negocios|customer\s+success|onboard?ing|prevencao\s+a\s+fraude|hedge|gestao\s+de\s+performance\s+de\s+carteiras)\b"),
 )
 
 # Equivalências linguísticas PT/EN ativadas SOMENTE quando a chave aparece no perfil carregado.
@@ -347,6 +369,8 @@ def _role_score_from_profile(title_norm: str, profile: dict[str, Any]) -> tuple[
         for phrase in phrases:
             if len(phrase) >= 5 and _compile_phrase(phrase).search(title_norm):
                 phrase_tokens = [t for t in re.findall(r"[a-z0-9]+", phrase) if t not in _ROLE_STOPWORDS]
+                if len(phrase_tokens) == 1 and phrase_tokens[0] in _GENERIC_ROLE_TOKENS:
+                    continue
                 pts = 28 if len(phrase_tokens) >= 3 else 24 if len(phrase_tokens) == 2 else 18
                 if pts > best_score:
                     best_score = pts
@@ -358,10 +382,11 @@ def _role_score_from_profile(title_norm: str, profile: dict[str, Any]) -> tuple[
             if len(tok) >= 2 and tok not in _ROLE_STOPWORDS
         }
         overlap = title_tokens.intersection(cargo_tokens)
-        # "analista" sozinho é genérico demais para contar como match forte
-        meaningful_overlap = overlap - {"analista"}
+        # Tokens genéricos de senioridade/área ampla sozinhos não contam como match de cargo-alvo
+        meaningful_overlap = overlap - _GENERIC_ROLE_TOKENS
         if meaningful_overlap:
-            ratio = len(meaningful_overlap) / max(1, min(len(title_tokens - {"analista"}), 4))
+            non_generic_title = title_tokens - _GENERIC_ROLE_TOKENS
+            ratio = len(meaningful_overlap) / max(1, min(len(non_generic_title) or len(title_tokens), 4))
             pts = min(26, round(10 + 16 * min(1.0, ratio)))
             if len(meaningful_overlap) == 1:
                 pts = min(pts, 16)
@@ -373,8 +398,6 @@ def _role_score_from_profile(title_norm: str, profile: dict[str, Any]) -> tuple[
 
 
 def _is_non_target_role(title_norm: str, role_score: int) -> bool:
-    if role_score >= 16:
-        return False
     return any(pattern.search(title_norm) for pattern in _NON_TARGET_ROLE_PATTERNS)
 
 

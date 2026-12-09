@@ -129,13 +129,21 @@ def _resolve_effective_limit(limit: int, top_n: int | None) -> int:
     return max(MIN_SEMANTIC_LIMIT, min(MAX_SEMANTIC_LIMIT, value))
 
 
-DEFAULT_GEMINI_TIMEOUT_MS = 30_000
+DEFAULT_GEMINI_TIMEOUT_MS = 60_000
+MIN_GEMINI_TIMEOUT_MS = 10_000
+MAX_GEMINI_TIMEOUT_MS = 120_000
 DEFAULT_THINKING_LEVEL = "low"
 VALID_THINKING_LEVELS: frozenset[str] = frozenset({"minimal", "low", "medium", "high"})
 DEFAULT_TRANSIENT_RETRIES = 1
-DEFAULT_TRANSIENT_RETRY_BACKOFF = 0.75
+DEFAULT_TRANSIENT_RETRY_BACKOFF = 1.0
 _TRANSIENT_ERROR_NAMES: frozenset[str] = frozenset(
-    {"InternalServerError", "ServiceUnavailable", "ServiceUnavailableError", "BadGatewayError", "GatewayTimeoutError"}
+    {
+        "InternalServerError",
+        "ServiceUnavailable",
+        "ServiceUnavailableError",
+        "BadGatewayError",
+        "GatewayTimeoutError",
+    }
 )
 _TRANSIENT_STATUS_CODES: frozenset[int] = frozenset({500, 502, 503, 504})
 MAX_CONSECUTIVE_API_ERRORS = 2
@@ -143,6 +151,17 @@ DEFAULT_SEMANTIC_WORKERS = 4
 MIN_SEMANTIC_WORKERS = 1
 MAX_SEMANTIC_WORKERS = 6
 CIRCUIT_BREAKER_FALLBACK_REASON = "api_circuit_breaker"
+
+
+def _resolve_timeout_ms() -> int:
+    raw = os.getenv("GEMINI_TIMEOUT_MS", "").strip()
+    if not raw:
+        return DEFAULT_GEMINI_TIMEOUT_MS
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_GEMINI_TIMEOUT_MS
+    return max(MIN_GEMINI_TIMEOUT_MS, min(MAX_GEMINI_TIMEOUT_MS, value))
 
 
 def _resolve_thinking_level() -> str:
@@ -176,6 +195,7 @@ def _build_default_client(api_key: str):
     """Cria cliente oficial do SDK google-genai com timeout e sem backoff longo oculto."""
     from google import genai  # type: ignore
 
+    timeout_ms = _resolve_timeout_ms()
     try:
         from google.genai import types  # type: ignore
 
@@ -184,12 +204,12 @@ def _build_default_client(api_key: str):
             if hasattr(types, "HttpRetryOptions")
             else {"attempts": 1}
         )
-        http_opts = types.HttpOptions(timeout=DEFAULT_GEMINI_TIMEOUT_MS, retry_options=retry_opts)
+        http_opts = types.HttpOptions(timeout=timeout_ms, retry_options=retry_opts)
         return genai.Client(api_key=api_key, http_options=http_opts)
     except Exception:
         return genai.Client(
             api_key=api_key,
-            http_options={"timeout": DEFAULT_GEMINI_TIMEOUT_MS, "retry_options": {"attempts": 1}},
+            http_options={"timeout": timeout_ms, "retry_options": {"attempts": 1}},
         )
 
 
@@ -359,7 +379,7 @@ def build_untrusted_job_input(job: dict[str, Any]) -> str:
         "city": str(job.get("city") or ""),
         "seniority": str(job.get("seniority") or ""),
         "skills": job.get("skills") or [],
-        "description": str(job.get("description") or "")[:8000],
+        "description": str(job.get("description") or "")[:5500],
     }
     serialized = json.dumps(job_payload, ensure_ascii=False)
     serialized = _UNTRUSTED_CLOSE_TAG_RE.sub("[/untrusted_job_data]", serialized)

@@ -351,6 +351,81 @@ class ScoringV3Tests(unittest.TestCase):
         self.assertIn("Protocolo QuantumPay", res_mut.matched_evidence)
         self.assertTrue(any("ZeppelinBI" in g for g in res_mut.gaps))
 
+    def test_off_profile_tech_and_business_roles_never_inflate_deterministically(self):
+        import scoring_v3
+
+        generic_rich_desc = (
+            "Atuacao 100% remota no Brasil utilizando SQL, APIs REST, logs, monitoramento, "
+            "observabilidade, Jira, gestao de incidentes, causa raiz, automacao, documentacao, "
+            "mentoria tecnica e integracoes com equipes multidisciplinares."
+        )
+        off_profile_titles = [
+            "Especialista Citrix (N3)",
+            "Engenheiro de Dados SR - Líder Técnico",
+            "Cientista de Dados Especialista - Prevenção à Fraude",
+            "Analista de Operações de Marketing",
+            "Analista de Sistemas ERP Sênior",
+            "Especialista de Desenvolvimento (Engenharia Fintech)",
+            "Especialista de Arquitetura II",
+            "[Cyber] Especialista de Resposta a Incidentes - DFIR",
+            "[Cyber] Coordenação em Operações de Segurança - SOC-MDR",
+            "IAM Continuous Assurance Engineer (Brazil based only)",
+            "AI Engineer | Remoto",
+            "Staff AI Engineer – Forward Deployed (FDE)",
+            "PMO Sênior de Projetos Estratégicos e Gestão da Mudança",
+            "Sr Technical Product Manager",
+            "Líder de Projetos Pleno - Dados",
+            "Especialista de Negócios - Produtos Financeiros",
+            "Associate de Gestão de Performance de Carteiras e Hedge",
+            "Analista Sênior de Gestão | Soluções e Produtos Digitais",
+            "Especialista de Prevenção à Fraude I",
+            "Analista de dados/Gis - Especialista",
+            "Analytics Engineer Pleno - CRM",
+            "Customer Success Onboarding",
+        ]
+        for title in off_profile_titles:
+            res = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": title,
+                    "company": "Empresa Teste",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "description": generic_rich_desc,
+                    "skills": ["SQL", "APIs REST", "Jira"],
+                },
+                self.profile,
+            )
+            self.assertLessEqual(
+                res.score,
+                45,
+                f"Cargo fora do perfil não pode inflar >= 70%: {title!r} recebeu {res.score}% ({res.reasons})",
+            )
+
+        legit_titles = [
+            "Pessoa Analista de Suporte Pleno",
+            "Application Support Analyst",
+            "Analista de Sustentação de Sistemas N2/N3",
+            "Senior Developer Support Engineer",
+            "Analista de Infraestrutura e Suporte",
+        ]
+        for title in legit_titles:
+            res = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": title,
+                    "company": "Fintech Teste",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "description": generic_rich_desc,
+                    "skills": ["SQL", "APIs REST", "Jira"],
+                },
+                self.profile,
+            )
+            self.assertGreaterEqual(
+                res.score,
+                70,
+                f"Cargo aderente ao perfil não pode perder pontuação: {title!r} recebeu {res.score}% ({res.reasons})",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

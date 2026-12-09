@@ -21,6 +21,7 @@ if str(SRC_DIR) not in sys.path:
 
 import connectors as connectors_pkg
 import dedup_store
+import description_cache
 import enrichment
 import hard_gate
 import pipeline
@@ -198,6 +199,58 @@ def _sort_key_job(job: dict[str, Any]) -> tuple[int, int, str]:
     )
 
 
+def _is_hydrated_from_local_db(job: dict[str, Any]) -> bool:
+    return (
+        job.get("enrichment_status") == "enriched"
+        and len(str(job.get("description") or "")) >= 180
+        and str(job.get("enrichment_method") or "").startswith("local-db")
+    )
+
+
+def _accumulate_liveness_stats(
+    total: dict[str, int],
+    delta: dict[str, Any] | None,
+) -> None:
+    if not isinstance(delta, dict):
+        return
+    for key in ("checked", "alive", "dead_404", "dead_soft_404", "unchanged_cached"):
+        total[key] = int(total.get(key) or 0) + int(delta.get(key) or 0)
+
+
+def _select_replenish_cached_finalists(
+    gate_passed: list[dict[str, Any]],
+    checked_ids: set[int],
+    *,
+    semantic_window: int,
+    finalist_liveness_limit: int,
+    replenish_limit: int,
+) -> list[dict[str, Any]]:
+    if replenish_limit <= 0 or not gate_passed:
+        return []
+    local_pb_quota = max(2, min(10, finalist_liveness_limit // 4))
+    urgent: list[dict[str, Any]] = []
+    seen_urgent: set[int] = set()
+
+    def _add_if_unchecked_cached(job: dict[str, Any]) -> None:
+        jid = id(job)
+        if jid in seen_urgent or jid in checked_ids:
+            return
+        if job.get("liveness_status") == "cached" and job.get("url"):
+            seen_urgent.add(jid)
+            urgent.append(job)
+
+    for job in gate_passed[:semantic_window]:
+        _add_if_unchecked_cached(job)
+
+    local_jobs = [job for job in gate_passed if job.get("section") == "grande_joao_pessoa"]
+    for job in local_jobs[:local_pb_quota]:
+        _add_if_unchecked_cached(job)
+
+    if not urgent:
+        return []
+    return _select_enrichment_batch(urgent, replenish_limit)
+
+
 def _select_enrichment_batch(candidates: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
     """Seleciona lote de enriquecimento garantindo cota minima para Grande Joao Pessoa/PB."""
     if limit <= 0 or not candidates:
@@ -302,6 +355,7 @@ def write_outputs(
     min_score: int = DEFAULT_MIN_SCORE,
     max_jobs: int = DEFAULT_MAX_JOBS,
     connectors_stats: dict[str, Any] | None = None,
+    description_cache_stats: dict[str, Any] | None = None,
     elapsed_seconds: float | None = None,
 ) -> dict[str, Any]:
     out_dir = _resolve_output_dir(output_dir)
@@ -347,6 +401,8 @@ def write_outputs(
         payload["elapsed_seconds"] = rounded_elapsed
     if connectors_stats is not None:
         payload["connectors"] = connectors_stats
+    if description_cache_stats is not None:
+        payload["description_cache"] = description_cache_stats
 
     _atomic_write_text(
         out_dir / "vagas_ranqueadas.json",
@@ -385,6 +441,18 @@ def write_outputs(
             f"**{resolved_hard_gate.get('evaluated', 0)}** avaliadas ({by_rule})"
         ),
     ]
+    if description_cache_stats is not None:
+        lines.append(
+            f"- Cache local de descrições: hidratadas **{description_cache_stats.get('hydrated', 0)}/"
+            f"{description_cache_stats.get('scanned_targets', 0)}** · "
+            f"resgatadas FTS **{description_cache_stats.get('rescued_total', 0)}** "
+            f"(remoto: {description_cache_stats.get('rescued_remoto_br', 0)}, "
+            f"JP: {description_cache_stats.get('rescued_grande_joao_pessoa', 0)}) · "
+            f"liveness finalistas **{description_cache_stats.get('finalists_alive', 0)}/"
+            f"{description_cache_stats.get('finalists_checked', 0)}** vivas "
+            f"(404: {description_cache_stats.get('finalists_dead_404', 0)}, "
+            f"soft-404: {description_cache_stats.get('finalists_dead_soft_404', 0)})"
+        )
     if rounded_elapsed is not None:
         lines.append(f"- Tempo de execução: **{rounded_elapsed:.2f}s**")
     lines.extend([
@@ -410,12 +478,20 @@ def write_outputs(
         lines.extend(["Nenhuma vaga elegível na Grande João Pessoa/PB atingiu o piso conservador nesta janela.", ""])
 
     (out_dir / "resumo.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    cache_suffix = (
+        f"; description_cache hydrated={description_cache_stats.get('hydrated', 0)}, "
+        f"rescued={description_cache_stats.get('rescued_total', 0)}, "
+        f"liveness_checked={description_cache_stats.get('finalists_checked', 0)}"
+        if description_cache_stats is not None
+        else ""
+    )
     elapsed_suffix = f"; elapsed_seconds={rounded_elapsed:.2f}s" if rounded_elapsed is not None else ""
     print(
         f"Pipeline Radar v3 concluído: {len(filtered)} vagas "
         f"(remoto_br={len(remoto_jobs)}, grande_joao_pessoa={len(local_jobs)}); "
         f"enriquecimento {enrichment_stats.get('enriched', 0)}/{enrichment_stats.get('attempted', 0)}; "
         f"hard_gate bloqueou {resolved_hard_gate.get('blocked', 0)}/{resolved_hard_gate.get('evaluated', 0)}"
+        f"{cache_suffix}"
         f"{elapsed_suffix}."
     )
     return payload
@@ -426,6 +502,8 @@ def _ingest_and_prescore_candidates(
     resolved_profile: dict[str, Any],
     resolved_now: datetime,
     resolved_max_age_days: int,
+    *,
+    collect_unclassified: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     local_cities = profile_loader.get_local_cities(resolved_profile)
     candidates: list[dict[str, Any]] = []
@@ -438,7 +516,7 @@ def _ingest_and_prescore_candidates(
             continue
 
         section = pipeline.classify_section(job, local_cities=local_cities)
-        if section is None:
+        if section is None and collect_unclassified is None:
             continue
 
         published = pipeline.parse_date(job["published_date"])
@@ -453,7 +531,6 @@ def _ingest_and_prescore_candidates(
             continue
 
         pub_iso = published.isoformat() if published else ""
-        job["section"] = section
         job["published_at"] = pub_iso
         job["published_at_br"] = pub_iso
         job.setdefault("enrichment_attempts", 0)
@@ -464,6 +541,12 @@ def _ingest_and_prescore_candidates(
         job.setdefault("liveness_span", "")
         job.setdefault("is_repost", False)
         job["description_length"] = len(str(job.get("description") or ""))
+
+        if section is None:
+            collect_unclassified.append(job)
+            continue
+
+        job["section"] = section
 
         # Pre-scoring deterministico (Estagio 1) para deduplicacao manter a melhor versao
         scoring_v3.score_deterministic_v3(job, resolved_profile)
@@ -524,6 +607,7 @@ def run_pipeline_v3(
     max_html_bytes: int | None = None,
     enable_enrichment: bool = True,
     db_path: str | Path | None = None,
+    descriptions_db: str | Path | None = None,
     store: dedup_store.RadarStore | None = None,
     bootstrap_blacklist: str | Path | None = None,
     bootstrap_seen: str | Path | None = None,
@@ -575,6 +659,10 @@ def run_pipeline_v3(
         semantic_workers, "SEMANTIC_WORKERS", DEFAULT_SEMANTIC_WORKERS, 1, 6
     )
     resolved_enable_semantic = _resolve_enable_semantic(enable_semantic, gemini_client=gemini_client)
+    resolved_descriptions_db = description_cache.resolve_descriptions_db_path(descriptions_db)
+    fts_rescue_stats: dict[str, Any] | None = None
+    hydrate_stats: dict[str, Any] | None = None
+    liveness_check_stats: dict[str, Any] | None = None
 
     owns_store = False
     active_store = store
@@ -623,12 +711,27 @@ def run_pipeline_v3(
         print(f"Fonte: {resolved_source_url if snapshot is None else 'in-memory snapshot'}")
         print(f"Vagas recebidas da fonte: {len(raw_jobs)}")
 
+        unclassified_in_window: list[dict[str, Any]] | None = [] if resolved_descriptions_db else None
         candidates = _ingest_and_prescore_candidates(
             raw_jobs,
             resolved_profile,
             resolved_now,
             resolved_max_age_days,
+            collect_unclassified=unclassified_in_window,
         )
+
+        if resolved_descriptions_db:
+            rescued_jobs, fts_rescue_stats = description_cache.rescue_unclassified_jobs_via_fts(
+                unclassified_in_window or [],
+                resolved_descriptions_db,
+                profile=resolved_profile,
+                local_cities=profile_loader.get_local_cities(resolved_profile),
+            )
+            for rescued_job in rescued_jobs:
+                if not rescued_job.get("section"):
+                    continue
+                scoring_v3.score_deterministic_v3(rescued_job, resolved_profile)
+                candidates.append(rescued_job)
 
         # Deduplicacao multi-chave intra-lote + historico/blacklist + rastreamento de repostagens
         deduped = dedup_store.deduplicate_jobs(
@@ -638,6 +741,14 @@ def run_pipeline_v3(
             track_reposts=True,
         )
 
+        if resolved_descriptions_db and deduped:
+            hydrate_stats = description_cache.hydrate_jobs_from_description_db(
+                deduped,
+                resolved_descriptions_db,
+                score_fn=scoring_v3.score_deterministic_v3,
+                profile=resolved_profile,
+            )
+
         # Enriquecimento seletivo com cota justa para Grande Joao Pessoa/PB
         # Vagas que ja falham no Hard Gate por titulo/metadados nao desperdicam cota HTTP,
         # mas continuam sendo avaliadas e contabilizadas no Estagio 2 abaixo.
@@ -645,7 +756,8 @@ def run_pipeline_v3(
             enrichable = [
                 job
                 for job in deduped
-                if hard_gate.evaluate_hard_gate(
+                if not _is_hydrated_from_local_db(job)
+                and hard_gate.evaluate_hard_gate(
                     job,
                     profile=resolved_profile,
                     section=job["section"],
@@ -684,6 +796,7 @@ def run_pipeline_v3(
 
         # Estagio 2: Hard-Constraint Gate bloqueante pre-score final citando span literal
         gate_results: list[hard_gate.GateResult] = []
+        gate_result_idx_by_job: dict[int, int] = {}
         gate_passed: list[dict[str, Any]] = []
         for job in deduped:
             gate_result = hard_gate.evaluate_hard_gate(
@@ -693,6 +806,7 @@ def run_pipeline_v3(
                 reference_date=resolved_now.date(),
             )
             job["hard_gate"] = gate_result.to_dict()
+            gate_result_idx_by_job[id(job)] = len(gate_results)
             gate_results.append(gate_result)
 
             if not gate_result.passed:
@@ -714,6 +828,108 @@ def run_pipeline_v3(
 
         hard_gate_stats = hard_gate.summarize_hard_gate(gate_results)
         gate_passed.sort(key=_sort_key_job, reverse=True)
+
+        if enable_enrichment and resolved_descriptions_db and gate_passed:
+            finalist_liveness_limit = max(resolved_semantic_limit, 20)
+            semantic_window = (
+                resolved_semantic_limit if resolved_semantic_limit > 0 else finalist_liveness_limit
+            )
+            liveness_check_stats = {
+                "checked": 0,
+                "alive": 0,
+                "dead_404": 0,
+                "dead_soft_404": 0,
+                "unchanged_cached": 0,
+            }
+            checked_ids: set[int] = set()
+            any_recheck_needed = False
+
+            def _execute_liveness_pass(batch: list[dict[str, Any]]) -> int:
+                nonlocal gate_passed, any_recheck_needed
+                if not batch:
+                    return 0
+                prev_desc_lens = {
+                    id(job): len(str(job.get("description") or ""))
+                    for job in batch
+                }
+                for job in batch:
+                    checked_ids.add(id(job))
+
+                pass_stats = enrichment.verify_cached_finalists_liveness(
+                    batch,
+                    score_fn=None,
+                    limit=len(batch),
+                    workers=resolved_enrich_workers,
+                    timeout=resolved_enrich_timeout,
+                    max_bytes=resolved_max_html_bytes,
+                    profile=resolved_profile,
+                )
+                _accumulate_liveness_stats(liveness_check_stats, pass_stats)
+
+                surviving_finalists: list[dict[str, Any]] = []
+                dropped_in_pass = 0
+                for job in gate_passed:
+                    is_dead = job.get("liveness_status") in enrichment.DEAD_LIVENESS_STATUSES
+                    desc_grew = (
+                        id(job) in prev_desc_lens
+                        and len(str(job.get("description") or "")) > prev_desc_lens[id(job)]
+                    )
+                    if is_dead or desc_grew:
+                        any_recheck_needed = True
+                        re_gate = hard_gate.evaluate_hard_gate(
+                            job,
+                            profile=resolved_profile,
+                            section=job["section"],
+                            reference_date=resolved_now.date(),
+                        )
+                        job["hard_gate"] = re_gate.to_dict()
+                        idx = gate_result_idx_by_job.get(id(job))
+                        if idx is not None:
+                            gate_results[idx] = re_gate
+                        if not re_gate.passed:
+                            if active_store is not None and active_store.enabled and persist_observations:
+                                active_store.record_gate_rejection(
+                                    job,
+                                    keys=dedup_store.extract_dedup_keys(job),
+                                    gate_result=re_gate,
+                                    rejected_at=resolved_now.isoformat(),
+                                )
+                            dropped_in_pass += 1
+                            continue
+                        if is_dead:
+                            dropped_in_pass += 1
+                            continue
+                        if desc_grew:
+                            scoring_v3.score_deterministic_v3(job, resolved_profile)
+                    surviving_finalists.append(job)
+
+                gate_passed = surviving_finalists
+                gate_passed.sort(key=_sort_key_job, reverse=True)
+                return dropped_in_pass
+
+            cached_candidates = [
+                job
+                for job in gate_passed
+                if job.get("liveness_status") == "cached" and job.get("url")
+            ]
+            pass1_batch = _select_enrichment_batch(cached_candidates, finalist_liveness_limit)
+            dropped_pass1 = _execute_liveness_pass(pass1_batch)
+
+            if dropped_pass1 > 0 and gate_passed:
+                replenish_limit = min(dropped_pass1 + 4, finalist_liveness_limit)
+                pass2_batch = _select_replenish_cached_finalists(
+                    gate_passed,
+                    checked_ids,
+                    semantic_window=semantic_window,
+                    finalist_liveness_limit=finalist_liveness_limit,
+                    replenish_limit=replenish_limit,
+                )
+                if pass2_batch:
+                    _execute_liveness_pass(pass2_batch)
+
+            if any_recheck_needed:
+                hard_gate_stats = hard_gate.summarize_hard_gate(gate_results)
+            enrichment_stats = enrichment.summarize_enrichment(deduped)
 
         # Estagio 3: Avaliador semantico multi-CV (google-genai) + verify_cv_facts + fallback seguro
         semantic_kwargs: dict[str, Any] = {
@@ -744,6 +960,62 @@ def run_pipeline_v3(
                 )
                 job["is_repost"] = bool(obs.get("is_repost", False))
 
+        description_cache_stats: dict[str, Any] | None = None
+        if resolved_descriptions_db:
+            h_stats = hydrate_stats or {}
+            f_stats = fts_rescue_stats or {}
+            lv_stats = liveness_check_stats or {}
+            if hydrate_stats is not None and fts_rescue_stats is not None:
+                cache_available = bool(h_stats.get("available") or f_stats.get("available"))
+            elif hydrate_stats is not None:
+                cache_available = bool(h_stats.get("available"))
+            else:
+                cache_available = bool(f_stats.get("available"))
+            sanitize_cache_err = getattr(
+                description_cache,
+                "sanitize_error_message",
+                getattr(description_cache, "_sanitize_error_message", None),
+            )
+            if callable(sanitize_cache_err):
+                raw_cache_errors = (
+                    sanitize_cache_err(h_stats.get("error"), resolved_descriptions_db),
+                    sanitize_cache_err(f_stats.get("error"), resolved_descriptions_db),
+                )
+            else:
+                raw_cache_errors = (
+                    enrichment._sanitize_error_text(h_stats.get("error") or ""),
+                    enrichment._sanitize_error_text(f_stats.get("error") or ""),
+                )
+            cache_errors = [
+                str(err).strip()
+                for err in raw_cache_errors
+                if str(err or "").strip()
+            ]
+            description_cache_stats = {
+                "enabled": True,
+                "available": cache_available,
+                "scanned_targets": int(h_stats.get("scanned_targets") or 0),
+                "matched": int(h_stats.get("matched") or 0),
+                "hydrated": int(h_stats.get("hydrated") or 0),
+                "marked_dead": int(h_stats.get("marked_dead") or 0),
+                "collector_cache_hits": int(h_stats.get("collector_cache_hits") or 0),
+                "fts_hits": int(f_stats.get("fts_hits") or 0),
+                "rescued_remoto_br": int(f_stats.get("rescued_remoto_br") or 0),
+                "rescued_grande_joao_pessoa": int(f_stats.get("rescued_grande_joao_pessoa") or 0),
+                "rescued_total": int(f_stats.get("rescued_total") or 0),
+                "finalists_checked": int(lv_stats.get("checked") or 0),
+                "finalists_alive": int(lv_stats.get("alive") or 0),
+                "finalists_dead_404": int(lv_stats.get("dead_404") or 0),
+                "finalists_dead_soft_404": int(lv_stats.get("dead_soft_404") or 0),
+                "finalists_unchanged_cached": int(lv_stats.get("unchanged_cached") or 0),
+                "elapsed_seconds": round(
+                    float(h_stats.get("elapsed_seconds") or 0.0)
+                    + float(f_stats.get("elapsed_seconds") or 0.0),
+                    3,
+                ),
+                "error": "; ".join(dict.fromkeys(cache_errors)),
+            }
+
         elapsed_seconds = time.monotonic() - started_monotonic
         return write_outputs(
             evaluated_jobs,
@@ -755,6 +1027,7 @@ def run_pipeline_v3(
             min_score=resolved_min_score,
             max_jobs=resolved_max_jobs,
             connectors_stats=connectors_stats,
+            description_cache_stats=description_cache_stats,
             elapsed_seconds=elapsed_seconds,
         )
     finally:
@@ -778,6 +1051,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-html-bytes", type=int, default=None, help="Limite de bytes por pagina HTML.")
     parser.add_argument("--no-enrich", action="store_true", help="Desabilita o enriquecimento HTTP.")
     parser.add_argument("--db-path", default=None, help="Caminho do SQLite local (env RADAR_DB_PATH, vazio desativa).")
+    parser.add_argument(
+        "--descriptions-db",
+        default=None,
+        help="Caminho opcional de SQLite somente leitura com descricoes coletadas (env RADAR_DESCRIPTIONS_DB).",
+    )
     parser.add_argument("--bootstrap-blacklist", default=None, help="JSON list[str] de blacklist historica para importar.")
     parser.add_argument("--bootstrap-seen", default=None, help="JSON list[str] de URLs ja vistas para importar.")
     parser.add_argument(
@@ -849,6 +1127,7 @@ def main(argv: list[str] | None = None) -> int:
         max_html_bytes=args.max_html_bytes,
         enable_enrichment=not args.no_enrich,
         db_path=args.db_path,
+        descriptions_db=args.descriptions_db,
         bootstrap_blacklist=args.bootstrap_blacklist,
         bootstrap_seen=args.bootstrap_seen,
         persist_observations=args.persist_observations,
