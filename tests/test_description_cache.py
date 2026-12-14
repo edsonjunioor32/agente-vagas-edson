@@ -316,6 +316,100 @@ class ReadOnlyAndFailOpenTests(unittest.TestCase):
                 if ro_conn is not None:
                     ro_conn.close()
 
+    def test_readonly_wal_immutable_fallback_only_when_wal_absent_or_empty(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "checkpointed_wal.sqlite3"
+            conn = _create_db(db_path)
+            _insert_desc(
+                conn,
+                job_uid="gupy:777",
+                url="https://acme.gupy.io/jobs/777",
+                description=_long_desc("Atuacao 100% remota em sustentacao N2."),
+                content_kind="jsonld",
+            )
+            conn.commit()
+            conn.close()
+
+            wal_path = Path(f"{db_path.resolve()}-wal")
+            shm_path = Path(f"{db_path.resolve()}-shm")
+            wal_path.unlink(missing_ok=True)
+            shm_path.unlink(missing_ok=True)
+
+            real_connect = sqlite3.connect
+            attempted_uris: list[str] = []
+
+            def _ro_fails_without_immutable(database: str, *args, **kwargs):
+                attempted_uris.append(database)
+                if "immutable=1" not in database:
+                    raise sqlite3.OperationalError("unable to open database file")
+                return real_connect(database, *args, **kwargs)
+
+            # 1. Sem -wal: fallback seguro para ?mode=ro&immutable=1 funciona
+            jobs_absent = [{"title": "Suporte N2", "url": "https://acme.gupy.io/jobs/777", "description": ""}]
+            with mock.patch.object(dc.sqlite3, "connect", side_effect=_ro_fails_without_immutable):
+                stats_absent = dc.hydrate_jobs_from_description_db(jobs_absent, db_path)
+            self.assertTrue(stats_absent["available"])
+            self.assertEqual(stats_absent["hydrated"], 1)
+            self.assertEqual(stats_absent["error"], "")
+            self.assertEqual(len(attempted_uris), 2)
+            self.assertTrue(attempted_uris[0].endswith("?mode=ro"))
+            self.assertTrue(attempted_uris[1].endswith("?mode=ro&immutable=1"))
+
+            # 2. Com -wal vazio (0 bytes): tambem permite fallback seguro
+            attempted_uris.clear()
+            wal_path.write_bytes(b"")
+            jobs_empty_wal = [{"title": "Suporte N2", "url": "https://acme.gupy.io/jobs/777", "description": ""}]
+            with mock.patch.object(dc.sqlite3, "connect", side_effect=_ro_fails_without_immutable):
+                stats_empty = dc.hydrate_jobs_from_description_db(jobs_empty_wal, db_path)
+            self.assertTrue(stats_empty["available"])
+            self.assertEqual(stats_empty["hydrated"], 1)
+            self.assertEqual(len(attempted_uris), 2)
+            self.assertTrue(attempted_uris[0].endswith("?mode=ro"))
+            self.assertTrue(attempted_uris[1].endswith("?mode=ro&immutable=1"))
+
+            # 3. connect("...?mode=ro") abre, mas probe SELECT 1 FROM sqlite_master falha -> fecha conexao e usa immutable=1
+            attempted_uris.clear()
+            wal_path.unlink(missing_ok=True)
+            probe_failed_closed = {"closed": False}
+
+            class _ProbeFailConn:
+                def execute(self, sql: str, *args, **kwargs):
+                    if "sqlite_master" in sql:
+                        raise sqlite3.OperationalError("unable to open database file")
+                    return mock.MagicMock()
+
+                def close(self):
+                    probe_failed_closed["closed"] = True
+
+            def _ro_fails_on_probe(database: str, *args, **kwargs):
+                attempted_uris.append(database)
+                if "immutable=1" not in database:
+                    return _ProbeFailConn()
+                return real_connect(database, *args, **kwargs)
+
+            jobs_probe = [{"title": "Suporte N2", "url": "https://acme.gupy.io/jobs/777", "description": ""}]
+            with mock.patch.object(dc.sqlite3, "connect", side_effect=_ro_fails_on_probe):
+                stats_probe = dc.hydrate_jobs_from_description_db(jobs_probe, db_path)
+            self.assertTrue(probe_failed_closed["closed"])
+            self.assertTrue(stats_probe["available"])
+            self.assertEqual(stats_probe["hydrated"], 1)
+            self.assertEqual(stats_probe["error"], "")
+            self.assertEqual(len(attempted_uris), 2)
+            self.assertTrue(attempted_uris[0].endswith("?mode=ro"))
+            self.assertTrue(attempted_uris[1].endswith("?mode=ro&immutable=1"))
+
+            # 4. Com -wal nao vazio (> 0 bytes): NUNCA deve usar immutable=1
+            attempted_uris.clear()
+            wal_path.write_bytes(b"non-empty-pending-wal-frames")
+            jobs_active_wal = [{"title": "Suporte N2", "url": "https://acme.gupy.io/jobs/777", "description": ""}]
+            with mock.patch.object(dc.sqlite3, "connect", side_effect=_ro_fails_without_immutable):
+                stats_active = dc.hydrate_jobs_from_description_db(jobs_active_wal, db_path)
+            self.assertFalse(stats_active["available"])
+            self.assertEqual(stats_active["hydrated"], 0)
+            self.assertIn("OperationalError", stats_active["error"])
+            self.assertEqual(len(attempted_uris), 1)
+            self.assertTrue(attempted_uris[0].endswith("?mode=ro"))
+
     def test_public_sanitize_error_message_scrubs_spaces_case_wal_unc_and_uris(self):
         # Synthetic paths assembled via concatenation so privacy scanner stays clean
         win_base = "C:" + "\\" + "Users" + "\\" + "John Doe" + "\\" + "my folder" + "\\" + "db.sqlite3"

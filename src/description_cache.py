@@ -456,8 +456,31 @@ def sanitize_error_message(exc_or_msg: Any, db_path: str | Path | None = None) -
 _sanitize_error_message = sanitize_error_message
 
 
+def _close_quietly(conn: sqlite3.Connection | None) -> None:
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _wal_is_absent_or_empty(resolved: Path) -> bool:
+    """Retorna True somente se o arquivo -wal nao existir ou estiver vazio (0 bytes)."""
+    wal_path = Path(f"{resolved}-wal")
+    try:
+        return (not wal_path.exists()) or wal_path.stat().st_size == 0
+    except OSError:
+        return False
+
+
 def _open_readonly_db(db_path: str | Path) -> tuple[sqlite3.Connection | None, str]:
-    """Abre o SQLite estritamente em modo read-only, sem nunca criar o arquivo."""
+    """Abre o SQLite estritamente em modo read-only, sem nunca criar o arquivo.
+
+    Em montagens somente leitura (ex.: ProtectHome=read-only) de um banco WAL ja com
+    checkpoint limpo (sem -shm/-wal), '?mode=ro' falha com OperationalError ao tentar
+    criar -shm. Nesse caso exato — e somente se -wal estiver ausente ou com 0 bytes —
+    faz fallback seguro para '?mode=ro&immutable=1'.
+    """
     raw_str = str(db_path or "").strip()
     if not raw_str:
         return None, ""
@@ -466,22 +489,31 @@ def _open_readonly_db(db_path: str | Path) -> tuple[sqlite3.Connection | None, s
         if not path.is_file():
             return None, "database_not_found"
         resolved = _strip_win_extended_prefix(path.resolve())
-        uri = f"{resolved.as_uri()}?mode=ro"
+        base_uri = resolved.as_uri()
     except (OSError, ValueError) as exc:
         return None, sanitize_error_message(exc, db_path=raw_str)
 
-    conn: sqlite3.Connection | None = None
-    try:
+    def _connect_and_probe(uri: str) -> sqlite3.Connection:
         conn = sqlite3.connect(uri, uri=True, timeout=5.0)
-        conn.execute("PRAGMA query_only = ON")
-        conn.execute("PRAGMA busy_timeout = 5000")
-        return conn, ""
-    except (sqlite3.Error, OSError) as exc:
-        if conn is not None:
+        try:
+            conn.execute("PRAGMA query_only = ON")
+            conn.execute("PRAGMA busy_timeout = 5000")
+            conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+            return conn
+        except Exception:
+            _close_quietly(conn)
+            raise
+
+    try:
+        return _connect_and_probe(f"{base_uri}?mode=ro"), ""
+    except sqlite3.OperationalError as primary_exc:
+        if _wal_is_absent_or_empty(resolved):
             try:
-                conn.close()
-            except Exception:
+                return _connect_and_probe(f"{base_uri}?mode=ro&immutable=1"), ""
+            except (sqlite3.Error, OSError):
                 pass
+        return None, sanitize_error_message(primary_exc, db_path=raw_str)
+    except (sqlite3.Error, OSError) as exc:
         return None, sanitize_error_message(exc, db_path=raw_str)
 
 
