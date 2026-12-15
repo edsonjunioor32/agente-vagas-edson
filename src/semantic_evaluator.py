@@ -134,7 +134,7 @@ MIN_GEMINI_TIMEOUT_MS = 10_000
 MAX_GEMINI_TIMEOUT_MS = 120_000
 DEFAULT_THINKING_LEVEL = "low"
 VALID_THINKING_LEVELS: frozenset[str] = frozenset({"minimal", "low", "medium", "high"})
-DEFAULT_TRANSIENT_RETRIES = 1
+DEFAULT_TRANSIENT_RETRIES = 2
 DEFAULT_TRANSIENT_RETRY_BACKOFF = 1.0
 _TRANSIENT_ERROR_NAMES: frozenset[str] = frozenset(
     {
@@ -151,6 +151,7 @@ DEFAULT_SEMANTIC_WORKERS = 4
 MIN_SEMANTIC_WORKERS = 1
 MAX_SEMANTIC_WORKERS = 6
 CIRCUIT_BREAKER_FALLBACK_REASON = "api_circuit_breaker"
+BELOW_SEMANTIC_DET_FLOOR_REASON = "below_semantic_det_floor"
 
 
 def _resolve_timeout_ms() -> int:
@@ -552,6 +553,16 @@ def _eligibility_fallback_reason(job: dict[str, Any]) -> str | None:
     return None
 
 
+def is_unverified_api_fallback(job: dict[str, Any]) -> bool:
+    if str(job.get("score_method") or "").strip() == SCORE_METHOD_HYBRID:
+        return False
+    reason = str(job.get("semantic_fallback_reason") or "").strip()
+    return reason.startswith("api_error:") or reason in {
+        CIRCUIT_BREAKER_FALLBACK_REASON,
+        "invalid_json_response",
+    }
+
+
 def _sanitize_verified_fallback(
     det: scoring_v3.DeterministicScoreResult,
     parsed: dict[str, Any],
@@ -680,7 +691,7 @@ def _evaluate_job_with_runtime(
         except Exception as exc:
             last_exc = exc
             if attempt < DEFAULT_TRANSIENT_RETRIES and _is_transient_server_error(exc):
-                time.sleep(DEFAULT_TRANSIENT_RETRY_BACKOFF)
+                time.sleep(DEFAULT_TRANSIENT_RETRY_BACKOFF * (attempt + 1))
                 continue
             break
 
@@ -774,6 +785,7 @@ def evaluate_finalists_gemini(
     *,
     top_n: int | None = None,
     workers: int = DEFAULT_SEMANTIC_WORKERS,
+    min_det_score: int = 0,
 ) -> list[dict[str, Any]]:
     """Executa o Estágio 3 nas top_n finalistas aprovadas no Hard Gate com degradação segura."""
     resolved_profile = profile if isinstance(profile, dict) and profile else profile_loader.load_profile()
@@ -803,6 +815,13 @@ def evaluate_finalists_gemini(
         ineligible_reason = _eligibility_fallback_reason(job)
         if ineligible_reason is not None:
             evaluation = _deterministic_evaluation_from_baseline(det, fallback_reason=ineligible_reason)
+            output[idx] = _apply_evaluation_to_job(job, evaluation)
+            continue
+
+        if min_det_score > 0 and det.score < min_det_score:
+            evaluation = _deterministic_evaluation_from_baseline(
+                det, fallback_reason=BELOW_SEMANTIC_DET_FLOOR_REASON
+            )
             output[idx] = _apply_evaluation_to_job(job, evaluation)
             continue
 

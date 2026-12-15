@@ -836,6 +836,83 @@ class HardGatePart2Tests(unittest.TestCase):
             )
             self.assertIn("hc_modalidade_inelegivel", [v.rule_id for v in res.violations])
 
+    def test_blocks_oracle_erp_proprietary_by_title_and_mandatory_desc(self):
+        import hard_gate
+
+        blocked_cases = [
+            _base_remote_job(
+                title="Analista de Integrações ERP Sênior (Oracle Fusion)",
+                description="Atuação 100% remota em integrações corporativas e sustentação de rotinas.",
+            ),
+            _base_remote_job(
+                title="Analista de Sistemas Corporativos",
+                description=(
+                    "Requisitos obrigatórios: Vivência sólida com Oracle Fusion Cloud ERP, "
+                    "construção de integrações no OIC Gen3 e cargas via FBDI no Oracle."
+                ),
+            ),
+            _base_remote_job(
+                title="Analista de Sustentação N2",
+                description="Requisitos obrigatórios: Suporte a Oracle Integration Cloud e cargas FBDI para módulos financeiros.",
+            ),
+            _base_remote_job(
+                title="Analista de Aplicações Corporativas",
+                description="Requisitos obrigatórios: Experiência com Oracle EBS e E-Business Suite.",
+            ),
+            _base_remote_job(
+                title="Analista de Sistemas Corporativos",
+                description="Requisitos obrigatórios: Atuação com OIC Gen3 e integrações REST.",
+            ),
+            _base_remote_job(
+                title="Consultor Técnico JD Edwards",
+                description="Sustentação de módulos financeiros e integrações corporativas.",
+            ),
+            _base_remote_job(
+                title="Analista de Suporte NetSuite",
+                description="Administração e sustentação de fluxos no ERP.",
+            ),
+        ]
+        for job in blocked_cases:
+            res = hard_gate.evaluate_hard_gate(job, self.profile, section="remoto_br", reference_date=self.ref_date)
+            self.assertFalse(res.passed, f"Esperava bloqueio hc_erp_fiscal_contabil para: {job['title']} / {job['description']}")
+            v = next(v for v in res.violations if v.rule_id == "hc_erp_fiscal_contabil")
+            self.assertTrue(v.span.strip())
+
+    def test_allows_sql_oracle_database_plsql_and_desirable_oracle_fusion(self):
+        import hard_gate
+
+        safe_cases = [
+            _base_remote_job(
+                title="Analista de Suporte N2 - SQL / Oracle",
+                description=(
+                    "Atuação 100% remota em suporte N2 e sustentação de sistemas financeiros. "
+                    "Requisitos obrigatórios: Consultas investigativas em SQL / Oracle, Oracle Database, "
+                    "leitura de pacotes PL/SQL, APIs REST, Splunk e ITIL."
+                ),
+            ),
+            _base_remote_job(
+                title="Analista de Sustentação N2 - Pagamentos",
+                description=(
+                    "Requisitos obrigatórios: SQL / Oracle, Oracle Database, PL/SQL, APIs REST e gestão de incidentes.\n"
+                    "Diferenciais:\n"
+                    "- Conhecimento em Oracle Fusion Cloud ERP, Oracle Integration Cloud e OIC Gen3."
+                ),
+            ),
+            _base_remote_job(
+                title="Analista de Suporte Técnico N2",
+                description=(
+                    "Requisitos: Consultas SQL em Oracle Database, APIs REST e Datadog. "
+                    "Desejável: vivência prévia com Oracle Fusion."
+                ),
+            ),
+        ]
+        for job in safe_cases:
+            res = hard_gate.evaluate_hard_gate(job, self.profile, section="remoto_br", reference_date=self.ref_date)
+            self.assertTrue(
+                res.passed,
+                f"SQL/Oracle Database ou Oracle Fusion apenas desejável não deve bloquear: {res.violations}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

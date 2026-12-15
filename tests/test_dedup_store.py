@@ -906,6 +906,123 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
             # Limite máximo superior (1000) aceito sem erro
             self.assertEqual(len(store.list_gate_rejections(limit=99999)), 2)
 
+    def test_deterministic_repost_preserves_previous_hybrid_evaluation_and_respects_override_conditions(self):
+        base_desc = (
+            "Atuação 100% remota em suporte N2 de operações de cartões, SQL, Oracle, "
+            "APIs REST, Webhooks, Splunk, Datadog, RCA e ITIL v3."
+        )
+        with dedup_store.RadarStore(":memory:") as store:
+            initial = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte N2 - Cartões",
+                    "company": "HybridPersistCo",
+                    "url": "https://hybridpersist.gupy.io/jobs/10001",
+                    "published_date": "2026-12-01",
+                    "description": base_desc,
+                    "score_method": "radar_v3_hybrid",
+                    "reasons": ["Trilha A (88%)", "Evidência híbrida comprovada"],
+                },
+                decision="recommended",
+                score=88,
+                track_winner="A",
+                seen_at="2026-12-01T10:00:00-03:00",
+            )
+            self.assertEqual(initial["last_score"], 88)
+            self.assertEqual(initial["score_method"], "radar_v3_hybrid")
+            self.assertEqual(initial["track_winner"], "A")
+            self.assertEqual(initial["decision"], "recommended")
+
+            # 1. Repost/atualização determinística com descrição sem crescimento > 200 chars preserva tudo do híbrido
+            det_repost = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte N2 - Cartões (Remoto)",
+                    "company": "HybridPersistCo",
+                    "url": "https://hybridpersist.gupy.io/jobs/10002",
+                    "published_date": "2026-12-04",
+                    "description": base_desc + " Extra curto.",
+                    "score_method": "radar_v3_deterministic",
+                    "reasons": ["Razão determinística"],
+                },
+                decision="below_min_score",
+                score=61,
+                track_winner="B",
+                seen_at="2026-12-04T10:00:00-03:00",
+            )
+            self.assertEqual(det_repost["job_key"], initial["job_key"])
+            self.assertEqual(det_repost["last_score"], 88)
+            self.assertEqual(det_repost["score_method"], "radar_v3_hybrid")
+            self.assertEqual(det_repost["track_winner"], "A")
+            self.assertEqual(det_repost["reasons"], "Trilha A (88%) | Evidência híbrida comprovada")
+            self.assertEqual(det_repost["decision"], "recommended")
+
+            # 2. decision == "gate_rejected" sobrescreve apenas decision mantendo score/método/trilha/reasons híbridos
+            gate_update = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte N2 - Cartões",
+                    "company": "HybridPersistCo",
+                    "url": "https://hybridpersist.gupy.io/jobs/10002",
+                    "published_date": "2026-12-04",
+                    "description": base_desc,
+                    "score_method": "radar_v3_deterministic",
+                    "reasons": ["Razão gate"],
+                },
+                decision="gate_rejected",
+                score=50,
+                track_winner="C",
+                seen_at="2026-12-05T10:00:00-03:00",
+            )
+            self.assertEqual(gate_update["decision"], "gate_rejected")
+            self.assertEqual(gate_update["last_score"], 88)
+            self.assertEqual(gate_update["score_method"], "radar_v3_hybrid")
+            self.assertEqual(gate_update["track_winner"], "A")
+            self.assertEqual(gate_update["reasons"], "Trilha A (88%) | Evidência híbrida comprovada")
+
+            # 3. Novo payload radar_v3_hybrid atualiza avaliação
+            hybrid_update = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte N2 - Cartões",
+                    "company": "HybridPersistCo",
+                    "url": "https://hybridpersist.gupy.io/jobs/10003",
+                    "published_date": "2026-12-06",
+                    "description": base_desc,
+                    "score_method": "radar_v3_hybrid",
+                    "reasons": ["Nova análise híbrida Trilha C"],
+                },
+                decision="recommended",
+                score=91,
+                track_winner="C",
+                seen_at="2026-12-06T10:00:00-03:00",
+            )
+            self.assertEqual(hybrid_update["last_score"], 91)
+            self.assertEqual(hybrid_update["score_method"], "radar_v3_hybrid")
+            self.assertEqual(hybrid_update["track_winner"], "C")
+            self.assertEqual(hybrid_update["reasons"], "Nova análise híbrida Trilha C")
+            self.assertEqual(hybrid_update["decision"], "recommended")
+
+            # 4. Descrição que cresceu > 200 chars permite atualização determinística
+            grown_desc = base_desc + (" Detalhamento adicional de requisitos técnicos." * 6)
+            self.assertGreater(len(grown_desc), len(base_desc) + 200)
+            grown_update = store.record_job_observation(
+                {
+                    "title": "Analista de Suporte N2 - Cartões",
+                    "company": "HybridPersistCo",
+                    "url": "https://hybridpersist.gupy.io/jobs/10004",
+                    "published_date": "2026-12-07",
+                    "description": grown_desc,
+                    "score_method": "radar_v3_deterministic",
+                    "reasons": ["Reavaliada após crescimento de descrição"],
+                },
+                decision="below_min_score",
+                score=65,
+                track_winner="B",
+                seen_at="2026-12-07T10:00:00-03:00",
+            )
+            self.assertEqual(grown_update["last_score"], 65)
+            self.assertEqual(grown_update["score_method"], "radar_v3_deterministic")
+            self.assertEqual(grown_update["track_winner"], "B")
+            self.assertEqual(grown_update["reasons"], "Reavaliada após crescimento de descrição")
+            self.assertEqual(grown_update["decision"], "below_min_score")
+
 
 if __name__ == "__main__":
     unittest.main()

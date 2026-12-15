@@ -757,11 +757,36 @@ def _merge_history_record(
 
     prev_desc = str(prev.get("description") or "")
     new_desc = payload["description"]
-    final_score = (
-        payload["score"]
-        if (payload["score_explicit"] or payload["score"] > 0)
-        else int(prev.get("last_score") or 0)
+    prev_score_method = str(prev.get("score_method") or "")
+    new_score_method = str(payload.get("score_method") or "")
+    desc_grew_materially = bool(new_desc) and (not prev_desc or len(new_desc) > len(prev_desc) + 200)
+    preserve_prev_hybrid = (
+        prev_score_method == "radar_v3_hybrid"
+        and new_score_method != "radar_v3_hybrid"
+        and not desc_grew_materially
     )
+
+    if preserve_prev_hybrid:
+        final_score = int(prev.get("last_score") or 0)
+        final_score_method = prev_score_method
+        final_track_winner = str(prev.get("track_winner") or "")
+        final_reasons = str(prev.get("reasons") or "")
+        final_decision = (
+            payload["decision"]
+            if payload["decision"] == "gate_rejected"
+            else str(prev.get("decision") or "")
+        )
+    else:
+        final_score = (
+            payload["score"]
+            if (payload["score_explicit"] or payload["score"] > 0)
+            else int(prev.get("last_score") or 0)
+        )
+        final_score_method = payload["score_method"] or prev_score_method
+        final_track_winner = payload["track_winner"] or str(prev.get("track_winner") or "")
+        final_reasons = payload["reasons"] or str(prev.get("reasons") or "")
+        final_decision = payload["decision"] or str(prev.get("decision") or "")
+
     final_liveness = (
         payload["liveness_status"]
         if payload["liveness_status"] != "unknown"
@@ -786,8 +811,8 @@ def _merge_history_record(
         "work_model": payload["work_model"] or str(prev.get("work_model") or ""),
         "city": payload["city"] or str(prev.get("city") or ""),
         "description": new_desc if len(new_desc) >= len(prev_desc) else prev_desc,
-        "reasons": payload["reasons"] or str(prev.get("reasons") or ""),
-        "decision": payload["decision"] or str(prev.get("decision") or ""),
+        "reasons": final_reasons,
+        "decision": final_decision,
         "first_published_at": first_published_at,
         "last_published_at": last_published_at,
         "first_seen_at": first_seen_at,
@@ -798,8 +823,8 @@ def _merge_history_record(
         "seen_urls_json": json.dumps(seen_urls, ensure_ascii=False),
         "is_repost": is_repost,
         "last_score": final_score,
-        "score_method": payload["score_method"] or str(prev.get("score_method") or ""),
-        "track_winner": payload["track_winner"] or str(prev.get("track_winner") or ""),
+        "score_method": final_score_method,
+        "track_winner": final_track_winner,
         "liveness_status": final_liveness,
     }
 

@@ -365,6 +365,7 @@ def write_outputs(
         _normalize_output_job(job)
         for job in jobs
         if int(job.get("score") or 0) >= min_score
+        and not semantic_evaluator.is_unverified_api_fallback(job)
     ]
     filtered.sort(key=_sort_key_job, reverse=True)
     filtered = filtered[:max_jobs]
@@ -932,6 +933,7 @@ def run_pipeline_v3(
             enrichment_stats = enrichment.summarize_enrichment(deduped)
 
         # Estagio 3: Avaliador semantico multi-CV (google-genai) + verify_cv_facts + fallback seguro
+        semantic_min_det_score = max(0, resolved_min_score - semantic_evaluator.MAX_SCORE_LIFT)
         semantic_kwargs: dict[str, Any] = {
             "limit": resolved_semantic_limit,
             "model": gemini_model,
@@ -940,6 +942,8 @@ def run_pipeline_v3(
         }
         if _supports_kwarg(semantic_evaluator.evaluate_finalists_gemini, "workers"):
             semantic_kwargs["workers"] = resolved_semantic_workers
+        if _supports_kwarg(semantic_evaluator.evaluate_finalists_gemini, "min_det_score"):
+            semantic_kwargs["min_det_score"] = semantic_min_det_score
         evaluated_jobs = semantic_evaluator.evaluate_finalists_gemini(
             gate_passed,
             resolved_profile,
@@ -950,7 +954,10 @@ def run_pipeline_v3(
         if active_store is not None and active_store.enabled and persist_observations:
             for job in evaluated_jobs:
                 score_val = int(job.get("score") or 0)
-                decision = "recommended" if score_val >= resolved_min_score else "below_min_score"
+                if resolved_enable_semantic and semantic_evaluator.is_unverified_api_fallback(job):
+                    decision = "semantic_api_fallback"
+                else:
+                    decision = "recommended" if score_val >= resolved_min_score else "below_min_score"
                 obs = active_store.record_job_observation(
                     job,
                     decision=decision,

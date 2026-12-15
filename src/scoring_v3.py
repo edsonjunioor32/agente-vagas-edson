@@ -53,7 +53,14 @@ _NON_TARGET_ROLE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:software\s+engineer|desenvolvedor\w*|especialista\s+de\s+desenvolvimento|front[\s-]?end|back[\s-]?end|full[\s-]?stack)\b"),
     re.compile(r"\b(?:arquiteto|especialista\s+de\s+arquitetura|solutions?\s+architect)\b"),
     re.compile(r"\bcitrix\b"),
-    re.compile(r"\b(?:analista|consultor\w*|especialista)\s+(?:de\s+)?(?:sistemas?\s+)?erp\b"),
+    re.compile(
+        r"\b(?:analista|consultor\w*|especialista)\s+(?:(?:de|em)\s+)?"
+        r"(?:(?:integrac(?:ao|oes)|sistemas?|implantacao|suporte|sustentacao)\s+)?erp\b"
+    ),
+    re.compile(
+        r"\b(?:oracle\s+(?:fusion|cloud\s+erp|erp(?:\s+cloud)?|integration\s+cloud|ebs|e-business\s+suite|oic)|"
+        r"oic\s+gen\s*3|peoplesoft|jd\s+edwards|netsuite)\b"
+    ),
     re.compile(r"\b(?:pmo|product\s+manager|product\s+owner|scrum\s+master|agile\s+(?:master|coach)|lider\s+de\s+projetos|gerente\s+de\s+projetos|especialista\s+de\s+negocios|customer\s+success|onboard?ing|prevencao\s+a\s+fraude|hedge|gestao\s+de\s+performance\s+de\s+carteiras)\b"),
 )
 
@@ -171,6 +178,11 @@ def _norm(value: Any) -> str:
 @functools.lru_cache(maxsize=2048)
 def _compile_phrase(phrase: str) -> re.Pattern[str]:
     escaped = re.escape(phrase).replace(r"\ ", r"\s+")
+    if phrase == "oracle":
+        return re.compile(
+            rf"(?<![a-z0-9_]){escaped}(?![a-z0-9_])"
+            r"(?!\s+(?:fusion|cloud\s+erp|erp|ebs|e-business|integration\s+cloud|oic|peoplesoft|jd\s+edwards|netsuite)\b)"
+        )
     return re.compile(rf"(?<![a-z0-9_]){escaped}(?![a-z0-9_])")
 
 

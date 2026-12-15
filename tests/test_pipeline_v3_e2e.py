@@ -1380,6 +1380,195 @@ class PipelineV3E2ETests(unittest.TestCase):
         ):
             self.assertIn(entry, gitignore, f"Entrada defensiva ausente no .gitignore: {entry}")
 
+    def test_unverified_api_fallback_excluded_from_outputs_and_recorded_as_semantic_api_fallback_in_store(self):
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes #1",
+                "company": "OkHybridCo",
+                "url": "https://okhybrid.gupy.io/jobs/71001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes #2",
+                "company": "InvalidJsonCo",
+                "url": "https://invalidjson.gupy.io/jobs/71002",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T11:30:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes #3",
+                "company": "ApiErrCo1",
+                "url": "https://apierr1.gupy.io/jobs/71003",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T11:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes #4",
+                "company": "ApiErrCo2",
+                "url": "https://apierr2.gupy.io/jobs/71004",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T10:30:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes #5",
+                "company": "CircuitSkipCo",
+                "url": "https://circuitskip.gupy.io/jobs/71005",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T10:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+        ]
+        snapshot = _make_v4_snapshot(records)
+
+        class _SequencedInteractionsAPI:
+            def __init__(self):
+                self.calls: list[dict] = []
+
+            def create(self, **kwargs):
+                self.calls.append(kwargs)
+                prompt = str(kwargs.get("input") or "")
+                if "OkHybridCo" in prompt:
+                    return _FakeInteraction(
+                        output_text=json.dumps(
+                            {
+                                "score": 88,
+                                "track_winner": "A",
+                                "track_scores": {"A": 88, "B": 81, "C": 77},
+                                "evidence_spans": ["Operacoes de Cartoes, SQL/Oracle, APIs REST e Splunk"],
+                                "gaps": [],
+                                "rationale_ptbr": "Aderencia forte em suporte N2 de cartoes, SQL/Oracle e APIs REST.",
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
+                if "InvalidJsonCo" in prompt:
+                    return _FakeInteraction(output_text="{json invalido")
+                raise TimeoutError("Gemini API timeout simulado")
+
+        class _SequencedClient:
+            def __init__(self):
+                self.interactions = _SequencedInteractionsAPI()
+
+        fake_client = _SequencedClient()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            out_dir = tmp / "out"
+            db_path = tmp / "radar_fallback.sqlite3"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(STRONG_REMOTE_DESC),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile_path=EXAMPLE_PROFILE_PATH,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    db_path=db_path,
+                    persist_observations=True,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    semantic_workers=1,
+                    gemini_client=fake_client,
+                )
+
+            ranked = json.loads((out_dir / "vagas_ranqueadas.json").read_text(encoding="utf-8"))
+            self.assertEqual(payload["count"], 1)
+            self.assertEqual([j["company"] for j in ranked["jobs"]], ["OkHybridCo"])
+
+            with dedup_store.RadarStore(db_path) as store:
+                rows = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT company, decision, score_method FROM job_history").fetchall()
+                }
+            self.assertEqual(rows["OkHybridCo"]["decision"], "recommended")
+            self.assertEqual(rows["OkHybridCo"]["score_method"], "radar_v3_hybrid")
+            for failed_co in ("InvalidJsonCo", "ApiErrCo1", "ApiErrCo2", "CircuitSkipCo"):
+                self.assertEqual(rows[failed_co]["decision"], "semantic_api_fallback")
+                self.assertEqual(rows[failed_co]["score_method"], "radar_v3_deterministic")
+
+    def test_run_pipeline_v3_skips_gemini_for_jobs_below_semantic_det_floor(self):
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Operacoes de Cartoes",
+                "company": "StrongRemoteCo",
+                "url": "https://strongremote.gupy.io/jobs/72001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista Administrativo",
+                "company": "WeakGenericCo",
+                "url": "https://weakgeneric.gupy.io/jobs/72002",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "",
+            },
+        ]
+        snapshot = _make_v4_snapshot(records)
+        weak_desc = (
+            "Atuacao 100% remota em rotinas administrativas, organizacao de documentos, "
+            "planilhas operacionais internas e relatorios gerenciais para diretoria."
+        )
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        det_weak = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista Administrativo",
+                "company": "WeakGenericCo",
+                "work_model": "remote",
+                "city": "Brasil",
+                "section": "remoto_br",
+                "skills": [],
+                "description": weak_desc,
+            },
+            profile,
+        )
+        self.assertLess(det_weak.score, 55)
+
+        fake_client = _FakeGeminiClient({})
+        fetch_map = {
+            "https://strongremote.gupy.io/jobs/72001": _make_fetch_result(STRONG_REMOTE_DESC),
+            "https://weakgeneric.gupy.io/jobs/72002": _make_fetch_result(weak_desc),
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_dir = Path(tmpdir) / "out"
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                side_effect=lambda u, timeout=10, max_bytes=2500000: dict(fetch_map[u]),
+            ):
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=snapshot,
+                    profile=profile,
+                    output_dir=out_dir,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    gemini_client=fake_client,
+                )
+
+        self.assertEqual(len(fake_client.interactions.calls), 1)
+        self.assertIn("StrongRemoteCo", str(fake_client.interactions.calls[0].get("input") or ""))
+        self.assertNotIn("WeakGenericCo", str(fake_client.interactions.calls[0].get("input") or ""))
+        self.assertEqual([j["company"] for j in payload["jobs"]], ["StrongRemoteCo"])
+
 
 if __name__ == "__main__":
     unittest.main()

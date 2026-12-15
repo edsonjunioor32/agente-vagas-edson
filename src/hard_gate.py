@@ -368,6 +368,7 @@ _ERP_FISCAL_TITLE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:sap|abap|s/?4hana|successfactors)\b"),
     re.compile(r"\b(?:totvs|protheus|datasul|advpl|fluig)\b"),
     re.compile(r"\bsalesforce\b"),
+    re.compile(r"\b(?:oracle\s+(?:fusion|cloud\s+erp|erp\s+cloud|erp|integration\s+cloud|ebs|e-business\s+suite|oic)|peoplesoft|jd\s+edwards|netsuite)\b"),
 )
 
 _ERP_FISCAL_DESC_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -399,6 +400,13 @@ _ERP_FISCAL_DESC_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"plataforma\s+salesforce|crm\s+salesforce|experiencia(?:\s+obrigatoria)?\s+(?:em|com)\s+salesforce|"
         r"dominio\s+(?:de|em)\s+salesforce|lightning\s+web\s+components)\b"
     ),
+    # Oracle ERP proprietário (sem bloquear SQL / Oracle, Oracle Database ou PL/SQL)
+    re.compile(
+        r"\b(?:oracle\s+(?:fusion(?:\s+cloud(?:\s+erp)?)?|cloud\s+erp|erp(?:\s+cloud)?|"
+        r"integration\s+cloud|ebs|e-business\s+suite|oic(?:\s+gen\s*3)?)|"
+        r"e-business\s+suite|peoplesoft|jd\s+edwards|netsuite|oic\s+gen\s*3)\b"
+    ),
+    re.compile(r"\b(?:oracle\b[^.\n;]{0,80}\bfbdi|fbdi\b[^.\n;]{0,80}\boracle)\b"),
 )
 
 
@@ -1209,7 +1217,7 @@ def _check_erp_fiscal_contabil(
     if title_span:
         return GateViolation(
             rule_id="hc_erp_fiscal_contabil",
-            reason="Título indica foco em ERP fiscal/contábil ou plataforma core não evidenciada (SAP/TOTVS/Salesforce).",
+            reason="Título indica foco em ERP fiscal/contábil ou plataforma core não evidenciada (SAP/TOTVS/Salesforce/Oracle ERP).",
             span=title_span,
         )
 
@@ -1217,7 +1225,7 @@ def _check_erp_fiscal_contabil(
     if span:
         return GateViolation(
             rule_id="hc_erp_fiscal_contabil",
-            reason="Escopo obrigatório em rotina fiscal/contábil ou plataforma core não evidenciada (SAP/TOTVS/Salesforce).",
+            reason="Escopo obrigatório em rotina fiscal/contábil ou plataforma core não evidenciada (SAP/TOTVS/Salesforce/Oracle ERP).",
             span=span,
         )
     return None

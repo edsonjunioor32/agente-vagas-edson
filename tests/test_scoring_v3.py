@@ -426,6 +426,108 @@ class ScoringV3Tests(unittest.TestCase):
                 f"Cargo aderente ao perfil não pode perder pontuação: {title!r} recebeu {res.score}% ({res.reasons})",
             )
 
+    def test_is_non_target_role_covers_erp_variants_and_oracle_fusion_titles(self):
+        import scoring_v3
+
+        non_target_titles = [
+            "Analista de Integrações ERP Sênior (Oracle Fusion)",
+            "Analista de Sistemas ERP Sênior",
+            "Consultor de Implantação ERP",
+            "Especialista de Suporte ERP",
+            "Analista de Sustentação ERP",
+            "Consultor Oracle Cloud ERP",
+            "Especialista Oracle Integration Cloud",
+            "Analista OIC Gen3",
+        ]
+        for title in non_target_titles:
+            title_norm = scoring_v3._norm(title)
+            self.assertTrue(
+                scoring_v3._is_non_target_role(title_norm, 0),
+                f"_is_non_target_role deveria retornar True para {title!r}",
+            )
+
+        res_oracle_fusion = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista de Integrações ERP Sênior (Oracle Fusion)",
+                "company": "Empresa Teste",
+                "work_model": "remote",
+                "city": "Brasil",
+                "description": (
+                    "Atuação 100% remota em integrações corporativas com Oracle Fusion Cloud ERP, "
+                    "Oracle Integration Cloud, OIC Gen3, APIs REST, webhooks e logs."
+                ),
+            },
+            self.profile,
+        )
+        self.assertLessEqual(res_oracle_fusion.score, 25)
+
+        self.assertFalse(
+            scoring_v3._is_non_target_role(scoring_v3._norm("Analista de Suporte N2 - SQL / Oracle"), 24)
+        )
+
+    def test_oracle_disambiguation_avoids_oracle_erp_while_matching_oracle_database(self):
+        import scoring_v3
+
+        profile_comps = scoring_v3._extract_profile_competencies(self.profile)
+
+        # Texto que menciona apenas Oracle ERP proprietário NÃO pode casar "SQL / Oracle" nem "Oracle"
+        erp_only_text = scoring_v3._norm(
+            "Atuação com Oracle Fusion Cloud ERP, Oracle Integration Cloud, Oracle ERP, "
+            "Oracle EBS, Oracle E-Business Suite, Oracle OIC, Oracle PeopleSoft, Oracle JD Edwards e Oracle NetSuite."
+        )
+        matched_erp, _ = scoring_v3._match_competencies(erp_only_text, profile_comps)
+        self.assertNotIn("SQL / Oracle", matched_erp)
+        self.assertNotIn("Oracle", matched_erp)
+        self.assertNotIn("SQL / Oracle / MySQL / SQL Server", matched_erp)
+
+        res_erp = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista de Suporte N2",
+                "work_model": "remote",
+                "description": (
+                    "Atendimento a chamados corporativos no ambiente Oracle Fusion Cloud ERP e "
+                    "integrações via Oracle Integration Cloud com monitoramento de filas e SLA."
+                ),
+            },
+            self.profile,
+        )
+        self.assertNotIn("SQL / Oracle", res_erp.matched_evidence)
+        self.assertNotIn("Oracle", res_erp.matched_evidence)
+
+        # Texto com SQL / Oracle, Oracle Database, Oracle 19c e consultas em Oracle deve continuar dando match
+        for db_phrase in (
+            "SQL / Oracle",
+            "Oracle Database",
+            "Oracle 19c",
+            "consultas em Oracle",
+        ):
+            db_text = scoring_v3._norm(f"Suporte N2 com {db_phrase} e APIs REST.")
+            matched_db, _ = scoring_v3._match_competencies(db_text, profile_comps)
+            self.assertIn(
+                "SQL / Oracle",
+                matched_db,
+                f"Esperava match de 'SQL / Oracle' para {db_phrase!r}; obtido {matched_db}",
+            )
+            self.assertIn(
+                "Oracle",
+                matched_db,
+                f"Esperava match de 'Oracle' para {db_phrase!r}; obtido {matched_db}",
+            )
+
+        res_db = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista de Suporte N2 - SQL / Oracle",
+                "work_model": "remote",
+                "description": (
+                    "Atuação 100% remota em sustentação N2 com investigações em SQL / Oracle e Oracle Database, "
+                    "testes de APIs REST, Splunk, Datadog, ITIL e gestão de incidentes com SLA."
+                ),
+            },
+            self.profile,
+        )
+        self.assertIn("SQL / Oracle", res_db.matched_evidence)
+        self.assertIn("Oracle", res_db.matched_evidence)
+
 
 if __name__ == "__main__":
     unittest.main()

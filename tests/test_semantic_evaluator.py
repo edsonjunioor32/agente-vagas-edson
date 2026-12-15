@@ -758,6 +758,8 @@ class SemanticEvaluatorTests(unittest.TestCase):
         self.assertTrue(ev.cv_facts_verified)
         self.assertEqual(attempts["count"], 2)
         self.assertEqual(spy_sleep.call_count, 1)
+        spy_sleep.assert_called_once_with(1.0)
+        self.assertEqual(semantic_evaluator.DEFAULT_TRANSIENT_RETRIES, 2)
         self.assertEqual(
             flaky_client.interactions.calls[0].get("generation_config"),
             {"thinking_level": "low"},
@@ -775,6 +777,155 @@ class SemanticEvaluatorTests(unittest.TestCase):
         self.assertEqual(ev_perm.semantic_fallback_reason, "api_error:PermissionDeniedError")
         self.assertEqual(len(perm_client.interactions.calls), 1)
         self.assertEqual(spy_sleep_perm.call_count, 0)
+
+    def test_retries_two_transient_server_errors_with_progressive_backoff_and_fails_on_third(self):
+        import semantic_evaluator
+
+        class ServiceUnavailableError(Exception):
+            status_code = 503
+
+        valid_payload = json.dumps(
+            {
+                "score": 87,
+                "track_winner": "A",
+                "track_scores": {"A": 87, "B": 81, "C": 78},
+                "evidence_spans": ["Operações de cartões, SQL/Oracle e APIs REST"],
+                "gaps": [],
+                "rationale_ptbr": "Aderência forte em operações de cartões, SQL/Oracle e APIs REST.",
+            },
+            ensure_ascii=False,
+        )
+
+        attempts_ok = {"count": 0}
+
+        def two_503_then_ok(kwargs):
+            attempts_ok["count"] += 1
+            if attempts_ok["count"] <= 2:
+                raise ServiceUnavailableError(f"transient 503 #{attempts_ok['count']}")
+            return valid_payload
+
+        client_ok = _FakeGenAIClient(two_503_then_ok)
+        with mock.patch.object(semantic_evaluator.time, "sleep") as spy_sleep_ok:
+            ev_ok = semantic_evaluator.evaluate_job_gemini(
+                _eligible_job(1),
+                self.profile,
+                client=client_ok,
+            )
+        self.assertEqual(ev_ok.score_method, "radar_v3_hybrid")
+        self.assertEqual(attempts_ok["count"], 3)
+        self.assertEqual(spy_sleep_ok.call_args_list, [mock.call(1.0), mock.call(2.0)])
+
+        attempts_fail = {"count": 0}
+
+        def always_503(kwargs):
+            attempts_fail["count"] += 1
+            raise ServiceUnavailableError("persistent 503")
+
+        client_fail = _FakeGenAIClient(always_503)
+        with mock.patch.object(semantic_evaluator.time, "sleep") as spy_sleep_fail:
+            ev_fail = semantic_evaluator.evaluate_job_gemini(
+                _eligible_job(2),
+                self.profile,
+                client=client_fail,
+            )
+        self.assertEqual(ev_fail.score_method, "radar_v3_deterministic")
+        self.assertEqual(ev_fail.semantic_fallback_reason, "api_error:ServiceUnavailableError")
+        self.assertEqual(attempts_fail["count"], 3)
+        self.assertEqual(spy_sleep_fail.call_args_list, [mock.call(1.0), mock.call(2.0)])
+
+    def test_min_det_score_skips_gemini_without_consuming_limit_slot(self):
+        import semantic_evaluator
+
+        weak_job = {
+            "title": "Analista Administrativo",
+            "company": "Empresa Generica",
+            "url": "https://generica.gupy.io/jobs/55001",
+            "source": "gupy",
+            "work_model": "remote",
+            "city": "Brasil",
+            "section": "remoto_br",
+            "seniority": "Pleno",
+            "skills": [],
+            "description": (
+                "Atuação 100% remota em rotinas administrativas, atendimento geral, "
+                "organização de planilhas internas e relatórios departamentais mensais."
+            ),
+            "hard_gate": {"passed": True, "violations": []},
+        }
+        det_weak = scoring_v3.evaluate_deterministic_v3(weak_job, self.profile)
+        self.assertLess(det_weak.score, 55)
+
+        valid_payload = json.dumps(
+            {
+                "score": 86,
+                "track_winner": "A",
+                "track_scores": {"A": 86, "B": 80, "C": 76},
+                "evidence_spans": ["Operações de cartões, SQL/Oracle, APIs REST e Splunk"],
+                "gaps": [],
+                "rationale_ptbr": "Aderência sólida na Trilha A em suporte N2 e operações de cartões.",
+            },
+            ensure_ascii=False,
+        )
+        fake_client = _FakeGenAIClient(lambda kwargs: valid_payload)
+
+        jobs = [weak_job, _eligible_job(1), _eligible_job(2)]
+        evaluated = semantic_evaluator.evaluate_finalists_gemini(
+            jobs,
+            self.profile,
+            limit=1,
+            client=fake_client,
+            min_det_score=55,
+        )
+
+        self.assertEqual(len(fake_client.interactions.calls), 1)
+        self.assertEqual(evaluated[0]["score_method"], "radar_v3_deterministic")
+        self.assertEqual(
+            evaluated[0]["semantic_fallback_reason"],
+            semantic_evaluator.BELOW_SEMANTIC_DET_FLOOR_REASON,
+        )
+        self.assertEqual(evaluated[1]["score_method"], "radar_v3_hybrid")
+        self.assertEqual(evaluated[2]["score_method"], "radar_v3_deterministic")
+        self.assertEqual(evaluated[2]["semantic_fallback_reason"], "outside_top_n_limit")
+
+    def test_is_unverified_api_fallback_helper(self):
+        import semantic_evaluator
+
+        self.assertTrue(
+            semantic_evaluator.is_unverified_api_fallback(
+                {"score_method": "radar_v3_deterministic", "semantic_fallback_reason": "api_error:TimeoutError"}
+            )
+        )
+        self.assertTrue(
+            semantic_evaluator.is_unverified_api_fallback(
+                {
+                    "score_method": "radar_v3_deterministic",
+                    "semantic_fallback_reason": semantic_evaluator.CIRCUIT_BREAKER_FALLBACK_REASON,
+                }
+            )
+        )
+        self.assertTrue(
+            semantic_evaluator.is_unverified_api_fallback(
+                {"score_method": "radar_v3_deterministic", "semantic_fallback_reason": "invalid_json_response"}
+            )
+        )
+        self.assertFalse(
+            semantic_evaluator.is_unverified_api_fallback(
+                {"score_method": "radar_v3_hybrid", "semantic_fallback_reason": "api_error:TimeoutError"}
+            )
+        )
+        for non_api_reason in (
+            "",
+            "semantic_disabled",
+            "missing_gemini_api_key",
+            "cv_fact_verification_failed",
+            semantic_evaluator.BELOW_SEMANTIC_DET_FLOOR_REASON,
+            "outside_top_n_limit",
+        ):
+            self.assertFalse(
+                semantic_evaluator.is_unverified_api_fallback(
+                    {"score_method": "radar_v3_deterministic", "semantic_fallback_reason": non_api_reason}
+                )
+            )
 
 
 if __name__ == "__main__":
