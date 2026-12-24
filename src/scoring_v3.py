@@ -28,15 +28,19 @@ _ROLE_STOPWORDS = frozenset({
 })
 
 _GENERIC_ROLE_TOKENS = frozenset({
-    "analista", "especialista", "specialist", "senior", "sr", "pleno", "pl",
+    "analista", "analyst", "especialista", "specialist", "senior", "sr", "pleno", "pl",
     "junior", "jr", "lider", "lead", "coordenador", "coordenacao", "coordenadora",
     "gestao", "gestor", "gerente", "manager", "operacoes", "operacao", "operations",
-    "sistemas", "sistema", "tecnologia", "ti", "tech", "technical", "tecnico",
+    "sistemas", "sistema", "tecnologia", "ti", "it", "tech", "technical", "tecnico",
     "engenharia", "engineer", "engenheiro", "produtos", "produto", "product",
     "solucoes", "solucao", "projetos", "projeto", "negocios", "negocio",
     "dados", "data", "n1", "n2", "n3", "l1", "l2", "l3", "pessoa",
     "remoto", "remote", "hibrido", "presencial", "ii", "iii", "iv",
-    "criticas", "criticos", "servicos", "servico", "aplicacoes", "aplicacao",
+    "criticas", "criticos", "servicos", "servico", "service", "services", "delivery",
+    "aplicacoes", "aplicacao", "application", "applications", "production",
+    "problem", "problems", "card", "cards", "payments", "center", "command",
+    "funcional", "monitoramento", "monitoring", "observability", "observabilidade",
+    "integrations", "integracoes", "integracao", "api", "apis", "customer",
     "assistente", "auxiliar", "supervisor", "associate", "staff",
 })
 
@@ -62,6 +66,10 @@ _NON_TARGET_ROLE_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"oic\s+gen\s*3|peoplesoft|jd\s+edwards|netsuite)\b"
     ),
     re.compile(r"\b(?:pmo|product\s+manager|product\s+owner|scrum\s+master|agile\s+(?:master|coach)|lider\s+de\s+projetos|gerente\s+de\s+projetos|especialista\s+de\s+negocios|customer\s+success|onboard?ing|prevencao\s+a\s+fraude|hedge|gestao\s+de\s+performance\s+de\s+carteiras)\b"),
+    re.compile(r"\b(?:qa|q\.a|quality\s+assurance|qualidade\s+de\s+software|sdet|testes?\s+automatizados?|analista\s+de\s+testes)\b"),
+    re.compile(r"\b(?:engenharia\s+de\s+(?:dados|software)|dataops|tech\s+lead|head\s+de\s+engenharia)\b"),
+    re.compile(r"\b(?:talent\s+acquisition|people\s+(?:ops|operations)|analista\s+(?:funcional\s+)?de\s+rh|analista\s+(?:funcional\s+)?financeir[oa]|contabil|tributari[oa]|folha\s+de\s+pagamento)\b"),
+    re.compile(r"\b(?:account\s+manager|revops|revenue\s+operations|sales\s+ops|sales\s+operations|gtm\s+manager|(?:business|financial|credit|treasury|hr|payroll|compliance)\s+analyst|auditor\w*|compliance|fraude|fraud|cftv|ambiental|viagens\s+e\s+reembolso|call\s+center|customer\s+service\s+representative|legal\s+(?:ops|counsel|analyst|manager))\b"),
 )
 
 # Equivalências linguísticas PT/EN ativadas SOMENTE quando a chave aparece no perfil carregado.
@@ -409,7 +417,7 @@ def _role_score_from_profile(title_norm: str, profile: dict[str, Any]) -> tuple[
     return best_score, best_label
 
 
-def _is_non_target_role(title_norm: str, role_score: int) -> bool:
+def _is_non_target_role(title_norm: str, role_score: int = 0) -> bool:
     return any(pattern.search(title_norm) for pattern in _NON_TARGET_ROLE_PATTERNS)
 
 
@@ -697,11 +705,16 @@ def _compute_core_evaluation(job: dict[str, Any], profile: dict[str, Any]) -> De
 
     reasons: list[str] = []
 
-    if role_pts == 0:
-        score = min(score, 45)
+    semantic_release_eligible = False
     if non_target:
         score = min(score, 25)
         reasons.append("Cargo fora das funções-alvo do perfil (teto conservador aplicado)")
+    elif role_pts == 0:
+        if (skill_pts >= 28 or num_hits >= 6) and len(gaps) <= 2:
+            score = min(score, 62)
+            semantic_release_eligible = True
+        else:
+            score = min(score, 45)
 
     # Regra anti-inflação (REM-01 / MOD-05): ZERO prior 75% para descrição vazia ou curta
     description_capped = False
@@ -725,6 +738,10 @@ def _compute_core_evaluation(job: dict[str, Any], profile: dict[str, Any]) -> De
         )
 
     score = max(0, min(100, int(round(score))))
+    if semantic_release_eligible and not description_capped and score >= 55:
+        reasons.append(
+            "Título fora dos cargos-alvo, mas requisitos fortes liberados para análise semântica (teto 62%)"
+        )
 
     # Seleção da trilha vencedora e pontuação por trilha A/B/C calibrada ao score final
     ordered_tracks = sorted(

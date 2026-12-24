@@ -33,6 +33,10 @@ DEFAULT_SURGICAL_QUERIES: tuple[str, ...] = (
     "Service Desk",
     "Suporte Técnico Cartões Pagamentos",
     "TechOps",
+    "Incident Manager",
+    "Analista Funcional",
+    "Monitoramento NOC",
+    "Technical Support Engineer",
 )
 
 _HTML_TAG_RE = re.compile(r"</?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*)?/?>")

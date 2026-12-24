@@ -384,6 +384,7 @@ class ScoringV3Tests(unittest.TestCase):
             "Customer Success Onboarding",
         ]
         for title in off_profile_titles:
+            title_norm = scoring_v3._norm(title)
             res = scoring_v3.evaluate_deterministic_v3(
                 {
                     "title": title,
@@ -395,11 +396,23 @@ class ScoringV3Tests(unittest.TestCase):
                 },
                 self.profile,
             )
-            self.assertLessEqual(
-                res.score,
-                45,
-                f"Cargo fora do perfil não pode inflar >= 70%: {title!r} recebeu {res.score}% ({res.reasons})",
-            )
+            if scoring_v3._is_non_target_role(title_norm, 0):
+                self.assertLessEqual(
+                    res.score,
+                    25,
+                    f"Cargo non_target não pode inflar > 25%: {title!r} recebeu {res.score}% ({res.reasons})",
+                )
+            else:
+                self.assertLessEqual(
+                    res.score,
+                    62,
+                    f"Cargo fora do perfil com requisitos fortes deve respeitar teto 62%: {title!r} recebeu {res.score}% ({res.reasons})",
+                )
+                self.assertLess(
+                    res.score,
+                    70,
+                    f"Cargo fora do perfil não pode inflar >= 70%: {title!r} recebeu {res.score}% ({res.reasons})",
+                )
 
         legit_titles = [
             "Pessoa Analista de Suporte Pleno",
@@ -527,6 +540,273 @@ class ScoringV3Tests(unittest.TestCase):
         )
         self.assertIn("SQL / Oracle", res_db.matched_evidence)
         self.assertIn("Oracle", res_db.matched_evidence)
+
+    def test_role_pts_zero_strong_requirements_unlocks_semantic_cap_62_and_passes_fact_check(self):
+        import scoring_v3
+
+        job_strong_0_gaps = {
+            "title": "Analista Sênior de Gestão | Soluções e Produtos Digitais",
+            "company": "Fintech Teste",
+            "work_model": "remote",
+            "city": "Brasil",
+            "seniority": "Pleno",
+            "skills": ["SQL", "APIs REST", "Jira"],
+            "description": (
+                "Atuação 100% remota no Brasil utilizando SQL, Oracle, APIs REST, Webhooks, "
+                "Postman, Splunk, Datadog, ITIL v3, gestão de incidentes, análise de causa raiz (RCA), "
+                "monitoramento, logs, observabilidade e automação com equipes multidisciplinares."
+            ),
+        }
+        res_0 = scoring_v3.evaluate_deterministic_v3(job_strong_0_gaps, self.profile)
+        self.assertGreaterEqual(len(res_0.matched_evidence), 6)
+        self.assertEqual(len(res_0.gaps), 0)
+        self.assertGreaterEqual(res_0.score, 55, f"Deveria liberar piso >= 55: {res_0.score} ({res_0.reasons})")
+        self.assertLessEqual(res_0.score, 62, f"Deveria respeitar teto <= 62: {res_0.score} ({res_0.reasons})")
+        self.assertLess(res_0.score, scoring_v3.DEFAULT_MIN_SCORE)
+        self.assertIn(
+            "Título fora dos cargos-alvo, mas requisitos fortes liberados para análise semântica (teto 62%)",
+            res_0.reasons,
+        )
+        verification_0 = cv_fact_verifier.verify_cv_facts(
+            {"evidence_spans": res_0.evidence_spans, "reasons": res_0.reasons},
+            self.profile,
+        )
+        self.assertTrue(verification_0.verified, f"verify_cv_facts falhou: {verification_0}")
+
+        job_strong_2_gaps = {
+            "title": "Analista Sênior de Gestão | Soluções e Produtos Digitais",
+            "company": "Fintech Teste",
+            "work_model": "remote",
+            "city": "Brasil",
+            "seniority": "Pleno",
+            "skills": ["SQL", "APIs REST", "Jira"],
+            "description": (
+                "Atuação 100% remota no Brasil utilizando SQL, Oracle, APIs REST, Webhooks, "
+                "Postman, Splunk, Datadog, ITIL v3, gestão de incidentes e análise de causa raiz (RCA). "
+                "Diferenciais desejáveis: Kafka e Dynatrace."
+            ),
+        }
+        res_2 = scoring_v3.evaluate_deterministic_v3(job_strong_2_gaps, self.profile)
+        self.assertGreaterEqual(len(res_2.matched_evidence), 6)
+        self.assertEqual(len(res_2.gaps), 2)
+        self.assertGreaterEqual(res_2.score, 55, f"Com 2 gaps ainda deve liberar >= 55: {res_2.score} ({res_2.reasons})")
+        self.assertLessEqual(res_2.score, 62)
+        verification_2 = cv_fact_verifier.verify_cv_facts(
+            {"evidence_spans": res_2.evidence_spans, "reasons": res_2.reasons},
+            self.profile,
+        )
+        self.assertTrue(verification_2.verified, f"verify_cv_facts falhou: {verification_2}")
+
+    def test_role_pts_zero_weak_requirements_or_three_plus_gaps_stays_capped_at_45(self):
+        import scoring_v3
+
+        weak_job = {
+            "title": "Analista Sênior de Gestão | Soluções e Produtos Digitais",
+            "company": "Empresa Teste",
+            "work_model": "remote",
+            "city": "Brasil",
+            "seniority": "Pleno",
+            "skills": ["Jira", "Postman"],
+            "description": (
+                "Atuação 100% remota em rotinas operacionais de sistemas corporativos, "
+                "acompanhamento de chamados no Jira e validação básica de requisições no Postman junto às áreas de negócio, "
+                "alinhamento de demandas internas e elaboração de relatórios gerenciais periódicos."
+            ),
+        }
+        res_weak = scoring_v3.evaluate_deterministic_v3(weak_job, self.profile)
+        self.assertLess(len(res_weak.matched_evidence), 6)
+        self.assertLess(res_weak.fit_points, 55)
+        self.assertLessEqual(res_weak.score, 45, f"Requisitos fracos devem ficar <= 45: {res_weak.score} ({res_weak.reasons})")
+        self.assertFalse(any("teto 62%" in r for r in res_weak.reasons))
+
+        three_gaps_job = {
+            "title": "Analista Sênior de Gestão | Soluções e Produtos Digitais",
+            "company": "Empresa Teste",
+            "work_model": "remote",
+            "city": "Brasil",
+            "seniority": "Pleno",
+            "skills": ["SQL", "APIs REST", "Jira"],
+            "description": (
+                "Atuação 100% remota no Brasil utilizando SQL, Oracle, APIs REST, Webhooks, "
+                "Postman, Splunk, Datadog, ITIL v3, gestão de incidentes e causa raiz (RCA). "
+                "Requisitos adicionais: Kafka, Dynatrace e ServiceNow."
+            ),
+        }
+        res_3gaps = scoring_v3.evaluate_deterministic_v3(three_gaps_job, self.profile)
+        self.assertGreaterEqual(len(res_3gaps.matched_evidence), 6)
+        self.assertGreaterEqual(len(res_3gaps.gaps), 3)
+        self.assertLessEqual(res_3gaps.score, 45, f">= 3 gaps deve manter teto 45%: {res_3gaps.score} ({res_3gaps.reasons})")
+        self.assertFalse(any("teto 62%" in r for r in res_3gaps.reasons))
+
+    def test_non_target_pattern_stays_capped_at_25_even_with_strong_requirements(self):
+        import scoring_v3
+
+        non_target_strong = {
+            "title": "AI Engineer | Remoto",
+            "company": "Fintech Teste",
+            "work_model": "remote",
+            "city": "Brasil",
+            "seniority": "Sênior",
+            "skills": ["SQL", "APIs REST", "Jira"],
+            "description": (
+                "Atuação 100% remota no Brasil utilizando SQL, Oracle, APIs REST, Webhooks, "
+                "Postman, Splunk, Datadog, ITIL v3, gestão de incidentes, análise de causa raiz (RCA), "
+                "logs, observabilidade e automação sem nenhuma lacuna adicional."
+            ),
+        }
+        res = scoring_v3.evaluate_deterministic_v3(non_target_strong, self.profile)
+        self.assertGreaterEqual(len(res.matched_evidence), 6)
+        self.assertEqual(len(res.gaps), 0)
+        self.assertLessEqual(res.score, 25, f"non_target deve manter teto 25%: {res.score} ({res.reasons})")
+        self.assertIn("Cargo fora das funções-alvo do perfil (teto conservador aplicado)", res.reasons)
+        self.assertFalse(any("teto 62%" in r for r in res.reasons))
+
+    def test_expanded_english_and_adjacent_roles_score_without_breaking_existing(self):
+        import scoring_v3
+
+        expanded_profile = copy.deepcopy(self.profile)
+        expanded_roles = [
+            "Technical Support Engineer / Support Analyst",
+            "Production Support Analyst / TechOps Analyst",
+            "Incident Manager / Problem Manager",
+            "IT Support Specialist / Service Desk Analyst",
+            "Payments Operations Analyst / Card Operations",
+            "Integrations Support Analyst / API Support",
+            "Analista Funcional de Sistemas (Sustentação)",
+            "Analista de Monitoramento de Sistemas / NOC / Command Center",
+        ]
+        expanded_profile["cargos_alvo_prioritarios"].extend(expanded_roles)
+
+        new_titles = [
+            "Sr Staff Technical Incident Manager",
+            "Technical Support Engineer",
+            "Production Support Analyst",
+            "IT Support Specialist",
+            "Payments Operations Analyst",
+            "Integrations Support Analyst",
+            "Analista de Command Center",
+            "NOC Analyst",
+            "Analista Funcional de Sistemas",
+            "Analista de Monitoramento de Sistemas",
+        ]
+        rich_desc = (
+            "Atuação 100% remota no Brasil com SQL, Oracle, APIs REST, Webhooks, Postman, "
+            "Splunk, Datadog, ITIL v3, Jira, gestão de incidentes e análise de causa raiz (RCA)."
+        )
+        for title in new_titles:
+            title_norm = scoring_v3._norm(title)
+            role_pts, role_label = scoring_v3._role_score_from_profile(title_norm, expanded_profile)
+            self.assertGreater(role_pts, 0, f"Novo cargo deveria pontuar: {title!r}")
+            self.assertTrue(role_label)
+            self.assertFalse(scoring_v3._is_non_target_role(title_norm))
+
+            res = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": title,
+                    "company": "Fintech Teste",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "seniority": "Pleno",
+                    "skills": ["SQL", "APIs REST", "Jira"],
+                    "description": rich_desc,
+                },
+                expanded_profile,
+            )
+            self.assertGreaterEqual(res.score, 70, f"Novo cargo aderente deveria atingir >= 70: {title!r} -> {res.score}% ({res.reasons})")
+
+        for existing_title in (
+            "Analista de Suporte N2",
+            "Application Support Analyst",
+            "Analista de Operações de Cartões",
+        ):
+            title_norm = scoring_v3._norm(existing_title)
+            base_pts, _ = scoring_v3._role_score_from_profile(title_norm, self.profile)
+            expanded_pts, _ = scoring_v3._role_score_from_profile(title_norm, expanded_profile)
+            self.assertGreaterEqual(expanded_pts, base_pts, f"Cargo existente perdeu pontuação: {existing_title!r}")
+            self.assertGreaterEqual(expanded_pts, 24, f"Cargo existente com pontuação baixa: {existing_title!r}")
+
+        # Regressão: títulos genéricos / outras carreiras DEVEM ficar com role_pts == 0 e nunca >= 70
+        negative_regression_titles = [
+            "Financial Analyst",
+            "Business Analyst",
+            "QA Analyst",
+            "Operations Analyst",
+            "IT Auditor",
+            "IT Manager",
+            "Production Manager",
+            "Customer Service Representative",
+            "Call Center Agent",
+            "Service Delivery Manager",
+            "Problem Solver",
+            "Credit Card Fraud Analyst",
+            "Analista Funcional Financeiro",
+            "Analista Funcional de RH",
+            "Analista de Monitoramento de Fraude",
+            "Analista de Testes Automatizados",
+        ]
+        for neg_title in negative_regression_titles:
+            title_norm = scoring_v3._norm(neg_title)
+            role_pts, _ = scoring_v3._role_score_from_profile(title_norm, expanded_profile)
+            self.assertEqual(
+                role_pts,
+                0,
+                f"Título genérico/outra carreira não pode receber role_pts > 0: {neg_title!r} -> {role_pts}",
+            )
+            res_neg = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": neg_title,
+                    "company": "Empresa Teste",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "seniority": "Pleno",
+                    "skills": ["SQL", "APIs REST", "Jira"],
+                    "description": rich_desc,
+                },
+                expanded_profile,
+            )
+            if scoring_v3._is_non_target_role(title_norm):
+                self.assertLessEqual(
+                    res_neg.score,
+                    25,
+                    f"non_target deveria ficar <= 25: {neg_title!r} -> {res_neg.score}% ({res_neg.reasons})",
+                )
+            else:
+                self.assertLessEqual(
+                    res_neg.score,
+                    62,
+                    f"Cargo fora do perfil deveria respeitar teto <= 62: {neg_title!r} -> {res_neg.score}% ({res_neg.reasons})",
+                )
+            self.assertLess(
+                res_neg.score,
+                70,
+                f"Cargo fora do perfil nunca pode atingir >= 70: {neg_title!r} -> {res_neg.score}%",
+            )
+
+        # Short description com role_pts == 0 e requisitos fortes não deve emitir reason de liberação semântica
+        short_strong = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Service Delivery Manager",
+                "work_model": "remote",
+                "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "Datadog", "ITIL"],
+                "description": "Atuação remota com SQL, Oracle, APIs REST, Splunk, Datadog e ITIL.",
+            },
+            expanded_profile,
+        )
+        self.assertLess(len("Atuação remota com SQL, Oracle, APIs REST, Splunk, Datadog e ITIL."), 120)
+        self.assertLessEqual(short_strong.score, 55)
+        self.assertFalse(any("teto 62%" in r for r in short_strong.reasons))
+
+        # Cargo non_target continua bloqueado mesmo após expansão
+        pm_res = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Sr Technical Product Manager",
+                "work_model": "remote",
+                "description": rich_desc,
+                "skills": ["SQL", "APIs REST", "Jira"],
+            },
+            expanded_profile,
+        )
+        self.assertLessEqual(pm_res.score, 25)
 
 
 if __name__ == "__main__":

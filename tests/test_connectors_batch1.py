@@ -81,6 +81,10 @@ class TestConnectorsBase(unittest.TestCase):
             "Service Desk",
             "Suporte Técnico Cartões Pagamentos",
             "TechOps",
+            "Incident Manager",
+            "Analista Funcional",
+            "Monitoramento NOC",
+            "Technical Support Engineer",
         )
         self.assertEqual(DEFAULT_SURGICAL_QUERIES, expected)
 
@@ -737,7 +741,18 @@ class TestGupyMcpAdapter(unittest.TestCase):
 
         self.assertEqual(
             DEFAULT_GUPY_QUERIES,
-            ("Suporte", "Service Desk", "Sustentação", "Analista de Serviços", "Sistemas", "Operações"),
+            (
+                "Suporte",
+                "Service Desk",
+                "Sustentação",
+                "Analista de Serviços",
+                "Sistemas",
+                "Operações",
+                "Incidentes",
+                "Monitoramento NOC",
+                "Application Support",
+                "Analista Funcional",
+            ),
         )
         self.assertEqual(DEFAULT_GUPY_LOCAL_CITIES, "João Pessoa,Cabedelo,Bayeux,Santa Rita")
         self.assertEqual(DEFAULT_GUPY_LOCAL_QUERIES, ("Suporte", "TI", "Analista"))
@@ -778,10 +793,10 @@ class TestGupyMcpAdapter(unittest.TestCase):
 
         res = fetch_gupy_mcp_jobs(opener=fake_opener)
         self.assertEqual(res.errors, [])
-        self.assertEqual(len(captured_args), 9)
+        self.assertEqual(len(captured_args), 13)
 
-        remote_calls = captured_args[:6]
-        local_calls = captured_args[6:]
+        remote_calls = captured_args[:10]
+        local_calls = captured_args[10:]
         self.assertEqual(tuple(c["term"] for c in remote_calls), DEFAULT_GUPY_QUERIES)
         self.assertEqual(tuple(c["term"] for c in local_calls), DEFAULT_GUPY_LOCAL_QUERIES)
 
@@ -820,7 +835,7 @@ class TestGupyMcpAdapter(unittest.TestCase):
             return _FakeHTTPResponse(json.dumps(payload).encode("utf-8"))
 
         fetch_gupy_mcp_jobs(include_local_cities=False, opener=remote_only_opener)
-        self.assertEqual(len(only_remote_args), 6)
+        self.assertEqual(len(only_remote_args), 10)
         self.assertTrue(all("city" not in a for a in only_remote_args))
 
     def test_explicit_queries_preserve_retrocompat_and_support_local_city_opt_in(self):

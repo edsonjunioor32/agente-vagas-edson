@@ -48,6 +48,10 @@ DEFAULT_GUPY_QUERIES: tuple[str, ...] = (
     "Analista de Serviços",
     "Sistemas",
     "Operações",
+    "Incidentes",
+    "Monitoramento NOC",
+    "Application Support",
+    "Analista Funcional",
 )
 DEFAULT_GUPY_LOCAL_CITIES = "João Pessoa,Cabedelo,Bayeux,Santa Rita"
 DEFAULT_GUPY_LOCAL_QUERIES: tuple[str, ...] = ("Suporte", "TI", "Analista")

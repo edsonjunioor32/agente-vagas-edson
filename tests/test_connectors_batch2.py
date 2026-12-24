@@ -169,6 +169,21 @@ class WatchlistConfigAndLoaderTests(unittest.TestCase):
             "customer reliability",
             "servicos de ti",
             "analista de servicos",
+            "incident manager",
+            "problem manager",
+            "monitoramento de sistemas",
+            "system monitoring",
+            "infra monitoring",
+            "observabilidade",
+            "observability",
+            "command center",
+            "analista funcional",
+            "functional analyst",
+            "application analyst",
+            "production support analyst",
+            "support specialist",
+            "payments operations",
+            "card operations",
         ):
             self.assertIn(expected_kw, keywords)
 
@@ -184,6 +199,32 @@ class WatchlistConfigAndLoaderTests(unittest.TestCase):
         )
         self.assertTrue(
             ats_watchlist.matches_title_keywords("Analista de Implantação de Sistemas", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("Sr Staff Technical Incident Manager", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("3830: Analista Funcional - Pleno", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords(
+                "Analista de Monitoramento de Sistemas Júnior", loaded["title_filter_keywords"]
+            )
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("System Monitoring Analyst", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("Infra Monitoring Engineer", loaded["title_filter_keywords"])
+        )
+        self.assertTrue(
+            ats_watchlist.matches_title_keywords("Payments Operations Analyst", loaded["title_filter_keywords"])
+        )
+        self.assertFalse(
+            ats_watchlist.matches_title_keywords("Analista de Monitoramento de Fraude", loaded["title_filter_keywords"])
+        )
+        self.assertFalse(
+            ats_watchlist.matches_title_keywords("Video Production Analyst", loaded["title_filter_keywords"])
         )
         self.assertFalse(
             ats_watchlist.matches_title_keywords("Analista de Crédito Pleno", loaded["title_filter_keywords"])
