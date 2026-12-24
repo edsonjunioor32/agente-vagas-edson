@@ -1,8 +1,8 @@
-# Vagas priorizadas — 23/12/2026 14:45 (UTC-3)
+# Vagas priorizadas — 24/12/2026 14:34 (UTC-3)
 
 Total: **100**
-Enriquecimento: **44/74** vagas com descrição ampliada
-Métodos: html-text: 12, inhire-api: 12, json-ld: 20
+Enriquecimento: **48/75** vagas com descrição ampliada
+Métodos: html-text: 15, inhire-api: 12, json-ld: 21
 
 ## 1. Analista de Suporte Sênior — NTConsult (98%)
 - Cobertura: 100% · Fit observado: 98%
@@ -90,7 +90,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Enriquecimento: error
 - Modelo/local: remote · BR - Remote - Brazil
 - Fonte: visa
-- Publicação: 2026-12-23T12:00:00-03:00
+- Publicação: 2026-12-24T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 98% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://visa.wd5.myworkdayjobs.com/job/BR---Remote---Brazil/Sr-Support-Engineer--Platform_REF089263W
 
@@ -112,16 +112,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 98% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://jobs.workable.com/view/qV38fx8sfVnxdCp3jciScT/senior-support-engineer---escalation-and-automation-(remote-work)-in-s%C3%A3o-paulo-at-tuxcare
 
-## 13. Analista de Suporte | Fiscal — Outsera (84%)
-- Cobertura: 35% · Fit observado: 100%
-- Enriquecimento: error (inhire-api)
-- Modelo/local: remote · BR
-- Fonte: inhire
-- Publicação: 2026-12-18T10:00:35-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
-- Link: https://outsera.inhire.app/vagas/714f4aff-1c4b-4f72-a1aa-cafb6b1ba627/analista-de-suporte-fiscal
-
-## 14. (English C1) Technical Support Consultant (Future Openings) — SupportYourApp (84%)
+## 13. (English C1) Technical Support Consultant (Future Openings) — SupportYourApp (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Brasília
@@ -130,7 +121,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/bSMMcQLAqkn1jD1WhRbsRD/remote-(english-c1)-technical-support-consultant-(future-openings)-in-bras%C3%ADlia-at-supportyourapp
 
-## 15. Application Support Developer (Ruby on Rails) — 99x Brazil (84%)
+## 14. Application Support Developer (Ruby on Rails) — 99x Brazil (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · São Paulo
@@ -139,7 +130,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/2DmajRPX1KV7Sc8iiqnY1w/remote-application-support-developer-(ruby-on-rails)-in-s%C3%A3o-paulo-at-99x-brazil
 
-## 16. (English C1, remote) Technical Support Consultant, Networking — SupportYourApp (84%)
+## 15. (English C1, remote) Technical Support Consultant, Networking — SupportYourApp (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · São Paulo
@@ -148,7 +139,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/9govydytfhpNS7iovVorVJ/(english-c1%2C-remote)-technical-support-consultant%2C-networking-in-s%C3%A3o-paulo-at-supportyourapp
 
-## 17. Operational Support Analyst I — Capgemini (84%)
+## 16. Operational Support Analyst I — Capgemini (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Brasil
@@ -157,7 +148,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/4cChGhuvQhe6FHJXTWwF2A/remote-operational-support-analyst-i-in-brazil-at-capgemini
 
-## 18. (English C1) Part-time Technical Support Consultant (remotely) — SupportYourApp (84%)
+## 17. (English C1) Part-time Technical Support Consultant (remotely) — SupportYourApp (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Brasília
@@ -166,7 +157,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/8KwjMtnudyPHe1y8S4JRs1/(english-c1)-part-time-technical-support-consultant-(remotely)-in-bras%C3%ADlia-at-supportyourapp
 
-## 19. (English C1) Part-time Technical Support Consultant (remotely) — SupportYourApp (84%)
+## 18. (English C1) Part-time Technical Support Consultant (remotely) — SupportYourApp (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Brasília
@@ -175,7 +166,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/pxdkigbtED6ZFo1K66msCr/(english-c1)-part-time-technical-support-consultant-(remotely)-in-bras%C3%ADlia-at-supportyourapp
 
-## 20. (English C1) L1 Technical Support Consultant (remote, LATAM) — SupportYourApp (84%)
+## 19. (English C1) L1 Technical Support Consultant (remote, LATAM) — SupportYourApp (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · São Paulo
@@ -184,7 +175,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/wqhyjz1pYG187gJwvs76e6/(english-c1)-l1-technical-support-consultant-(remote%2C-latam)-in-s%C3%A3o-paulo-at-supportyourapp
 
-## 21. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
+## 20. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Belo Horizonte
@@ -193,7 +184,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/3ciXSFaCi6RseZ5pKjhVTM/remote-application-support-engineer-manhattan-active-in-belo-horizonte-at-fulfillment-iq
 
-## 22. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
+## 21. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Curitiba
@@ -202,7 +193,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/cBpgibyzRPzmMEeE15Qc4n/remote-application-support-engineer-manhattan-active-in-curitiba-at-fulfillment-iq
 
-## 23. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
+## 22. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · Campinas
@@ -211,7 +202,7 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/khWfKkc2wyfjq27AqwB1wu/remote-application-support-engineer-manhattan-active-in-campinas-at-fulfillment-iq
 
-## 24. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
+## 23. Application Support Engineer-Manhattan Active — Fulfillment IQ (84%)
 - Cobertura: 35% · Fit observado: 100%
 - Enriquecimento: error
 - Modelo/local: remote · São Paulo
@@ -220,7 +211,25 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/1CAqyZyjCrefs14EaAovFM/remote-application-support-engineer-manhattan-active-in-s%C3%A3o-paulo-at-fulfillment-iq
 
-## 25. ANALISTA DE SUPORTE DE SISTEMAS JR — TIVIT (82%)
+## 24. [Suporte] Analista de Suporte Técnico Júnior - Cloud | Datasul — TOTVS (83%)
+- Cobertura: 100% · Fit observado: 83%
+- Enriquecimento: enriched (html-text)
+- Modelo/local: remote · São Paulo
+- Fonte: totvs
+- Publicação: 2026-12-24T12:00:00-03:00
+- Motivos: função: 30/30; competências observadas: 27/40 (N2/L2, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade: 6/10 (senioridade júnior); remoto: 5/5; cobertura da análise: 100%
+- Link: https://atracaodetalentos.totvs.app/vempratotvs/13457/suporte-analista-de-suporte-tecnico-junior-cloud-datasul
+
+## 25. Analista de Suporte Júnior — Thomson Reuters (82%)
+- Cobertura: 45% · Fit observado: 91%
+- Enriquecimento: error
+- Modelo/local: remote · Brasil
+- Fonte: thomson-reuters
+- Publicação: 2026-12-24T12:00:00-03:00
+- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 6/10 (senioridade júnior); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
+- Link: https://thomsonreuters.wd5.myworkdayjobs.com/job/Brazil-Campinas-So-Paulo/Analista-de-Suporte-Jnior_JREQ206659
+
+## 26. ANALISTA DE SUPORTE DE SISTEMAS JR — TIVIT (82%)
 - Cobertura: 45% · Fit observado: 91%
 - Enriquecimento: not_available
 - Modelo/local: remote · Brasil
@@ -228,15 +237,6 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Publicação: 2026-12-23T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 6/10 (senioridade júnior); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://web.tivit.com/talent/job-detail?jobid=5653
-
-## 26. Analista de Suporte Júnior — Thomson Reuters (82%)
-- Cobertura: 45% · Fit observado: 91%
-- Enriquecimento: error
-- Modelo/local: remote · Brasil
-- Fonte: thomson-reuters
-- Publicação: 2026-12-23T12:00:00-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 6/10 (senioridade júnior); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
-- Link: https://thomsonreuters.wd5.myworkdayjobs.com/job/Brazil-Campinas-So-Paulo/Analista-de-Suporte-Jnior_JREQ206659
 
 ## 27. (Senior) Technical Customer Support Agent - French Speaking (all genders) — Jobgether (82%)
 - Cobertura: 45% · Fit observado: 91%
@@ -247,29 +247,29 @@ Métodos: html-text: 12, inhire-api: 12, json-ld: 20
 - Motivos: função: 27/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://jobs.lever.co/jobgether/5d63bada-0db1-4d3f-b6ae-e96dc6f3202d
 
-## 28. Junior Support Analyst | Customer Service — TownSq (82%)
-- Cobertura: 45% · Fit observado: 91%
-- Enriquecimento: error (inhire-api)
-- Modelo/local: remote · BR
-- Fonte: inhire
-- Publicação: 2026-12-07T13:58:05-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 6/10 (senioridade júnior); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
-- Link: https://townsq.inhire.app/vagas/e7ecaada-ce4b-4977-87b1-ba8b3f2077c3/junior-support-analyst-customer-service
-
-## 29. Analista de Suporte ao Cliente - Júnior — Mereo (82%)
-- Cobertura: 45% · Fit observado: 91%
-- Enriquecimento: error (inhire-api)
-- Modelo/local: remote · BR
-- Fonte: inhire
-- Publicação: 2026-10-30T17:21:56-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 6/10 (senioridade júnior); remoto: 5/5; fit observado: 91% com ajuste de incerteza; cobertura da análise: 45%
-- Link: https://mereo.inhire.app/vagas/ca2e7c9d-03f2-4bcd-9a30-ae566560c3f2/analista-de-suporte-ao-cliente-junior
-
-## 30. [Suporte] Analista de Suporte Técnico Pleno - Framework | RM — TOTVS (81%)
+## 28. [Suporte] Analista de Suporte Técnico Pleno - Framework | RM — TOTVS (81%)
 - Cobertura: 100% · Fit observado: 81%
 - Enriquecimento: enriched (html-text)
 - Modelo/local: remote · não informado
 - Fonte: totvs
-- Publicação: 2026-12-23T12:00:00-03:00
+- Publicação: 2026-12-24T12:00:00-03:00
 - Motivos: função: 30/30; competências observadas: 21/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
 - Link: https://atracaodetalentos.totvs.app/vempratotvs/13398/suporte-analista-de-suporte-tecnico-pleno-framework-rm
+
+## 29. [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) — TOTVS (81%)
+- Cobertura: 100% · Fit observado: 81%
+- Enriquecimento: enriched (html-text)
+- Modelo/local: remote · Joinville
+- Fonte: totvs
+- Publicação: 2026-12-24T12:00:00-03:00
+- Motivos: função: 30/30; competências observadas: 21/40 (SQL e banco de dados, Incidentes/RCA/ITIL, Pagamentos e cartões); segmento: 15/15 (financeiro/pagamentos); senioridade: 10/10 (senioridade pleno); remoto: 5/5; cobertura da análise: 100%
+- Link: https://atracaodetalentos.totvs.app/vempratotvs/13029/suporte-analista-de-suporte-tecnico-pleno-prime-datasul-remoto
+
+## 30. [Suporte] Analista de Suporte Técnico Sênior - Prime | Datasul (Remoto) — TOTVS (80%)
+- Cobertura: 100% · Fit observado: 80%
+- Enriquecimento: enriched (html-text)
+- Modelo/local: remote · não informado
+- Fonte: totvs
+- Publicação: 2026-12-24T12:00:00-03:00
+- Motivos: função: 30/30; competências observadas: 21/40 (SQL e banco de dados, Incidentes/RCA/ITIL, Pagamentos e cartões); segmento: 15/15 (financeiro/pagamentos); senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; cobertura da análise: 100%
+- Link: https://atracaodetalentos.totvs.app/vempratotvs/13382/suporte-analista-de-suporte-tecnico-senior-prime-datasul-remoto
