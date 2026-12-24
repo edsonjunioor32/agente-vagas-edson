@@ -41,6 +41,7 @@ _ERROR_URL_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://)([^\s'\"<>)\],;]+)")
 _UNCLOSED_LT_RE = re.compile(r"<(?=[^<>]*(?:<|$))")
 DEAD_HTTP_CODES = {404, 410}
 DEAD_LIVENESS_STATUSES = {"dead_http_404", "dead_soft_404"}
+MIN_DESCRIPTION_CHARS = 120
 CLOSED_JOB_STATUSES = {
     "closed", "archived", "cancelled", "canceled", "expired",
     "inactive", "filled", "paused", "draft", "unpublished",
@@ -673,7 +674,7 @@ def extract_description_from_html(html_text):
             posting = walk_jobposting(data)
             if posting:
                 description = posting_text(posting)
-                if len(description) >= 180:
+                if len(description) >= MIN_DESCRIPTION_CHARS:
                     return description[:30000], "json-ld"
 
     visible = clean_html_text(raw_html)
@@ -731,7 +732,7 @@ def extract_inhire_description(detail):
         detail.get("qualifications"), detail.get("skills"), detail.get("benefits"),
     ]
     description = strip_html(" ".join(str(x) for x in fields if x))
-    return description[:30000] if len(description) >= 180 else ""
+    return description[:30000] if len(description) >= MIN_DESCRIPTION_CHARS else ""
 
 
 def extract_greenhouse_description(detail):
@@ -742,7 +743,7 @@ def extract_greenhouse_description(detail):
         return ""
     decoded_html = unescape(str(raw_content))
     description = clean_html_text(decoded_html)
-    return description[:30000] if len(description) >= 180 else ""
+    return description[:30000] if len(description) >= MIN_DESCRIPTION_CHARS else ""
 
 
 def _extract_greenhouse_location(detail):
@@ -1018,7 +1019,7 @@ def fetch_generic_description(url, timeout=10, max_bytes=2500000):
                 posting = walk_jobposting(json.loads(body))
                 if posting:
                     description = posting_text(posting)
-                    if len(description) >= 180:
+                    if len(description) >= MIN_DESCRIPTION_CHARS:
                         return _make_fetch_result(
                             status="enriched",
                             method="json",
@@ -1157,11 +1158,11 @@ def enrich_jobs(
                 if not job.get("city"):
                     job["city"] = result["location"]
 
-            if liveness_status not in DEAD_LIVENESS_STATUSES and len(fetched) >= 180 and len(fetched) > len(previous):
+            if liveness_status not in DEAD_LIVENESS_STATUSES and len(fetched) >= MIN_DESCRIPTION_CHARS and len(fetched) > len(previous):
                 job["description"] = fetched
                 job["enrichment_status"] = "enriched"
             elif raw_status == "enriched":
-                if liveness_status not in DEAD_LIVENESS_STATUSES and len(previous) >= 180 and len(fetched) >= 180:
+                if liveness_status not in DEAD_LIVENESS_STATUSES and len(previous) >= MIN_DESCRIPTION_CHARS and len(fetched) >= MIN_DESCRIPTION_CHARS:
                     job["enrichment_status"] = "enriched"
                 elif liveness_status in DEAD_LIVENESS_STATUSES:
                     job["enrichment_status"] = "closed_http_404" if liveness_status == "dead_http_404" else "closed_soft_404"
@@ -1252,7 +1253,7 @@ def verify_cached_finalists_liveness(
                 job["is_active"] = True
                 previous = str(job.get("description") or "")
                 fetched = str(result.get("description") or "")
-                if len(fetched) >= 180 and len(fetched) > len(previous):
+                if len(fetched) >= MIN_DESCRIPTION_CHARS and len(fetched) > len(previous):
                     job["description"] = fetched
                     job["description_length"] = len(fetched)
                     job["enrichment_method"] = result.get("method") or job.get("enrichment_method", "")

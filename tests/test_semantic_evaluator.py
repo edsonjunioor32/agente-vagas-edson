@@ -927,6 +927,75 @@ class SemanticEvaluatorTests(unittest.TestCase):
                 )
             )
 
+    def test_reserves_slots_for_55_69_band_sorted_by_score_coverage_and_recency(self):
+        import semantic_evaluator
+
+        strong_jobs = [
+            _eligible_job(
+                i,
+                company=f"Strong{i:02d}",
+                score=88,
+                coverage=80,
+                published_at_br="2026-12-06T10:00:00-03:00",
+            )
+            for i in range(1, 14)
+        ]
+        # Vagas na faixa 55-69 com prioridades distintas via scoring real (det_score + recencia)
+        mid_low = _eligible_job(
+            101,
+            title="Analista Funcional Pleno",
+            company="MidLow",
+            skills=["SQL", "ITIL"],
+            description=(
+                "Atuacao 100% remota no Brasil em sustentacao de sistemas financeiros, "
+                "consultas SQL, analise de causa raiz RCA, gestao de incidentes ITIL e Jira."
+            ),
+            published_at_br="2026-12-08T10:00:00-03:00",
+        )
+        mid_top_cov = _eligible_job(
+            102,
+            title="Analista Funcional Pleno",
+            company="MidTopCov",
+            published_at_br="2026-12-05T10:00:00-03:00",
+        )
+        mid_top_recent = _eligible_job(
+            103,
+            title="Analista Funcional Pleno",
+            company="MidTopRecent",
+            published_at_br="2026-12-07T10:00:00-03:00",
+        )
+
+        client = _FakeGenAIClient(
+            lambda kwargs: json.dumps(
+                {
+                    "score": 76,
+                    "track_winner": "A",
+                    "track_scores": {"A": 76, "B": 70, "C": 68},
+                    "evidence_spans": ["Operações de cartões, SQL e Oracle"],
+                    "gaps": [],
+                    "rationale_ptbr": "Aprovada pela reserva 55-69.",
+                },
+                ensure_ascii=False,
+            )
+        )
+        evaluated = semantic_evaluator.evaluate_finalists_gemini(
+            [*strong_jobs, mid_low, mid_top_cov, mid_top_recent],
+            self.profile,
+            limit=12,
+            client=client,
+            workers=1,
+            min_det_score=55,
+        )
+        by_cmp = {j["company"]: j for j in evaluated}
+        # limit=12 reserva 2 slots (12 // 5): devem entrar as 2 melhores da faixa 55-69 (62, cov 75)
+        self.assertEqual(by_cmp["MidTopRecent"]["score_method"], "radar_v3_hybrid")
+        self.assertEqual(by_cmp["MidTopCov"]["score_method"], "radar_v3_hybrid")
+        self.assertEqual(by_cmp["MidLow"]["semantic_fallback_reason"], "outside_top_n_limit")
+        # Das 13 fortes, 10 entram nos slots principais e 3 ficam fora
+        hybrid_strong = [j for j in evaluated if j["company"].startswith("Strong") and j["score_method"] == "radar_v3_hybrid"]
+        self.assertEqual(len(hybrid_strong), 10)
+        self.assertEqual(len(client.interactions.calls), 12)
+
 
 if __name__ == "__main__":
     unittest.main()

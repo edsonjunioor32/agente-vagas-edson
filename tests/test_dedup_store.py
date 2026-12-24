@@ -1023,6 +1023,520 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
             self.assertEqual(grown_update["reasons"], "Reavaliada após crescimento de descrição")
             self.assertEqual(grown_update["decision"], "below_min_score")
 
+    def test_backfill_eligible_keys_candidates_dedup_and_observation_preserve_counters(self):
+        long_desc = (
+            "Atuação 100% remota em suporte N2 de operações de cartões, SQL, Oracle, "
+            "APIs REST, Webhooks, Splunk, Datadog, RCA, ITIL e meios de pagamento."
+        )
+        self.assertGreaterEqual(len(long_desc), 120)
+
+        with dedup_store.RadarStore(":memory:") as store:
+            # 1. below_min_score com descrição vazia -> elegível ao backfill
+            below_empty = {
+                "title": "Analista de Suporte N2 - Cartões",
+                "company": "BackfillCo",
+                "url": "https://backfillco.gupy.io/jobs/101",
+                "source": "gupy",
+                "section": "remoto_br",
+                "work_model": "remote",
+                "city": "Brasil",
+                "published_date": "2026-12-05T10:00:00-03:00",
+                "description": "",
+                "score_method": "radar_v3_deterministic",
+                "reasons": ["Descrição curta"],
+            }
+            saved_empty = store.record_job_observation(
+                below_empty,
+                decision="below_min_score",
+                score=42,
+                track_winner="A",
+                seen_at="2026-12-05T12:00:00-03:00",
+            )
+
+            # 2. below_min_score antiga fora do cutoff -> não deve aparecer com cutoff recente
+            below_old = {
+                "title": "Analista de Suporte N2 - Legado",
+                "company": "OldBackfillCo",
+                "url": "https://oldbackfill.gupy.io/jobs/102",
+                "source": "gupy",
+                "section": "remoto_br",
+                "work_model": "remote",
+                "city": "Brasil",
+                "published_date": "2026-11-20T10:00:00-03:00",
+                "description": "curta",
+                "score_method": "radar_v3_deterministic",
+            }
+            store.record_job_observation(
+                below_old,
+                decision="below_min_score",
+                score=35,
+                track_winner="A",
+                seen_at="2026-11-20T12:00:00-03:00",
+            )
+
+            # 3. recommended (mesmo com desc vazia) e below_min_score com desc >= 120 -> NÃO elegíveis
+            rec_job = {
+                "title": "Analista de Suporte N2",
+                "company": "AlreadyRecCo",
+                "url": "https://alreadyrec.gupy.io/jobs/103",
+                "published_date": "2026-12-05T10:00:00-03:00",
+                "description": "",
+            }
+            store.record_job_observation(
+                rec_job,
+                decision="recommended",
+                score=82,
+                track_winner="A",
+                seen_at="2026-12-05T12:00:00-03:00",
+            )
+            below_full = {
+                "title": "Analista de Suporte N2",
+                "company": "AlreadyFullDescCo",
+                "url": "https://alreadyfull.gupy.io/jobs/104",
+                "published_date": "2026-12-05T10:00:00-03:00",
+                "description": long_desc,
+            }
+            store.record_job_observation(
+                below_full,
+                decision="below_min_score",
+                score=55,
+                track_winner="B",
+                seen_at="2026-12-05T12:00:00-03:00",
+            )
+
+            # find_backfill_eligible_keys
+            all_pkeys = (
+                list(dedup_store.extract_dedup_keys(below_empty).as_prefixed_keys())
+                + list(dedup_store.extract_dedup_keys(rec_job).as_prefixed_keys())
+                + list(dedup_store.extract_dedup_keys(below_full).as_prefixed_keys())
+            )
+            eligible_keys = store.find_backfill_eligible_keys(all_pkeys, min_description_chars=120)
+            self.assertEqual(
+                eligible_keys,
+                set(dedup_store.extract_dedup_keys(below_empty).as_prefixed_keys()),
+            )
+
+            # list_backfill_candidates com cutoff
+            cands = store.list_backfill_candidates(
+                min_description_chars=120,
+                cutoff_iso="2026-12-01T00:00:00-03:00",
+            )
+            self.assertEqual(len(cands), 1)
+            self.assertEqual(cands[0]["job_key"], saved_empty["job_key"])
+            self.assertEqual(cands[0]["url"], "https://backfillco.gupy.io/jobs/101")
+            self.assertTrue(cands[0]["_backfill_candidate"])
+            self.assertEqual(cands[0]["published_at"], "2026-12-05T10:00:00-03:00")
+
+            # deduplicate_jobs com backfill_out envia below_empty para backfill_out sem inflar repost
+            backfill_out: list[dict] = []
+            batch = [
+                dict(below_empty),
+                {
+                    "title": "Analista de Suporte N2",
+                    "company": "AlreadyRecCo",
+                    "url": "https://alreadyrec.gupy.io/jobs/999",
+                    "published_date": "2026-12-06T10:00:00-03:00",
+                    "description": "",
+                },
+            ]
+            deduped = dedup_store.deduplicate_jobs(
+                batch,
+                store=store,
+                check_store=True,
+                track_reposts=True,
+                backfill_out=backfill_out,
+                backfill_min_desc_chars=120,
+            )
+            self.assertEqual(deduped, [])
+            self.assertEqual(len(backfill_out), 1)
+            self.assertTrue(backfill_out[0]["_backfill_candidate"])
+            self.assertEqual(backfill_out[0]["company"], "BackfillCo")
+            self.assertEqual(store.get_job(saved_empty["job_key"])["seen_count"], 1)
+            self.assertEqual(store.get_job(saved_empty["job_key"])["repost_count"], 1)
+
+            # record_job_observation com descrição >= 120 / is_backfill=True preserva seen_count/repost_count/is_repost
+            promoted_job = dict(backfill_out[0])
+            promoted_job["description"] = long_desc
+            promoted_job["score_method"] = "radar_v3_hybrid"
+            promoted_job["reasons"] = ["Promovida após backfill"]
+            promoted_job["liveness_status"] = "alive"
+            updated = store.record_job_observation(
+                promoted_job,
+                decision="recommended",
+                score=85,
+                track_winner="A",
+                seen_at="2026-12-06T10:00:00-03:00",
+                is_backfill=True,
+            )
+            self.assertEqual(updated["seen_count"], 1)
+            self.assertEqual(updated["repost_count"], 1)
+            self.assertFalse(updated["is_repost"])
+            self.assertEqual(updated["decision"], "recommended")
+            self.assertEqual(updated["last_score"], 85)
+            self.assertEqual(updated["score_method"], "radar_v3_hybrid")
+            self.assertEqual(updated["track_winner"], "A")
+            self.assertEqual(updated["liveness_status"], "alive")
+            self.assertEqual(updated["description"], long_desc)
+
+    def test_reentry_rules_version_upgrade_fallback_terminal_and_mixed_cluster(self):
+        import sqlite3
+
+        long_desc = (
+            "Atuacao 100% remota em sustentacao de aplicacoes criticas, SQL Oracle, "
+            "APIs REST, Webhooks, Splunk, Datadog, RCA, ITIL v3 e incidentes em producao."
+        )
+        self.assertGreaterEqual(len(long_desc), 120)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            legacy_db = Path(tmpdir) / "legacy.sqlite3"
+            # Simula banco legado sem coluna scoring_version
+            raw_conn = sqlite3.connect(str(legacy_db))
+            raw_conn.executescript(
+                dedup_store._SCHEMA_SQL.replace(
+                    ",\n    scoring_version TEXT NOT NULL DEFAULT 'legacy_pre_20261223'\n",
+                    "\n",
+                )
+            )
+            raw_conn.execute(
+                """
+                INSERT INTO job_history (
+                    job_key, url_norm, raw_url, title, company, source, section,
+                    work_model, city, description, reasons, decision,
+                    first_published_at, last_published_at, first_seen_at, last_seen_at,
+                    seen_count, repost_count, distinct_url_count, seen_urls_json,
+                    is_repost, last_score, score_method, track_winner, liveness_status
+                ) VALUES (
+                    'legacy:1', 'https://legacy.gupy.io/jobs/1', 'https://legacy.gupy.io/jobs/1',
+                    'Incident Manager', 'LegacyCapCo', 'gupy', 'remoto_br',
+                    'remote', 'Brasil', ?, '', 'below_min_score',
+                    '2026-12-20T10:00:00-03:00', '2026-12-20T10:00:00-03:00',
+                    '2026-12-20T12:00:00-03:00', '2026-12-20T12:00:00-03:00',
+                    1, 1, 1, '["https://legacy.gupy.io/jobs/1"]',
+                    0, 45, 'radar_v3_deterministic', 'A', 'cached'
+                )
+                """,
+                (long_desc,),
+            )
+            raw_conn.execute(
+                """
+                INSERT INTO seen_urls (
+                    key_type, key_value, prefixed_key, job_key, origin, raw_url, first_seen_at
+                ) VALUES (
+                    'url_norm', 'https://legacy.gupy.io/jobs/1',
+                    'url_norm:https://legacy.gupy.io/jobs/1',
+                    'legacy:1', 'pipeline_run', 'https://legacy.gupy.io/jobs/1',
+                    '2026-12-20T12:00:00-03:00'
+                )
+                """
+            )
+            raw_conn.commit()
+            raw_conn.close()
+
+            with dedup_store.RadarStore(legacy_db) as store:
+                cols = {
+                    row[1] for row in store.conn.execute("PRAGMA table_info(job_history)").fetchall()
+                }
+                self.assertIn("scoring_version", cols)
+                migrated_legacy = store.get_job("legacy:1")
+                self.assertEqual(migrated_legacy["scoring_version"], dedup_store.LEGACY_SCORING_VERSION)
+
+                # Fallback Gemini com >=120 chars sob versao atual -> DEVE reentrar
+                fallback_job = {
+                    "title": "Analista de Suporte N2",
+                    "company": "FallbackCo",
+                    "url": "https://fallback.gupy.io/jobs/2",
+                    "published_date": "2026-12-21T10:00:00-03:00",
+                    "description": long_desc,
+                    "score_method": "radar_v3_deterministic",
+                }
+                saved_fb = store.record_job_observation(
+                    fallback_job,
+                    decision="semantic_api_fallback",
+                    score=64,
+                    track_winner="A",
+                    seen_at="2026-12-21T12:00:00-03:00",
+                )
+
+                # Gate rejected sob versao atual com >=120 chars -> NAO reentra
+                gate_current = {
+                    "title": "Estagio Suporte",
+                    "company": "GateCurrCo",
+                    "url": "https://gatecurr.gupy.io/jobs/3",
+                    "published_date": "2026-12-21T10:00:00-03:00",
+                    "description": long_desc,
+                }
+                store.record_job_observation(
+                    gate_current,
+                    decision="gate_rejected",
+                    score=0,
+                    track_winner="A",
+                    seen_at="2026-12-21T12:00:00-03:00",
+                )
+
+                # 404 morto mesmo legado -> NUNCA reentra
+                dead_job = {
+                    "title": "Incident Manager",
+                    "company": "Dead404Co",
+                    "url": "https://dead404.gupy.io/jobs/4",
+                    "published_date": "2026-12-21T10:00:00-03:00",
+                    "description": "",
+                    "liveness_status": "dead_http_404",
+                }
+                store.record_job_observation(
+                    dead_job,
+                    decision="below_min_score",
+                    score=0,
+                    track_winner="A",
+                    seen_at="2026-12-21T12:00:00-03:00",
+                )
+                store.conn.execute(
+                    "UPDATE job_history SET scoring_version = ? WHERE company = 'Dead404Co'",
+                    (dedup_store.LEGACY_SCORING_VERSION,),
+                )
+                store.conn.commit()
+
+                # Recommended e presented_* mesmo legados -> NUNCA reentram
+                rec_job = {
+                    "title": "Analista de Suporte N2",
+                    "company": "RecLegacyCo",
+                    "url": "https://reclegacy.gupy.io/jobs/5",
+                    "published_date": "2026-12-21T10:00:00-03:00",
+                    "description": "",
+                }
+                store.record_job_observation(
+                    rec_job,
+                    decision="recommended",
+                    score=88,
+                    track_winner="A",
+                    seen_at="2026-12-21T12:00:00-03:00",
+                )
+                presented_job = {
+                    "title": "Analista de Suporte N2",
+                    "company": "PresentedLegacyCo",
+                    "url": "https://presented.gupy.io/jobs/6",
+                    "published_date": "2026-12-21T10:00:00-03:00",
+                    "description": "",
+                }
+                store.record_job_observation(
+                    presented_job,
+                    decision="presented_radar_tatico_7d",
+                    score=82,
+                    track_winner="A",
+                    seen_at="2026-12-21T12:00:00-03:00",
+                )
+                store.conn.execute(
+                    "UPDATE job_history SET scoring_version = ? WHERE company IN ('RecLegacyCo', 'PresentedLegacyCo')",
+                    (dedup_store.LEGACY_SCORING_VERSION,),
+                )
+                store.conn.commit()
+
+                # Cluster backfill multi-membro: membro B com nova URL + cross_board_key de legacy:1
+                # nao deve incrementar repost/seen_count em LegacyCapCo
+                secondary_member = {
+                    "title": "Incident Manager",
+                    "company": "LegacyCapCo",
+                    "url": "https://himalayas.app/companies/legacycapco/jobs/incident-manager",
+                    "published_date": "2026-12-22T10:00:00-03:00",
+                    "description": "",
+                }
+                primary_member = {
+                    "title": "Incident Manager",
+                    "company": "LegacyCapCo",
+                    "url": "https://legacy.gupy.io/jobs/1",
+                    "published_date": "2026-12-20T10:00:00-03:00",
+                    "description": long_desc,
+                }
+                backfill_out: list[dict] = []
+                deduped = dedup_store.deduplicate_jobs(
+                    [primary_member, secondary_member, fallback_job, gate_current, dead_job, rec_job, presented_job],
+                    store=store,
+                    check_store=True,
+                    track_reposts=True,
+                    backfill_out=backfill_out,
+                    backfill_min_desc_chars=120,
+                )
+                self.assertEqual(deduped, [])
+                self.assertEqual({j["company"] for j in backfill_out}, {"LegacyCapCo", "FallbackCo"})
+                # Nenhum incremento de repost para nenhum membro do cluster de LegacyCapCo
+                self.assertEqual(store.get_job("legacy:1")["seen_count"], 1)
+                self.assertEqual(store.get_job("legacy:1")["repost_count"], 1)
+
+                cands = store.list_backfill_candidates(min_description_chars=120)
+                self.assertEqual({c["company"] for c in cands}, {"LegacyCapCo", "FallbackCo"})
+                reasons_by_cmp = {c["company"]: c["_reentry_reason"] for c in cands}
+                self.assertEqual(reasons_by_cmp["LegacyCapCo"], "rule_upgrade")
+                self.assertEqual(reasons_by_cmp["FallbackCo"], "semantic_api_fallback")
+
+                # Apos reprocessamento sob versao atual, deixa de reentrar (idempotente)
+                updated_fb = store.record_job_observation(
+                    fallback_job,
+                    decision="below_min_score",
+                    score=65,
+                    track_winner="A",
+                    seen_at="2026-12-22T12:00:00-03:00",
+                    is_backfill=True,
+                )
+                self.assertEqual(updated_fb["scoring_version"], dedup_store.CURRENT_SCORING_VERSION)
+                self.assertEqual(updated_fb["seen_count"], 1)
+                self.assertEqual(
+                    store.find_backfill_eligible_keys(
+                        dedup_store.extract_dedup_keys(fallback_job).as_prefixed_keys()
+                    ),
+                    set(),
+                )
+                self.assertEqual(
+                    saved_fb["job_key"],
+                    updated_fb["job_key"],
+                )
+
+    def test_applications_terminal_statuses_awaiting_ai_limits_and_codex_cluster_guard(self):
+        long_desc = (
+            "Atuacao 100% remota em sustentacao de aplicacoes criticas, SQL Oracle, "
+            "APIs REST, Webhooks, Splunk, Datadog, RCA, ITIL v3 e incidentes em producao."
+        )
+        ref_now = "2026-12-07T14:00:00-03:00"
+
+        with dedup_store.RadarStore(":memory:") as store:
+            # Item 3: aplicadas, entrevistas e descartadas NUNCA voltam; 'salva' segue regra normal
+            def _seed(company: str, url: str, decision: str = "below_min_score", app_status: str | None = None, desc: str = "", pub: str = "2026-12-05T10:00:00-03:00", seen: str = "2026-12-05T12:00:00-03:00"):
+                job = {
+                    "title": "Analista de Suporte N2",
+                    "company": company,
+                    "url": url,
+                    "published_date": pub,
+                    "description": desc,
+                }
+                saved = store.record_job_observation(
+                    job,
+                    decision=decision,
+                    score=62 if decision == "awaiting_ai" else 42,
+                    track_winner="A",
+                    seen_at=seen,
+                )
+                if app_status:
+                    store.set_application_status(saved["job_key"], app_status, updated_at=seen)
+                return job, saved
+
+            j_app, _ = _seed("AppliedCo", "https://applied.gupy.io/jobs/1", decision="awaiting_ai", app_status="aplicada", desc=long_desc)
+            j_ent, _ = _seed("InterviewCo", "https://interview.gupy.io/jobs/2", decision="semantic_api_fallback", app_status="entrevista", desc=long_desc)
+            j_disc, _ = _seed("DiscardedCo", "https://discarded.gupy.io/jobs/3", decision="below_min_score", app_status="descartada", desc="")
+            j_saved, saved_salva = _seed("SavedCo", "https://saved.gupy.io/jobs/4", decision="awaiting_ai", app_status="salva", desc=long_desc)
+
+            # Cap de idade (> 14 dias) e tentativas (>= 3) para awaiting_ai
+            j_old_wait, _ = _seed(
+                "OldWaitCo",
+                "https://oldwait.gupy.io/jobs/5",
+                decision="awaiting_ai",
+                desc=long_desc,
+                pub="2026-11-15T10:00:00-03:00",
+                seen="2026-12-05T12:00:00-03:00",
+            )
+            j_max_att, saved_max_att = _seed("MaxAttCo", "https://maxatt.gupy.io/jobs/6", decision="awaiting_ai", desc=long_desc)
+            store.conn.execute(
+                "UPDATE job_history SET reentry_attempts = ? WHERE job_key = ?",
+                (dedup_store.MAX_AWAITING_AI_ATTEMPTS, saved_max_att["job_key"]),
+            )
+            store.conn.commit()
+
+            all_pkeys = []
+            for item in (j_app, j_ent, j_disc, j_saved, j_old_wait, j_max_att):
+                all_pkeys.extend(dedup_store.extract_dedup_keys(item).as_prefixed_keys())
+
+            eligible = store.find_backfill_eligible_keys(all_pkeys, min_description_chars=120, reference_now=ref_now)
+            self.assertEqual(
+                eligible,
+                set(dedup_store.extract_dedup_keys(j_saved).as_prefixed_keys()),
+            )
+            cands = store.list_backfill_candidates(min_description_chars=120, reference_now=ref_now)
+            self.assertEqual([c["company"] for c in cands], ["SavedCo"])
+            self.assertEqual(cands[0]["_reentry_reason"], "awaiting_ai")
+
+            # Codex #2161: cluster com outra URL ja recomendada nao pode reentrar via alias below_min_score
+            alias_below = {
+                "title": "Incident Manager",
+                "company": "CrossBoardCo",
+                "url": "https://himalayas.app/companies/crossboardco/jobs/incident-manager",
+                "published_date": "2026-12-05T10:00:00-03:00",
+                "description": "",
+            }
+            store.record_job_observation(
+                alias_below,
+                decision="below_min_score",
+                score=40,
+                track_winner="A",
+                seen_at="2026-12-05T12:00:00-03:00",
+            )
+            canonical_rec = {
+                "title": "Incident Manager",
+                "company": "CrossBoardCo",
+                "url": "https://crossboardco.gupy.io/jobs/777",
+                "published_date": "2026-12-06T10:00:00-03:00",
+                "description": long_desc,
+            }
+            store.record_job_observation(
+                canonical_rec,
+                decision="recommended",
+                score=86,
+                track_winner="A",
+                seen_at="2026-12-06T12:00:00-03:00",
+            )
+            # Mesmo que um lote traga [alias_below, canonical_rec] compartilhando cross_board_key,
+            # find_terminal_keys bloqueia o backfill do cluster inteiro
+            backfill_cluster: list[dict] = []
+            deduped = dedup_store.deduplicate_jobs(
+                [alias_below, canonical_rec, j_app, j_disc, j_ent],
+                store=store,
+                check_store=True,
+                track_reposts=True,
+                backfill_out=backfill_cluster,
+                reference_now=ref_now,
+            )
+            self.assertEqual(deduped, [])
+            self.assertEqual(backfill_cluster, [])
+
+            # Incremento real de reentry_attempts (0 -> 1 -> 2 -> 3) e preservacao de last_seen_at em backfill interno
+            real_wait = {
+                "title": "Analista de Suporte N2",
+                "company": "RealWaitCo",
+                "url": "https://realwait.gupy.io/jobs/888",
+                "published_date": "2026-12-06T10:00:00-03:00",
+                "description": long_desc,
+            }
+            rw0 = store.record_job_observation(
+                real_wait,
+                decision="awaiting_ai",
+                score=62,
+                track_winner="A",
+                seen_at="2026-12-06T12:00:00-03:00",
+            )
+            self.assertEqual(rw0["reentry_attempts"], 0)
+            for round_idx in (1, 2, 3):
+                self.assertTrue(
+                    bool(
+                        store.find_backfill_eligible_keys(
+                            dedup_store.extract_dedup_keys(real_wait).as_prefixed_keys(),
+                            reference_now=ref_now,
+                        )
+                    )
+                )
+                rw_next = store.record_job_observation(
+                    real_wait,
+                    decision="awaiting_ai",
+                    score=62,
+                    track_winner="A",
+                    seen_at=f"2026-12-07T1{round_idx}:00:00-03:00",
+                    is_backfill=True,
+                )
+                self.assertEqual(rw_next["reentry_attempts"], round_idx)
+                self.assertEqual(rw_next["last_seen_at"], "2026-12-06T12:00:00-03:00")
+            self.assertEqual(
+                store.find_backfill_eligible_keys(
+                    dedup_store.extract_dedup_keys(real_wait).as_prefixed_keys(),
+                    reference_now=ref_now,
+                ),
+                set(),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

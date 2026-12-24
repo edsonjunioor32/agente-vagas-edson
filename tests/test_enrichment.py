@@ -753,6 +753,56 @@ class EnrichmentTests(unittest.TestCase):
         self.assertNotIn("SECRET", result["error"])
         self.assertIn("https://api.example.com/v1/job", result["error"])
 
+    def test_min_description_chars_120_shared_across_extractors_and_liveness(self):
+        self.assertEqual(enrichment.MIN_DESCRIPTION_CHARS, 120)
+        desc_135 = (
+            "Atuacao 100% remota em suporte N2 de sistemas, SQL Oracle, APIs REST, "
+            "Webhooks, Splunk, Datadog, RCA, ITIL, cartoes e incidentes criticos."
+        )[:135]
+        self.assertEqual(len(desc_135), 135)
+
+        ld_html = f'<script type="application/ld+json">{json.dumps({"@type": "JobPosting", "description": desc_135})}</script>'
+        extracted_ld, method_ld = enrichment.extract_description_from_html(ld_html)
+        self.assertEqual(method_ld, "json-ld")
+        self.assertGreaterEqual(len(extracted_ld), 120)
+
+        self.assertGreaterEqual(
+            len(enrichment.extract_inhire_description({"description": desc_135})),
+            120,
+        )
+        self.assertGreaterEqual(
+            len(enrichment.extract_greenhouse_description({"content": desc_135})),
+            120,
+        )
+
+        short_cached = {
+            "title": "Suporte N2",
+            "url": "https://empresa.com/jobs/liveness-135",
+            "description": "curta",
+            "liveness_status": "cached",
+        }
+        with patch.object(
+            enrichment,
+            "fetch_job_description",
+            return_value={
+                "status": "enriched",
+                "method": "json-ld",
+                "error": "",
+                "description": desc_135,
+                "http_status": 200,
+                "liveness_status": "alive",
+                "liveness_span": "",
+                "is_active": True,
+                "liveness_reason": "",
+                "location": "",
+            },
+        ):
+            lv_stats = enrichment.verify_cached_finalists_liveness([short_cached], limit=5, workers=1)
+
+        self.assertEqual(lv_stats["alive"], 1)
+        self.assertEqual(short_cached["description"], desc_135)
+        self.assertEqual(short_cached["description_length"], 135)
+
 
 if __name__ == "__main__":
     unittest.main()

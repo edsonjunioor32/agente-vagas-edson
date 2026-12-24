@@ -1569,6 +1569,779 @@ class PipelineV3E2ETests(unittest.TestCase):
         self.assertNotIn("WeakGenericCo", str(fake_client.interactions.calls[0].get("input") or ""))
         self.assertEqual([j["company"] for j in payload["jobs"]], ["StrongRemoteCo"])
 
+    def test_backfill_rehydrates_below_min_score_jobs_e2e_135_and_full_desc_with_gate_and_gemini(self):
+        import sqlite3
+
+        def _create_desc_db(db_path: Path, rows: list[dict]) -> None:
+            db_path.unlink(missing_ok=True)
+            conn = sqlite3.connect(str(db_path))
+            conn.executescript(
+                """
+                CREATE TABLE job_descriptions (
+                    job_uid TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    native_id TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL DEFAULT '',
+                    company TEXT NOT NULL DEFAULT '',
+                    url TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    description_sha256 TEXT NOT NULL DEFAULT '',
+                    content_kind TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    http_status INTEGER,
+                    error TEXT NOT NULL DEFAULT '',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    first_seen_at TEXT NOT NULL,
+                    last_seen_at TEXT NOT NULL,
+                    checked_at TEXT NOT NULL DEFAULT '',
+                    fetched_at TEXT NOT NULL DEFAULT '',
+                    next_attempt_at TEXT NOT NULL DEFAULT '',
+                    parser_version TEXT NOT NULL DEFAULT ''
+                );
+                CREATE VIRTUAL TABLE job_descriptions_fts USING fts5(
+                    job_uid UNINDEXED, source, title, company, description, url UNINDEXED
+                );
+                """
+            )
+            for row in rows:
+                conn.execute(
+                    """
+                    INSERT INTO job_descriptions (
+                        job_uid, source, native_id, title, company, url,
+                        description, description_sha256, content_kind, status,
+                        http_status, error, attempts, first_seen_at, last_seen_at,
+                        checked_at, fetched_at, next_attempt_at, parser_version
+                    ) VALUES (?, 'gupy', ?, ?, ?, ?, ?, '', 'json-ld', 'fetched', 200, '', 1,
+                              '2026-12-06T10:00:00Z', '2026-12-06T10:00:00Z',
+                              '2026-12-06T10:00:00Z', '2026-12-06T10:00:00Z', '', '1')
+                    """,
+                    (
+                        row["job_uid"],
+                        row["native_id"],
+                        row["title"],
+                        row["company"],
+                        row["url"],
+                        row["description"],
+                    ),
+                )
+            conn.commit()
+            conn.close()
+
+        desc_135 = (
+            "100% remoto Brasil suporte N2 cartoes BaaS, SQL Oracle, APIs REST Webhooks, "
+            "Splunk Datadog RCA ITIL Jira Zendesk e incidentes criticos."
+        )
+        desc_135 = desc_135[:135]
+        self.assertEqual(len(desc_135), 135)
+
+        gate_reject_desc = (
+            "Atuacao presencial em Sao Paulo 5x por semana como desenvolvedor Java Spring Boot "
+            "e Angular em projetos de software de producao com requisitos de graduacao obrigatoria."
+        )
+
+        # Rodada 1: 4 vagas chegam sem descrição e sem skills -> todas caem em below_min_score
+        records_r1 = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "BackfillFullCo",
+                "url": "https://backfillfull.gupy.io/jobs/81001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T12:00:00-03:00",
+                "skills": "",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "Backfill135Co",
+                "url": "https://backfill135.gupy.io/jobs/81002",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T12:00:00-03:00",
+                "skills": "",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "BackfillGateCo",
+                "url": "https://backfillgate.gupy.io/jobs/81003",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T12:00:00-03:00",
+                "skills": "",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "BackfillNoDescCo",
+                "url": "https://backfillnodesc.gupy.io/jobs/81004",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T12:00:00-03:00",
+                "skills": "",
+            },
+        ]
+        snap_r1 = _make_v4_snapshot(records_r1)
+        # Rodada 2: apenas BackfillFullCo e BackfillNoDescCo continuam no snapshot;
+        # Backfill135Co e BackfillGateCo já saíram do snapshot e vêm via list_backfill_candidates.
+        snap_r2 = _make_v4_snapshot([records_r1[0], records_r1[3]])
+
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        fake_client = _FakeGeminiClient(
+            {
+                "BackfillFullCo": {
+                    "score": 88,
+                    "track_winner": "A",
+                    "track_scores": {"A": 88, "B": 80, "C": 76},
+                    "evidence_spans": ["Operacoes de Cartoes, SQL e Oracle, APIs REST e Splunk"],
+                    "gaps": [],
+                    "rationale_ptbr": "Aderencia excelente apos backfill completo.",
+                },
+                "Backfill135Co": {
+                    "score": 82,
+                    "track_winner": "A",
+                    "track_scores": {"A": 82, "B": 76, "C": 72},
+                    "evidence_spans": ["suporte N2 cartoes BaaS, SQL Oracle, APIs REST Webhooks"],
+                    "gaps": [],
+                    "rationale_ptbr": "Aderencia comprovada com descricao de 135 chars.",
+                },
+            }
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            radar_db = tmp / "radar.sqlite3"
+            desc_db = tmp / "descriptions.sqlite3"
+            # Rodada 1: descriptions.sqlite3 ainda vazio (sem descrições)
+            _create_desc_db(desc_db, [])
+
+            r1_now = datetime(2026, 12, 6, 8, 45, 0, tzinfo=BR_TZ)
+            r2_now = datetime(2026, 12, 7, 8, 45, 0, tzinfo=BR_TZ)
+
+            payload_r1 = pipeline_v2.run_pipeline_v3(
+                snapshot=snap_r1,
+                profile=profile,
+                output_dir=tmp / "out_r1",
+                now=r1_now,
+                max_age_days=7,
+                min_score=70,
+                enable_enrichment=False,
+                enable_semantic=False,
+                db_path=radar_db,
+                descriptions_db=desc_db,
+                persist_observations=True,
+            )
+            self.assertEqual(payload_r1["count"], 0)
+
+            with dedup_store.RadarStore(radar_db) as store:
+                for co in ("BackfillFullCo", "Backfill135Co", "BackfillGateCo", "BackfillNoDescCo"):
+                    row = store.conn.execute(
+                        "SELECT decision, description FROM job_history WHERE company = ?",
+                        (co,),
+                    ).fetchone()
+                    self.assertIsNotNone(row)
+                    self.assertEqual(row["decision"], "below_min_score")
+                    self.assertEqual(row["description"], "")
+
+            # Entre R1 e R2: collector popula descriptions.sqlite3 para 3 vagas (1 sem descrição)
+            _create_desc_db(
+                desc_db,
+                [
+                    {
+                        "job_uid": "gupy:81001",
+                        "native_id": "81001",
+                        "title": "Analista de Suporte N2 - Cartoes",
+                        "company": "BackfillFullCo",
+                        "url": "https://backfillfull.gupy.io/jobs/81001",
+                        "description": STRONG_REMOTE_DESC,
+                    },
+                    {
+                        "job_uid": "gupy:81002",
+                        "native_id": "81002",
+                        "title": "Analista de Suporte N2 - Cartoes",
+                        "company": "Backfill135Co",
+                        "url": "https://backfill135.gupy.io/jobs/81002",
+                        "description": desc_135,
+                    },
+                    {
+                        "job_uid": "gupy:81003",
+                        "native_id": "81003",
+                        "title": "Analista de Suporte N2 - Cartoes",
+                        "company": "BackfillGateCo",
+                        "url": "https://backfillgate.gupy.io/jobs/81003",
+                        "description": gate_reject_desc,
+                    },
+                ],
+            )
+
+            def _fake_liveness_fetch(url, timeout=10, max_bytes=2500000):
+                if "81001" in url:
+                    return _make_fetch_result(STRONG_REMOTE_DESC, liveness_status="alive")
+                if "81002" in url:
+                    return _make_fetch_result(desc_135, liveness_status="alive")
+                raise AssertionError(f"Nao deveria buscar URL fora do backfill aprovado: {url}")
+
+            with mock.patch(
+                "enrichment.fetch_job_description",
+                side_effect=_fake_liveness_fetch,
+            ):
+                payload_r2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snap_r2,
+                    profile=profile,
+                    output_dir=tmp / "out_r2",
+                    now=r2_now,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    gemini_client=fake_client,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual(payload_r2["description_cache"]["backfilled_from_cache"], 3)
+            self.assertEqual(
+                {j["company"] for j in payload_r2["jobs"]},
+                {"BackfillFullCo", "Backfill135Co"},
+            )
+            disk_json = json.loads((tmp / "out_r2" / "vagas_ranqueadas.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                {j["company"] for j in disk_json["jobs"]},
+                {"BackfillFullCo", "Backfill135Co"},
+            )
+            self.assertTrue(all("_backfill_candidate" not in j for j in disk_json["jobs"]))
+
+            with dedup_store.RadarStore(radar_db) as store:
+                rows = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT * FROM job_history").fetchall()
+                }
+                self.assertEqual(rows["BackfillFullCo"]["decision"], "recommended")
+                self.assertEqual(rows["BackfillFullCo"]["score_method"], "radar_v3_hybrid")
+                self.assertEqual(rows["BackfillFullCo"]["last_score"], 88)
+                self.assertEqual(rows["BackfillFullCo"]["seen_count"], 1)
+                self.assertEqual(rows["BackfillFullCo"]["repost_count"], 1)
+                self.assertEqual(rows["BackfillFullCo"]["is_repost"], 0)
+
+                self.assertEqual(rows["Backfill135Co"]["decision"], "recommended")
+                self.assertEqual(rows["Backfill135Co"]["score_method"], "radar_v3_hybrid")
+                self.assertEqual(rows["Backfill135Co"]["last_score"], 70)
+                self.assertEqual(rows["Backfill135Co"]["seen_count"], 1)
+                self.assertEqual(rows["Backfill135Co"]["repost_count"], 1)
+                self.assertEqual(rows["Backfill135Co"]["is_repost"], 0)
+
+                self.assertEqual(rows["BackfillGateCo"]["decision"], "gate_rejected")
+                self.assertEqual(rows["BackfillGateCo"]["seen_count"], 1)
+                self.assertEqual(rows["BackfillGateCo"]["repost_count"], 1)
+                self.assertEqual(rows["BackfillGateCo"]["is_repost"], 0)
+
+                # BackfillNoDescCo não tinha descrição no descriptions.sqlite3 -> não reprocessada
+                self.assertEqual(rows["BackfillNoDescCo"]["decision"], "below_min_score")
+                self.assertEqual(rows["BackfillNoDescCo"]["seen_count"], 1)
+                self.assertEqual(rows["BackfillNoDescCo"]["description"], "")
+
+    def test_reentry_e2e_gemini_fallback_idempotency_and_dead_404_non_loop(self):
+        gemini_calls: list[str] = []
+        fail_first_fallback = {"fail": True}
+
+        class _FlakyInteractions:
+            def create(self, **kwargs):
+                prompt = str(kwargs.get("input") or "")
+                gemini_calls.append(prompt)
+                if "FallbackRetryCo" in prompt and fail_first_fallback["fail"]:
+                    raise RuntimeError("503 temporary upstream error")
+                payload = {
+                    "score": 84,
+                    "track_winner": "A",
+                    "track_scores": {"A": 84, "B": 76, "C": 70},
+                    "evidence_spans": ["Operacoes de Cartoes, SQL e Oracle, APIs REST e Splunk"],
+                    "gaps": [],
+                    "rationale_ptbr": "Aprovada apos retry do Gemini.",
+                }
+                return _FakeInteraction(output_text=json.dumps(payload, ensure_ascii=False))
+
+        class _FlakyGeminiClient:
+            def __init__(self):
+                self.interactions = _FlakyInteractions()
+
+        desc_ok = STRONG_REMOTE_DESC
+        records_r1 = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "FallbackRetryCo",
+                "url": "https://fallbackretry.gupy.io/jobs/92001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T12:00:00-03:00",
+                "skills": "SQL Oracle REST APIs Splunk Datadog ITIL",
+                "description": desc_ok,
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "DeadOnLivenessCo",
+                "url": "https://deadonliveness.gupy.io/jobs/92002",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-05T12:00:00-03:00",
+                "skills": "SQL Oracle REST APIs Splunk Datadog ITIL",
+                "description": desc_ok,
+            },
+        ]
+        snap_r1 = _make_v4_snapshot(records_r1)
+        # Rodada 2: DeadOnLivenessCo continua no feed (mas nunca pode reentrar por ser dead_http_404),
+        # enquanto FallbackRetryCo saiu do snapshot e vem via store_backfill por semantic_api_fallback.
+        snap_r2 = _make_v4_snapshot([records_r1[1]])
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        client = _FlakyGeminiClient()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            radar_db = tmp / "radar.sqlite3"
+            desc_db = tmp / "descriptions.sqlite3"
+            conn = __import__("sqlite3").connect(str(desc_db))
+            try:
+                conn.executescript(
+                    """
+                    CREATE TABLE job_descriptions (
+                        job_uid TEXT PRIMARY KEY, source TEXT NOT NULL, native_id TEXT NOT NULL DEFAULT '',
+                        title TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+                        url TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                        description_sha256 TEXT NOT NULL DEFAULT '', content_kind TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'fetched', http_status INTEGER DEFAULT 200,
+                        error TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 1,
+                        first_seen_at TEXT NOT NULL DEFAULT '', last_seen_at TEXT NOT NULL DEFAULT '',
+                        checked_at TEXT NOT NULL DEFAULT '', fetched_at TEXT NOT NULL DEFAULT '',
+                        next_attempt_at TEXT NOT NULL DEFAULT '', parser_version TEXT NOT NULL DEFAULT '1'
+                    );
+                    CREATE VIRTUAL TABLE job_descriptions_fts USING fts5(
+                        job_uid UNINDEXED, source, title, company, description, url UNINDEXED
+                    );
+                    """
+                )
+                conn.execute(
+                    "INSERT INTO job_descriptions (job_uid, source, native_id, title, company, url, description, status) "
+                    "VALUES ('gupy:92001', 'gupy', '92001', 'Analista de Suporte N2 - Cartoes', 'FallbackRetryCo', 'https://fallbackretry.gupy.io/jobs/92001', ?, 'fetched')",
+                    (desc_ok,),
+                )
+                conn.execute(
+                    "INSERT INTO job_descriptions (job_uid, source, native_id, title, company, url, description, status) "
+                    "VALUES ('gupy:92002', 'gupy', '92002', 'Analista de Suporte N2 - Cartoes', 'DeadOnLivenessCo', 'https://deadonliveness.gupy.io/jobs/92002', ?, 'fetched')",
+                    (desc_ok,),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+            liveness_calls: list[str] = []
+
+            def _liveness_r1(url, timeout=10, max_bytes=2500000):
+                liveness_calls.append(url)
+                if "92002" in url:
+                    return {
+                        "status": "closed_http_404",
+                        "method": "",
+                        "error": "HTTP 404",
+                        "description": "",
+                        "http_status": 404,
+                        "liveness_status": "dead_http_404",
+                        "liveness_span": "HTTP 404",
+                        "is_active": False,
+                        "liveness_reason": "http_404",
+                        "location": "",
+                    }
+                return {
+                    "status": "enriched",
+                    "method": "json-ld",
+                    "error": "",
+                    "description": desc_ok,
+                    "http_status": 200,
+                    "liveness_status": "alive",
+                    "liveness_span": "",
+                    "is_active": True,
+                    "liveness_reason": "",
+                    "location": "",
+                }
+
+            # Rodada 1: Gemini falha em FallbackRetryCo (grava semantic_api_fallback);
+            # DeadOnLivenessCo retorna 404 no liveness e grava dead_url/dead_http_404.
+            with mock.patch("enrichment.fetch_job_description", side_effect=_liveness_r1):
+                r1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snap_r1,
+                    profile=profile,
+                    output_dir=tmp / "out1",
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    gemini_client=client,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual(r1["jobs"], [])
+            with dedup_store.RadarStore(radar_db) as store:
+                by_co = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT * FROM job_history").fetchall()
+                }
+                self.assertEqual(by_co["FallbackRetryCo"]["decision"], "semantic_api_fallback")
+                self.assertIn(by_co["DeadOnLivenessCo"]["decision"], {"gate_rejected", "dead_url"})
+                self.assertEqual(by_co["DeadOnLivenessCo"]["liveness_status"], "dead_http_404")
+
+            # Rodada 2: Gemini volta a funcionar -> APENAS FallbackRetryCo reentra, DeadOnLivenessCo NAO faz loop
+            fail_first_fallback["fail"] = False
+            liveness_calls.clear()
+            gemini_calls.clear()
+            with mock.patch("enrichment.fetch_job_description", side_effect=_liveness_r1):
+                r2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snap_r2,
+                    profile=profile,
+                    output_dir=tmp / "out2",
+                    now=REF_NOW + timedelta(hours=1),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    gemini_client=client,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual([j["company"] for j in r2["jobs"]], ["FallbackRetryCo"])
+            self.assertEqual(len(gemini_calls), 1)
+            self.assertFalse(any("92002" in u for u in liveness_calls))
+            with dedup_store.RadarStore(radar_db) as store:
+                by_co = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT * FROM job_history").fetchall()
+                }
+                self.assertEqual(by_co["FallbackRetryCo"]["decision"], "recommended")
+                self.assertEqual(by_co["FallbackRetryCo"]["seen_count"], 1)
+
+            # Rodada 3: Idempotencia — rodar novamente com mesmo snapshot nao duplica recommended nem chama Gemini
+            gemini_calls.clear()
+            liveness_calls.clear()
+            with mock.patch("enrichment.fetch_job_description", side_effect=_liveness_r1):
+                r3 = pipeline_v2.run_pipeline_v3(
+                    snapshot=snap_r1,
+                    profile=profile,
+                    output_dir=tmp / "out3",
+                    now=REF_NOW + timedelta(hours=2),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    gemini_client=client,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual(r3["jobs"], [])
+            self.assertEqual(gemini_calls, [])
+            self.assertEqual(liveness_calls, [])
+
+    def test_sonda_claude_13_fortes_mais_3_adjacentes_62_limite_12_e_reserva_55_69(self):
+        import sqlite3
+
+        def _setup_desc_db(db_path: Path, jobs_list: list[dict]) -> None:
+            conn = sqlite3.connect(str(db_path))
+            try:
+                conn.executescript(
+                    """
+                    CREATE TABLE job_descriptions (
+                        job_uid TEXT PRIMARY KEY, source TEXT NOT NULL, native_id TEXT NOT NULL DEFAULT '',
+                        title TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+                        url TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                        description_sha256 TEXT NOT NULL DEFAULT '', content_kind TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'fetched', http_status INTEGER DEFAULT 200,
+                        error TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 1,
+                        first_seen_at TEXT NOT NULL DEFAULT '', last_seen_at TEXT NOT NULL DEFAULT '',
+                        checked_at TEXT NOT NULL DEFAULT '', fetched_at TEXT NOT NULL DEFAULT '',
+                        next_attempt_at TEXT NOT NULL DEFAULT '', parser_version TEXT NOT NULL DEFAULT '1'
+                    );
+                    CREATE VIRTUAL TABLE job_descriptions_fts USING fts5(
+                        job_uid UNINDEXED, source, title, company, description, url UNINDEXED
+                    );
+                    """
+                )
+                for idx, rec in enumerate(jobs_list, 1):
+                    nid = rec["url"].rsplit("/", 1)[-1]
+                    conn.execute(
+                        "INSERT INTO job_descriptions (job_uid, source, native_id, title, company, url, description, status) "
+                        "VALUES (?, 'gupy', ?, ?, ?, ?, ?, 'fetched')",
+                        (f"gupy:{nid}", nid, rec["title"], rec["company"], rec["url"], STRONG_REMOTE_DESC),
+                    )
+                conn.commit()
+            finally:
+                conn.close()
+
+        class _ProbeInteractions:
+            def __init__(self):
+                self.evaluated_companies: list[str] = []
+
+            def create(self, **kwargs):
+                prompt = str(kwargs.get("input") or "")
+                for tag_idx in range(1, 30):
+                    for prefix in ("Strong", "Adj"):
+                        marker = f"{prefix}{tag_idx:02d}Co"
+                        if marker in prompt:
+                            self.evaluated_companies.append(marker)
+                payload = {
+                    "score": 76,
+                    "track_winner": "A",
+                    "track_scores": {"A": 76, "B": 72, "C": 68},
+                    "evidence_spans": ["Operacoes de Cartoes, SQL e Oracle, APIs REST e Splunk"],
+                    "gaps": [],
+                    "rationale_ptbr": "Aprovada na sonda de fila do Gemini.",
+                }
+                return _FakeInteraction(output_text=json.dumps(payload, ensure_ascii=False))
+
+        class _ProbeGeminiClient:
+            def __init__(self):
+                self.interactions = _ProbeInteractions()
+
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        lv_ok = lambda u, timeout=10, max_bytes=2500000: _make_fetch_result(
+            STRONG_REMOTE_DESC, liveness_status="alive"
+        )
+
+        # Cenario A: Sonda exata do Claude (13 fortes + 3 adjacentes nota 62, limite 12, reserva 0):
+        # Na R1 as 12 fortes consomem os slots; as 3 adjacentes viram 'awaiting_ai'; na R2 todas as 3 sao avaliadas pelo Gemini.
+        strong_13 = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": f"Strong{i:02d}Co",
+                "url": f"https://strong{i:02d}.gupy.io/jobs/{70000 + i}",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL Oracle REST APIs Splunk Datadog ITIL",
+            }
+            for i in range(1, 14)
+        ]
+        adj_3 = [
+            {
+                "title": "Analista Funcional Pleno",
+                "company": f"Adj{i:02d}Co",
+                "url": f"https://adj{i:02d}.gupy.io/jobs/{71000 + i}",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "",
+            }
+            for i in range(1, 4)
+        ]
+        # Confirma que titulo adjacente sem match direto realmente pontua 62 no scoring_v3 vigente
+        probe_adj = dict(adj_3[0], description=STRONG_REMOTE_DESC)
+        det_adj, _ = scoring_v3.score_deterministic_v3(probe_adj, profile)
+        self.assertEqual(det_adj, 62)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            radar_db = tmp / "probe_a.sqlite3"
+            desc_db = tmp / "desc_a.sqlite3"
+            _setup_desc_db(desc_db, [*strong_13, *adj_3])
+            client_a = _ProbeGeminiClient()
+
+            with mock.patch("enrichment.fetch_job_description", side_effect=lv_ok):
+                r1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([*strong_13, *adj_3]),
+                    profile=profile,
+                    output_dir=tmp / "out_a1",
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=12,
+                    semantic_reserved_mid_slots=0,
+                    gemini_client=client_a,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual(len(client_a.interactions.evaluated_companies), 12)
+            self.assertFalse(any(c.startswith("Adj") for c in client_a.interactions.evaluated_companies))
+            with dedup_store.RadarStore(radar_db) as store:
+                by_cmp = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT * FROM job_history").fetchall()
+                }
+                for i in range(1, 4):
+                    self.assertEqual(by_cmp[f"Adj{i:02d}Co"]["decision"], "awaiting_ai")
+
+            client_a.interactions.evaluated_companies.clear()
+            with mock.patch("enrichment.fetch_job_description", side_effect=lv_ok):
+                r2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([strong_13[0]]),
+                    profile=profile,
+                    output_dir=tmp / "out_a2",
+                    now=REF_NOW + timedelta(hours=2),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=12,
+                    semantic_reserved_mid_slots=0,
+                    gemini_client=client_a,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual(set(client_a.interactions.evaluated_companies), {"Adj01Co", "Adj02Co", "Adj03Co"})
+            self.assertEqual({j["company"] for j in r2["jobs"]}, {"Adj01Co", "Adj02Co", "Adj03Co"})
+
+        # Cenario B: Reserva ativa padrao (limit=12 -> 2 slots 55-69) com 13 fortes + 5 adjacentes (62):
+        # R1 avalia 10 fortes + 2 adjacentes via reserva; os outros 3 adjacentes viram 'awaiting_ai' e entram na R2.
+        adj_5 = [
+            *adj_3,
+            {
+                "title": "Analista Funcional Pleno",
+                "company": "Adj04Co",
+                "url": "https://adj04.gupy.io/jobs/71004",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "",
+            },
+            {
+                "title": "Analista Funcional Pleno",
+                "company": "Adj05Co",
+                "url": "https://adj05.gupy.io/jobs/71005",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            radar_db = tmp / "probe_b.sqlite3"
+            desc_db = tmp / "desc_b.sqlite3"
+            _setup_desc_db(desc_db, [*strong_13, *adj_5])
+            client_b = _ProbeGeminiClient()
+
+            with mock.patch("enrichment.fetch_job_description", side_effect=lv_ok):
+                r_b1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([*strong_13, *adj_5]),
+                    profile=profile,
+                    output_dir=tmp / "out_b1",
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=12,
+                    gemini_client=client_b,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            r1_adj = [c for c in client_b.interactions.evaluated_companies if c.startswith("Adj")]
+            self.assertEqual(len(client_b.interactions.evaluated_companies), 12)
+            self.assertEqual(len(r1_adj), 2)
+            with dedup_store.RadarStore(radar_db) as store:
+                awaiting = {
+                    row["company"]
+                    for row in store.conn.execute(
+                        "SELECT company FROM job_history WHERE decision = 'awaiting_ai'"
+                    ).fetchall()
+                }
+            self.assertEqual(len(awaiting), 3)
+
+            client_b.interactions.evaluated_companies.clear()
+            with mock.patch("enrichment.fetch_job_description", side_effect=lv_ok):
+                r_b2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([strong_13[0]]),
+                    profile=profile,
+                    output_dir=tmp / "out_b2",
+                    now=REF_NOW + timedelta(hours=2),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=12,
+                    gemini_client=client_b,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual(set(client_b.interactions.evaluated_companies), awaiting)
+            self.assertEqual({j["company"] for j in r_b2["jobs"]}, awaiting)
+
+    def test_snapshot_generated_at_freshness_retry_and_stale_warning(self):
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        run_now = datetime(2026, 12, 7, 10, 0, 0, tzinfo=BR_TZ)
+        rec = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "FreshnessCo",
+                "url": "https://fresh.gupy.io/jobs/88001",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-07T09:00:00-03:00",
+                "skills": "SQL Oracle REST APIs Splunk Datadog ITIL",
+            }
+        ]
+        stale_snap = dict(_make_v4_snapshot(rec), generated_at="2026-12-06T22:00:00-03:00")
+        fresh_snap = dict(_make_v4_snapshot(rec), generated_at="2026-12-07T09:28:00-03:00")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            sleeps: list[int] = []
+            responses = iter([stale_snap, fresh_snap])
+
+            with mock.patch("pipeline.load_json_url", side_effect=lambda url: next(responses)):
+                payload_ok = pipeline_v2.run_pipeline_v3(
+                    source_url="https://raw.githubusercontent.com/example/repo/main/vagas.json",
+                    profile=profile,
+                    output_dir=tmp / "out_ok",
+                    now=run_now,
+                    enable_enrichment=False,
+                    enable_semantic=False,
+                    freshness_retries=3,
+                    freshness_retry_delay_seconds=5,
+                    sleep_fn=lambda s: sleeps.append(s),
+                )
+
+            self.assertEqual(sleeps, [5])
+            self.assertTrue(payload_ok["snapshot_freshness"]["fresh"])
+            self.assertEqual(payload_ok["snapshot_freshness"]["attempts"], 2)
+            resumo_ok = (tmp / "out_ok" / "resumo.md").read_text(encoding="utf-8")
+            self.assertIn("Frescor do snapshot", resumo_ok)
+
+            # Caso continue velho apos todas as tentativas -> registra alerta no JSON e resumo.md
+            sleeps.clear()
+            with mock.patch("pipeline.load_json_url", return_value=stale_snap):
+                payload_stale = pipeline_v2.run_pipeline_v3(
+                    source_url="https://raw.githubusercontent.com/example/repo/main/vagas.json",
+                    profile=profile,
+                    output_dir=tmp / "out_stale",
+                    now=run_now,
+                    enable_enrichment=False,
+                    enable_semantic=False,
+                    freshness_retries=2,
+                    freshness_retry_delay_seconds=5,
+                    sleep_fn=lambda s: sleeps.append(s),
+                )
+
+            self.assertEqual(sleeps, [5, 5])
+            self.assertFalse(payload_stale["snapshot_freshness"]["fresh"])
+            self.assertEqual(payload_stale["snapshot_freshness"]["attempts"], 3)
+            self.assertIn("defasado", payload_stale["snapshot_freshness"]["warning"])
+            resumo_stale = (tmp / "out_stale" / "resumo.md").read_text(encoding="utf-8")
+            self.assertIn("ALERTA — Snapshot defasado", resumo_stale)
+
 
 if __name__ == "__main__":
     unittest.main()

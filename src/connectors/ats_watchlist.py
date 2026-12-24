@@ -62,6 +62,7 @@ ORACLE_ALLOWED_HOST_SUFFIXES: tuple[str, ...] = (".oraclecloud.com",)
 
 DEFAULT_TIMEOUT = 12
 DEFAULT_MAX_BYTES = 5_000_000
+DEFAULT_GREENHOUSE_MAX_BYTES = 15_000_000
 DEFAULT_WORKDAY_LIMIT = 20
 DEFAULT_WORKDAY_MAX_RETRIES = 2
 DEFAULT_WORKDAY_BACKOFF_BASE = 1.0
@@ -778,7 +779,7 @@ def _fetch_greenhouse_board_internal(
     timeout: int = DEFAULT_TIMEOUT,
     opener: Any = None,
     title_keywords: Sequence[str] | None = None,
-    max_bytes: int = DEFAULT_MAX_BYTES,
+    max_bytes: int = DEFAULT_GREENHOUSE_MAX_BYTES,
 ) -> tuple[list[dict[str, Any]], int]:
     company_override = ""
     raw_board = board
@@ -899,7 +900,7 @@ def fetch_greenhouse_board(
     timeout: int = DEFAULT_TIMEOUT,
     opener: Any = None,
     title_keywords: Sequence[str] | None = None,
-    max_bytes: int = DEFAULT_MAX_BYTES,
+    max_bytes: int = DEFAULT_GREENHOUSE_MAX_BYTES,
 ) -> list[dict[str, Any]]:
     """Coleta vagas de um board publico Greenhouse com ?content=true e filtro BR."""
     jobs, _ = _fetch_greenhouse_board_internal(
@@ -1358,7 +1359,7 @@ def fetch_watchlist_jobs(
     ats_filter: Sequence[str] | set[str] | str | None = None,
     root: Path | None = None,
     fetch_inhire_details: bool = True,
-    max_bytes: int = DEFAULT_MAX_BYTES,
+    max_bytes: int | None = None,
     workday_max_retries: int = DEFAULT_WORKDAY_MAX_RETRIES,
     workday_backoff_base: float = DEFAULT_WORKDAY_BACKOFF_BASE,
     workday_spacing: float | None = None,
@@ -1366,6 +1367,8 @@ def fetch_watchlist_jobs(
 ) -> WatchlistResult:
     """Orquestra a coleta multi-ATS isolando falhas por empresa/endpoint."""
     selected_ats = _normalize_ats_filter(ats_filter)
+    effective_default_max_bytes = DEFAULT_MAX_BYTES if max_bytes is None else max_bytes
+    effective_greenhouse_max_bytes = DEFAULT_GREENHOUSE_MAX_BYTES if max_bytes is None else max_bytes
     resolved_sleep = sleep_fn if sleep_fn is not None else time.sleep
     if workday_spacing is not None:
         effective_workday_spacing = max(0.0, float(workday_spacing))
@@ -1415,7 +1418,7 @@ def fetch_watchlist_jobs(
                         opener=opener,
                         fetch_details=fetch_inhire_details,
                         title_keywords=title_keywords,
-                        max_bytes=max_bytes,
+                        max_bytes=effective_default_max_bytes,
                     )
                     if detail_errors:
                         result.errors.extend(detail_errors)
@@ -1426,7 +1429,7 @@ def fetch_watchlist_jobs(
                         timeout=timeout,
                         opener=opener,
                         title_keywords=title_keywords,
-                        max_bytes=max_bytes,
+                        max_bytes=effective_greenhouse_max_bytes,
                     )
                 elif ats_name == "workday":
                     jobs, skipped = _fetch_workday_site_internal(
@@ -1434,7 +1437,7 @@ def fetch_watchlist_jobs(
                         timeout=timeout,
                         opener=opener,
                         title_keywords=title_keywords,
-                        max_bytes=max_bytes,
+                        max_bytes=effective_default_max_bytes,
                         max_retries=workday_max_retries,
                         backoff_base=workday_backoff_base,
                         sleep_fn=resolved_sleep,
@@ -1445,7 +1448,7 @@ def fetch_watchlist_jobs(
                         timeout=timeout,
                         opener=opener,
                         title_keywords=title_keywords,
-                        max_bytes=max_bytes,
+                        max_bytes=effective_default_max_bytes,
                     )
                 else:
                     continue

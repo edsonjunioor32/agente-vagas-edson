@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import cv_fact_verifier
+import enrichment
 import profile_loader
 import scoring_v3
 
@@ -20,7 +21,9 @@ DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 DEFAULT_SEMANTIC_LIMIT = 20
 MIN_SEMANTIC_LIMIT = 0
 MAX_SEMANTIC_LIMIT = 30
-MIN_DESCRIPTION_CHARS = 120
+RESERVED_MID_BAND_MIN_SCORE = 55
+RESERVED_MID_BAND_MAX_SCORE = 69
+MIN_DESCRIPTION_CHARS = enrichment.MIN_DESCRIPTION_CHARS
 MAX_SCORE_LIFT = 15
 MAX_RATIONALE_CHARS = 600
 MAX_LIST_ITEM_CHARS = 160
@@ -775,6 +778,16 @@ def evaluate_job_gemini(
     )
 
 
+def _resolve_reserved_mid_slots(effective_limit: int, reserved_mid_slots: int | None) -> int:
+    if effective_limit <= 0:
+        return 0
+    if reserved_mid_slots is not None:
+        return max(0, min(effective_limit, int(reserved_mid_slots)))
+    if effective_limit < 5:
+        return 0
+    return max(1, min(effective_limit - 1, effective_limit // 5))
+
+
 def evaluate_finalists_gemini(
     finalists: list[dict[str, Any]],
     profile: dict[str, Any],
@@ -786,8 +799,9 @@ def evaluate_finalists_gemini(
     top_n: int | None = None,
     workers: int = DEFAULT_SEMANTIC_WORKERS,
     min_det_score: int = 0,
+    reserved_mid_slots: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Executa o Estágio 3 nas top_n finalistas aprovadas no Hard Gate com degradação segura."""
+    """Executa o Estágio 3 nas top_n finalistas aprovadas no Hard Gate com reserva 55-69 e degradação segura."""
     resolved_profile = profile if isinstance(profile, dict) and profile else profile_loader.load_profile()
     effective_limit = _resolve_effective_limit(limit, top_n)
 
@@ -801,7 +815,7 @@ def evaluate_finalists_gemini(
     )
 
     output: list[dict[str, Any] | None] = [None] * len(finalists)
-    to_eval: list[tuple[int, dict[str, Any], scoring_v3.DeterministicScoreResult]] = []
+    eligible_candidates: list[tuple[int, dict[str, Any], scoring_v3.DeterministicScoreResult]] = []
 
     for idx, raw_job in enumerate(finalists):
         job = dict(raw_job)
@@ -825,12 +839,47 @@ def evaluate_finalists_gemini(
             output[idx] = _apply_evaluation_to_job(job, evaluation)
             continue
 
-        if len(to_eval) >= effective_limit:
+        eligible_candidates.append((idx, job, det))
+
+    mid_floor = max(min_det_score, RESERVED_MID_BAND_MIN_SCORE)
+    mid_band = sorted(
+        [
+            item
+            for item in eligible_candidates
+            if mid_floor <= item[2].score <= RESERVED_MID_BAND_MAX_SCORE
+        ],
+        key=lambda item: (
+            item[2].score,
+            int(getattr(item[2], "coverage", 0) or 0),
+            str(item[1].get("published_at_br") or item[1].get("published_at") or ""),
+        ),
+        reverse=True,
+    )
+    mid_indices = {idx for idx, _, _ in mid_band}
+    primary_band = [item for item in eligible_candidates if item[0] not in mid_indices]
+
+    reserved_mid = min(
+        len(mid_band),
+        _resolve_reserved_mid_slots(effective_limit, reserved_mid_slots)
+        if primary_band and mid_band
+        else 0,
+    )
+    primary_quota = max(0, effective_limit - reserved_mid)
+    selected_primary = primary_band[:primary_quota]
+    remaining_slots = max(0, effective_limit - len(selected_primary))
+    selected_mid = mid_band[:remaining_slots]
+    leftover_slots = max(0, effective_limit - len(selected_primary) - len(selected_mid))
+    if leftover_slots > 0:
+        selected_primary = primary_band[: len(selected_primary) + leftover_slots]
+    selected_indices = {idx for idx, _, _ in selected_primary} | {idx for idx, _, _ in selected_mid}
+
+    to_eval: list[tuple[int, dict[str, Any], scoring_v3.DeterministicScoreResult]] = []
+    for idx, job, det in eligible_candidates:
+        if idx in selected_indices:
+            to_eval.append((idx, job, det))
+        else:
             evaluation = _deterministic_evaluation_from_baseline(det, fallback_reason="outside_top_n_limit")
             output[idx] = _apply_evaluation_to_job(job, evaluation)
-            continue
-
-        to_eval.append((idx, job, det))
 
     resolved_workers = _resolve_effective_workers(workers)
     if effective_limit <= 1 or len(to_eval) <= 1:

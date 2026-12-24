@@ -47,6 +47,10 @@ DEFAULT_ENRICH_TIMEOUT = 10
 DEFAULT_MAX_HTML_BYTES = 2500000
 DEFAULT_SEMANTIC_LIMIT = 20
 DEFAULT_SEMANTIC_WORKERS = 4
+DEFAULT_FRESHNESS_RETRIES = 3
+DEFAULT_FRESHNESS_RETRY_DELAY_SECONDS = 120
+MORNING_SNAPSHOT_MIN_HOUR_BRT = 8
+MORNING_SNAPSHOT_MIN_MINUTE_BRT = 30
 
 SECTION_LABELS: dict[str, str] = {
     "remoto_br": "100% Remoto Brasil",
@@ -202,7 +206,7 @@ def _sort_key_job(job: dict[str, Any]) -> tuple[int, int, str]:
 def _is_hydrated_from_local_db(job: dict[str, Any]) -> bool:
     return (
         job.get("enrichment_status") == "enriched"
-        and len(str(job.get("description") or "")) >= 180
+        and len(str(job.get("description") or "")) >= enrichment.MIN_DESCRIPTION_CHARS
         and str(job.get("enrichment_method") or "").startswith("local-db")
     )
 
@@ -289,6 +293,9 @@ def _select_enrichment_batch(candidates: list[dict[str, Any]], limit: int) -> li
 
 def _normalize_output_job(job: dict[str, Any]) -> dict[str, Any]:
     out = dict(job)
+    out.pop("_backfill_candidate", None)
+    out.pop("_reentry_reason", None)
+    out.pop("_prev_decision", None)
     pub_iso = str(out.get("published_at_br") or out.get("published_at") or "")
     out["published_at"] = pub_iso
     out["published_at_br"] = pub_iso
@@ -344,6 +351,91 @@ def _format_job_markdown_block(idx: int, job: dict[str, Any]) -> list[str]:
     return block
 
 
+def _check_snapshot_freshness(
+    raw_source: Any,
+    now_br: datetime,
+    *,
+    attempts: int = 1,
+    min_hour: int = MORNING_SNAPSHOT_MIN_HOUR_BRT,
+    min_minute: int = MORNING_SNAPSHOT_MIN_MINUTE_BRT,
+) -> dict[str, Any]:
+    raw_gen = ""
+    if isinstance(raw_source, dict):
+        raw_gen = str(raw_source.get("generated_at") or "").strip()
+
+    parsed_gen: datetime | None = None
+    if raw_gen:
+        try:
+            dt = datetime.fromisoformat(raw_gen.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=pipeline.BR_TZ)
+            parsed_gen = dt.astimezone(pipeline.BR_TZ)
+        except ValueError:
+            parsed_gen = None
+
+    gen_br_str = parsed_gen.isoformat(timespec="seconds") if parsed_gen is not None else ""
+    now_past_morning_cutoff = (now_br.hour, now_br.minute) >= (min_hour, min_minute)
+
+    if not now_past_morning_cutoff:
+        return {
+            "checked": True,
+            "fresh": True,
+            "status": "before_morning_cutoff",
+            "generated_at": raw_gen,
+            "generated_at_br": gen_br_str,
+            "expected_min_br": f"{now_br.date().isoformat()} {min_hour:02d}:{min_minute:02d} BRT",
+            "attempts": int(attempts),
+            "warning": "",
+        }
+
+    is_fresh = bool(
+        parsed_gen is not None
+        and parsed_gen.date() == now_br.date()
+        and (parsed_gen.hour, parsed_gen.minute) >= (min_hour, min_minute)
+    )
+    if is_fresh:
+        return {
+            "checked": True,
+            "fresh": True,
+            "status": "fresh",
+            "generated_at": raw_gen,
+            "generated_at_br": gen_br_str,
+            "expected_min_br": f"{now_br.date().isoformat()} {min_hour:02d}:{min_minute:02d} BRT",
+            "attempts": int(attempts),
+            "warning": "",
+        }
+
+    status = "missing_generated_at" if not raw_gen else ("invalid_generated_at" if parsed_gen is None else "stale_snapshot")
+    warning = (
+        f"Snapshot todas-as-vagas defasado após {int(attempts)} tentativa(s): "
+        f"generated_at_br={gen_br_str or raw_gen or 'ausente'}, "
+        f"esperado >= {now_br.date().isoformat()} {min_hour:02d}:{min_minute:02d} BRT."
+    )
+    return {
+        "checked": True,
+        "fresh": False,
+        "status": status,
+        "generated_at": raw_gen,
+        "generated_at_br": gen_br_str,
+        "expected_min_br": f"{now_br.date().isoformat()} {min_hour:02d}:{min_minute:02d} BRT",
+        "attempts": int(attempts),
+        "warning": warning,
+    }
+
+
+def _resolve_bool_flag(explicit: bool | None, env_name: str, default: bool) -> bool:
+    if explicit is not None:
+        return bool(explicit)
+    raw = os.getenv(env_name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in {"1", "true", "sim", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "nao", "não", "no", "off"}:
+        return False
+    return default
+
+
 def write_outputs(
     jobs: list[dict[str, Any]],
     now: datetime,
@@ -356,6 +448,7 @@ def write_outputs(
     max_jobs: int = DEFAULT_MAX_JOBS,
     connectors_stats: dict[str, Any] | None = None,
     description_cache_stats: dict[str, Any] | None = None,
+    snapshot_freshness: dict[str, Any] | None = None,
     elapsed_seconds: float | None = None,
 ) -> dict[str, Any]:
     out_dir = _resolve_output_dir(output_dir)
@@ -404,6 +497,8 @@ def write_outputs(
         payload["connectors"] = connectors_stats
     if description_cache_stats is not None:
         payload["description_cache"] = description_cache_stats
+    if snapshot_freshness is not None:
+        payload["snapshot_freshness"] = snapshot_freshness
 
     _atomic_write_text(
         out_dir / "vagas_ranqueadas.json",
@@ -456,6 +551,17 @@ def write_outputs(
         )
     if rounded_elapsed is not None:
         lines.append(f"- Tempo de execução: **{rounded_elapsed:.2f}s**")
+    if snapshot_freshness is not None:
+        gen_disp = snapshot_freshness.get("generated_at_br") or snapshot_freshness.get("generated_at") or "ausente"
+        if snapshot_freshness.get("fresh"):
+            lines.append(
+                f"- Frescor do snapshot (`todas-as-vagas`): **{snapshot_freshness.get('status')}** "
+                f"(`generated_at`: `{gen_disp}` · tentativas: {snapshot_freshness.get('attempts', 1)})"
+            )
+        else:
+            lines.append(
+                f"- **ALERTA — Snapshot defasado:** {snapshot_freshness.get('warning', '')}"
+            )
     lines.extend([
         "",
         "## Seção 1 — 100% Remoto Brasil",
@@ -623,6 +729,11 @@ def run_pipeline_v3(
     connectors: list[str] | str | None = None,
     watchlist_path: str | Path | None = None,
     connector_collector: Any = None,
+    freshness_check: bool | None = None,
+    freshness_retries: int | None = None,
+    freshness_retry_delay_seconds: int | None = None,
+    sleep_fn: Any = None,
+    semantic_reserved_mid_slots: int | None = None,
 ) -> dict[str, Any]:
     """Executa o funil completo Radar v3 (Ingestao -> Dedup -> Estagio 1 -> Enrich -> Estagio 2 -> Estagio 3 -> Saida)."""
     started_monotonic = time.monotonic()
@@ -660,9 +771,27 @@ def run_pipeline_v3(
         semantic_workers, "SEMANTIC_WORKERS", DEFAULT_SEMANTIC_WORKERS, 1, 6
     )
     resolved_enable_semantic = _resolve_enable_semantic(enable_semantic, gemini_client=gemini_client)
+    resolved_freshness_check = (
+        bool(freshness_check)
+        if freshness_check is not None
+        else (snapshot is None and _resolve_bool_flag(None, "RADAR_FRESHNESS_CHECK", True))
+    )
+    resolved_freshness_retries = _resolve_int(
+        freshness_retries, "RADAR_FRESHNESS_RETRIES", DEFAULT_FRESHNESS_RETRIES, 0, 10
+    )
+    resolved_freshness_delay = _resolve_int(
+        freshness_retry_delay_seconds,
+        "RADAR_FRESHNESS_RETRY_DELAY_SECONDS",
+        DEFAULT_FRESHNESS_RETRY_DELAY_SECONDS,
+        0,
+        900,
+    )
+    resolved_sleep = sleep_fn if callable(sleep_fn) else time.sleep
     resolved_descriptions_db = description_cache.resolve_descriptions_db_path(descriptions_db)
     fts_rescue_stats: dict[str, Any] | None = None
     hydrate_stats: dict[str, Any] | None = None
+    backfill_hydrate_stats: dict[str, Any] | None = None
+    backfilled_from_cache = 0
     liveness_check_stats: dict[str, Any] | None = None
 
     owns_store = False
@@ -684,7 +813,39 @@ def run_pipeline_v3(
                 )
 
         # Estagio 0: Ingestao read-only + normalizacao v4 + janela temporal + secao geografica
-        raw_source = snapshot if snapshot is not None else pipeline.load_json_url(resolved_source_url)
+        snapshot_freshness: dict[str, Any] | None = None
+        if snapshot is not None:
+            raw_source = snapshot
+            if freshness_check is True:
+                snapshot_freshness = _check_snapshot_freshness(raw_source, resolved_now, attempts=1)
+                if not snapshot_freshness["fresh"]:
+                    print(f"[ALERTA SNAPSHOT DEFASADO] {snapshot_freshness['warning']}")
+        else:
+            raw_source = pipeline.load_json_url(resolved_source_url)
+            if resolved_freshness_check:
+                attempt = 1
+                snapshot_freshness = _check_snapshot_freshness(raw_source, resolved_now, attempts=attempt)
+                while (
+                    not snapshot_freshness["fresh"]
+                    and snapshot_freshness["status"] == "stale_snapshot"
+                    and attempt <= resolved_freshness_retries
+                ):
+                    print(
+                        f"[AVISO] Snapshot todas-as-vagas defasado "
+                        f"(generated_at={snapshot_freshness.get('generated_at_br') or snapshot_freshness.get('generated_at') or 'ausente'}); "
+                        f"aguardando {resolved_freshness_delay}s para tentativa {attempt + 1}/{resolved_freshness_retries + 1}."
+                    )
+                    if resolved_freshness_delay > 0:
+                        resolved_sleep(resolved_freshness_delay)
+                    attempt += 1
+                    raw_source = pipeline.load_json_url(resolved_source_url)
+                    snapshot_freshness = _check_snapshot_freshness(
+                        raw_source,
+                        _ensure_br_now(resolved_now if now is not None else None),
+                        attempts=attempt,
+                    )
+                if not snapshot_freshness["fresh"]:
+                    print(f"[ALERTA SNAPSHOT DEFASADO] {snapshot_freshness['warning']}")
         raw_jobs = list(pipeline.decode_snapshot(raw_source))
 
         merged_extra_jobs: list[dict[str, Any]] = list(extra_jobs or [])
@@ -721,12 +882,18 @@ def run_pipeline_v3(
             collect_unclassified=unclassified_in_window,
         )
 
+        local_cities = profile_loader.get_local_cities(resolved_profile)
         if resolved_descriptions_db:
+            rescue_kwargs: dict[str, Any] = {
+                "profile": resolved_profile,
+                "local_cities": local_cities,
+            }
+            if _supports_kwarg(description_cache.rescue_unclassified_jobs_via_fts, "min_description_len"):
+                rescue_kwargs["min_description_len"] = enrichment.MIN_DESCRIPTION_CHARS
             rescued_jobs, fts_rescue_stats = description_cache.rescue_unclassified_jobs_via_fts(
                 unclassified_in_window or [],
                 resolved_descriptions_db,
-                profile=resolved_profile,
-                local_cities=profile_loader.get_local_cities(resolved_profile),
+                **rescue_kwargs,
             )
             for rescued_job in rescued_jobs:
                 if not rescued_job.get("section"):
@@ -735,20 +902,154 @@ def run_pipeline_v3(
                 candidates.append(rescued_job)
 
         # Deduplicacao multi-chave intra-lote + historico/blacklist + rastreamento de repostagens
+        batch_backfill: list[dict[str, Any]] = []
+        dedup_kwargs: dict[str, Any] = {
+            "store": active_store,
+            "check_store": bool(active_store is not None and active_store.enabled),
+            "track_reposts": True,
+        }
+        if (
+            active_store is not None
+            and active_store.enabled
+            and _supports_kwarg(dedup_store.deduplicate_jobs, "backfill_out")
+        ):
+            dedup_kwargs["backfill_out"] = batch_backfill
+            if _supports_kwarg(dedup_store.deduplicate_jobs, "backfill_min_desc_chars"):
+                dedup_kwargs["backfill_min_desc_chars"] = enrichment.MIN_DESCRIPTION_CHARS
+            if _supports_kwarg(dedup_store.deduplicate_jobs, "reference_now"):
+                dedup_kwargs["reference_now"] = resolved_now
+
         deduped = dedup_store.deduplicate_jobs(
             candidates,
-            store=active_store,
-            check_store=bool(active_store is not None and active_store.enabled),
-            track_reposts=True,
+            **dedup_kwargs,
         )
+
+        hydrate_kwargs: dict[str, Any] = {
+            "score_fn": scoring_v3.score_deterministic_v3,
+            "profile": resolved_profile,
+        }
+        if _supports_kwarg(description_cache.hydrate_jobs_from_description_db, "min_description_len"):
+            hydrate_kwargs["min_description_len"] = enrichment.MIN_DESCRIPTION_CHARS
 
         if resolved_descriptions_db and deduped:
             hydrate_stats = description_cache.hydrate_jobs_from_description_db(
                 deduped,
                 resolved_descriptions_db,
-                score_fn=scoring_v3.score_deterministic_v3,
-                profile=resolved_profile,
+                **hydrate_kwargs,
             )
+
+        if active_store is not None and active_store.enabled:
+            store_backfill: list[dict[str, Any]] = []
+            if persist_observations and hasattr(active_store, "list_backfill_candidates"):
+                cutoff_iso = (resolved_now - timedelta(days=resolved_max_age_days)).isoformat()
+                list_kwargs: dict[str, Any] = {
+                    "min_description_chars": enrichment.MIN_DESCRIPTION_CHARS,
+                    "cutoff_iso": cutoff_iso,
+                }
+                if _supports_kwarg(active_store.list_backfill_candidates, "reference_now"):
+                    list_kwargs["reference_now"] = resolved_now
+                store_backfill = active_store.list_backfill_candidates(**list_kwargs)
+
+            store_backfill_by_pkey: dict[str, dict[str, Any]] = {}
+            for sc in store_backfill:
+                for pk in dedup_store.extract_dedup_keys(sc).as_prefixed_keys():
+                    if not pk.startswith("cross_board_key:"):
+                        store_backfill_by_pkey.setdefault(pk, sc)
+
+            seen_dedup_pkeys: set[str] = set()
+            seen_norm_urls: set[str] = set()
+            seen_job_keys: set[str] = set()
+            for existing_job in deduped:
+                existing_jk = str(existing_job.get("job_key") or "").strip()
+                if existing_jk:
+                    seen_job_keys.add(existing_jk)
+                existing_keys = dedup_store.extract_dedup_keys(existing_job)
+                if existing_keys.url_norm:
+                    seen_norm_urls.add(existing_keys.url_norm)
+                seen_dedup_pkeys.update(existing_keys.as_prefixed_keys())
+
+            combined_backfill: list[dict[str, Any]] = []
+            for raw_cand in [*batch_backfill, *store_backfill]:
+                if not isinstance(raw_cand, dict):
+                    continue
+                cand_url = str(raw_cand.get("url") or "").strip()
+                if not raw_cand.get("title") or not pipeline.is_safe_http_url(cand_url):
+                    continue
+                cand = dict(raw_cand)
+                cand["_backfill_candidate"] = True
+                cand_jk = str(cand.get("job_key") or "").strip()
+                cand_keys = dedup_store.extract_dedup_keys(cand)
+                cand_pkeys_ordered = cand_keys.as_prefixed_keys()
+                cand_pkeys = set(cand_pkeys_ordered)
+                if (
+                    (cand_jk and cand_jk in seen_job_keys)
+                    or (cand_keys.url_norm and cand_keys.url_norm in seen_norm_urls)
+                    or bool(cand_pkeys & seen_dedup_pkeys)
+                ):
+                    continue
+                if not cand.get("_reentry_reason"):
+                    for pk in cand_pkeys_ordered:
+                        if pk.startswith("cross_board_key:"):
+                            continue
+                        matched_sc = store_backfill_by_pkey.get(pk)
+                        if matched_sc is None:
+                            continue
+                        if matched_sc.get("_reentry_reason"):
+                            cand["_reentry_reason"] = matched_sc["_reentry_reason"]
+                        stored_desc = str(matched_sc.get("description") or "")
+                        if len(stored_desc.strip()) > len(str(cand.get("description") or "").strip()):
+                            cand["description"] = stored_desc
+                            cand["description_length"] = len(stored_desc)
+                        break
+                if cand_jk:
+                    seen_job_keys.add(cand_jk)
+                if cand_keys.url_norm:
+                    seen_norm_urls.add(cand_keys.url_norm)
+                seen_dedup_pkeys.update(cand_pkeys)
+                combined_backfill.append(cand)
+
+            if combined_backfill:
+                if resolved_descriptions_db:
+                    backfill_hydrate_stats = description_cache.hydrate_jobs_from_description_db(
+                        combined_backfill,
+                        resolved_descriptions_db,
+                        **hydrate_kwargs,
+                    )
+                for cand in combined_backfill:
+                    if cand.get("liveness_status") in enrichment.DEAD_LIVENESS_STATUSES:
+                        if active_store is not None and active_store.enabled and persist_observations:
+                            active_store.record_job_observation(
+                                cand,
+                                decision="dead_url",
+                                score=0,
+                                track_winner=str(cand.get("track_winner") or ""),
+                                seen_at=resolved_now.isoformat(),
+                            )
+                        continue
+                    cand_desc_ok = (
+                        len(str(cand.get("description") or "").strip())
+                        >= enrichment.MIN_DESCRIPTION_CHARS
+                    )
+                    cand_reentry_reason = str(cand.get("_reentry_reason") or "").strip()
+                    if not cand_desc_ok and cand_reentry_reason not in {"semantic_api_fallback", "awaiting_ai"}:
+                        continue
+                    if not cand.get("section"):
+                        sec = pipeline.classify_section(cand, local_cities=local_cities)
+                        if not sec:
+                            continue
+                        cand["section"] = sec
+                    cand.setdefault("enrichment_attempts", 1)
+                    cand.setdefault("enrichment_status", "enriched")
+                    cand.setdefault("enrichment_method", "local-db")
+                    cand.setdefault("enrichment_error", "")
+                    cand.setdefault("liveness_status", "cached")
+                    cand.setdefault("liveness_span", "")
+                    cand.setdefault("is_repost", False)
+                    cand["description_length"] = len(str(cand.get("description") or ""))
+                    scoring_v3.score_deterministic_v3(cand, resolved_profile)
+                    deduped.append(cand)
+                    if str(cand.get("enrichment_method") or "").startswith("local-db"):
+                        backfilled_from_cache += 1
 
         # Enriquecimento seletivo com cota justa para Grande Joao Pessoa/PB
         # Vagas que ja falham no Hard Gate por titulo/metadados nao desperdicam cota HTTP,
@@ -822,6 +1123,14 @@ def run_pipeline_v3(
 
             # Defesa em profundidade: nenhuma vaga morta 404/soft-404 pode passar
             if job.get("liveness_status") in enrichment.DEAD_LIVENESS_STATUSES:
+                if active_store is not None and active_store.enabled and persist_observations:
+                    active_store.record_job_observation(
+                        job,
+                        decision="dead_url",
+                        score=0,
+                        track_winner=str(job.get("track_winner") or ""),
+                        seen_at=resolved_now.isoformat(),
+                    )
                 continue
 
             scoring_v3.score_deterministic_v3(job, resolved_profile)
@@ -898,6 +1207,14 @@ def run_pipeline_v3(
                             dropped_in_pass += 1
                             continue
                         if is_dead:
+                            if active_store is not None and active_store.enabled and persist_observations:
+                                active_store.record_job_observation(
+                                    job,
+                                    decision="dead_url",
+                                    score=0,
+                                    track_winner=str(job.get("track_winner") or ""),
+                                    seen_at=resolved_now.isoformat(),
+                                )
                             dropped_in_pass += 1
                             continue
                         if desc_grew:
@@ -944,6 +1261,11 @@ def run_pipeline_v3(
             semantic_kwargs["workers"] = resolved_semantic_workers
         if _supports_kwarg(semantic_evaluator.evaluate_finalists_gemini, "min_det_score"):
             semantic_kwargs["min_det_score"] = semantic_min_det_score
+        if (
+            semantic_reserved_mid_slots is not None
+            and _supports_kwarg(semantic_evaluator.evaluate_finalists_gemini, "reserved_mid_slots")
+        ):
+            semantic_kwargs["reserved_mid_slots"] = semantic_reserved_mid_slots
         evaluated_jobs = semantic_evaluator.evaluate_finalists_gemini(
             gate_passed,
             resolved_profile,
@@ -954,8 +1276,15 @@ def run_pipeline_v3(
         if active_store is not None and active_store.enabled and persist_observations:
             for job in evaluated_jobs:
                 score_val = int(job.get("score") or 0)
+                fallback_reason = str(job.get("semantic_fallback_reason") or "").strip()
                 if resolved_enable_semantic and semantic_evaluator.is_unverified_api_fallback(job):
                     decision = "semantic_api_fallback"
+                elif (
+                    resolved_enable_semantic
+                    and fallback_reason == "outside_top_n_limit"
+                    and semantic_min_det_score <= score_val < resolved_min_score
+                ):
+                    decision = "awaiting_ai"
                 else:
                     decision = "recommended" if score_val >= resolved_min_score else "below_min_score"
                 obs = active_store.record_job_observation(
@@ -970,14 +1299,15 @@ def run_pipeline_v3(
         description_cache_stats: dict[str, Any] | None = None
         if resolved_descriptions_db:
             h_stats = hydrate_stats or {}
+            b_stats = backfill_hydrate_stats or {}
             f_stats = fts_rescue_stats or {}
             lv_stats = liveness_check_stats or {}
-            if hydrate_stats is not None and fts_rescue_stats is not None:
-                cache_available = bool(h_stats.get("available") or f_stats.get("available"))
-            elif hydrate_stats is not None:
-                cache_available = bool(h_stats.get("available"))
-            else:
-                cache_available = bool(f_stats.get("available"))
+            avail_flags = [
+                bool(s.get("available"))
+                for s in (hydrate_stats, backfill_hydrate_stats, fts_rescue_stats)
+                if s is not None
+            ]
+            cache_available = any(avail_flags)
             sanitize_cache_err = getattr(
                 description_cache,
                 "sanitize_error_message",
@@ -986,11 +1316,13 @@ def run_pipeline_v3(
             if callable(sanitize_cache_err):
                 raw_cache_errors = (
                     sanitize_cache_err(h_stats.get("error"), resolved_descriptions_db),
+                    sanitize_cache_err(b_stats.get("error"), resolved_descriptions_db),
                     sanitize_cache_err(f_stats.get("error"), resolved_descriptions_db),
                 )
             else:
                 raw_cache_errors = (
                     enrichment._sanitize_error_text(h_stats.get("error") or ""),
+                    enrichment._sanitize_error_text(b_stats.get("error") or ""),
                     enrichment._sanitize_error_text(f_stats.get("error") or ""),
                 )
             cache_errors = [
@@ -1004,6 +1336,7 @@ def run_pipeline_v3(
                 "scanned_targets": int(h_stats.get("scanned_targets") or 0),
                 "matched": int(h_stats.get("matched") or 0),
                 "hydrated": int(h_stats.get("hydrated") or 0),
+                "backfilled_from_cache": backfilled_from_cache,
                 "marked_dead": int(h_stats.get("marked_dead") or 0),
                 "collector_cache_hits": int(h_stats.get("collector_cache_hits") or 0),
                 "fts_hits": int(f_stats.get("fts_hits") or 0),
@@ -1017,6 +1350,7 @@ def run_pipeline_v3(
                 "finalists_unchanged_cached": int(lv_stats.get("unchanged_cached") or 0),
                 "elapsed_seconds": round(
                     float(h_stats.get("elapsed_seconds") or 0.0)
+                    + float(b_stats.get("elapsed_seconds") or 0.0)
                     + float(f_stats.get("elapsed_seconds") or 0.0),
                     3,
                 ),
@@ -1035,6 +1369,7 @@ def run_pipeline_v3(
             max_jobs=resolved_max_jobs,
             connectors_stats=connectors_stats,
             description_cache_stats=description_cache_stats,
+            snapshot_freshness=snapshot_freshness,
             elapsed_seconds=elapsed_seconds,
         )
     finally:
@@ -1108,6 +1443,23 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Caminho opcional de watchlist JSON para ats_watchlist.",
     )
+    parser.add_argument(
+        "--freshness-retries",
+        type=int,
+        default=None,
+        help="Tentativas extras caso generated_at do snapshot nao seja de hoje >= 08:30 BRT (padrao 3).",
+    )
+    parser.add_argument(
+        "--freshness-retry-delay",
+        type=int,
+        default=None,
+        help="Intervalo em segundos entre tentativas de snapshot fresco (padrao 180s).",
+    )
+    parser.add_argument(
+        "--no-freshness-check",
+        action="store_true",
+        help="Desativa checagem/retry de generated_at do snapshot remoto.",
+    )
     parser.add_argument("--output-dir", default=None, help="Diretorio de saida (env OUTPUT_DIR, padrao output/).")
     return parser
 
@@ -1145,6 +1497,9 @@ def main(argv: list[str] | None = None) -> int:
         local_connectors=enable_local_connectors,
         connectors=parsed_connectors,
         watchlist_path=args.watchlist,
+        freshness_check=False if args.no_freshness_check else None,
+        freshness_retries=args.freshness_retries,
+        freshness_retry_delay_seconds=args.freshness_retry_delay,
     )
     return 0
 

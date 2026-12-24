@@ -15,6 +15,17 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import enrichment
+
+MIN_DESCRIPTION_CHARS = enrichment.MIN_DESCRIPTION_CHARS
+CURRENT_SCORING_VERSION = "2026-12-23-r1"
+LEGACY_SCORING_VERSION = "legacy_pre_20261223"
+MAX_AWAITING_AI_ATTEMPTS = 3
+MAX_AWAITING_AI_AGE_DAYS = 14
+_TERMINAL_REENTRY_DECISIONS = ("recommended", "dead_url")
+_DEAD_LIVENESS_SQL_VALUES = ("dead_http_404", "dead_soft_404")
+_TERMINAL_APPLICATION_STATUSES = ("aplicada", "entrevista", "descartada")
+
 
 _DIGITS_RE = re.compile(r"^\d{1,20}$")
 _MULTI_SLASH_RE = re.compile(r"/{2,}")
@@ -598,6 +609,8 @@ _JOB_HISTORY_COLUMNS = (
     "score_method",
     "track_winner",
     "liveness_status",
+    "scoring_version",
+    "reentry_attempts",
 )
 _UPSERT_JOB_HISTORY_SQL = (
     f"INSERT INTO job_history ({', '.join(_JOB_HISTORY_COLUMNS)}) "
@@ -648,6 +661,7 @@ def _extract_observation_payload(
         "track_winner": str(track_winner or job.get("track_winner") or "").strip(),
         "score": resolved_score,
         "score_explicit": score_explicit,
+        "scoring_version": str(job.get("_scoring_version") or "").strip(),
     }
 
 
@@ -657,6 +671,8 @@ def _merge_history_record(
     keys: DedupKeys,
     existing_row: sqlite3.Row | None,
     now_str: str,
+    *,
+    is_backfill: bool = False,
 ) -> dict[str, Any]:
     url_identity = _url_identity_for_tracking(keys)
     published_at = payload["published_at"]
@@ -696,6 +712,8 @@ def _merge_history_record(
             "score_method": payload["score_method"],
             "track_winner": payload["track_winner"],
             "liveness_status": payload["liveness_status"],
+            "scoring_version": payload["scoring_version"] or CURRENT_SCORING_VERSION,
+            "reentry_attempts": 0,
         }
 
     prev = dict(existing_row)
@@ -741,29 +759,49 @@ def _merge_history_record(
             last_published_at = published_at
             is_newer_pub = True
 
-    seen_count = int(prev.get("seen_count") or 1) + 1
-    distinct_url_count = max(len(seen_urls), int(prev.get("distinct_url_count") or 1))
-    repost_count = int(prev.get("repost_count") or 1) + (1 if (is_newer_pub or is_new_url) else 0)
-
-    pub_span_days = (prev_last_pub_dt - prev_first_pub_dt).days if (prev_first_pub_dt and prev_last_pub_dt) else 0
-    seen_span_days = (now_dt - prev_first_seen_dt).days if (prev_first_seen_dt and now_dt) else 0
-    is_repost = 1 if (
-        bool(prev.get("is_repost", 0))
-        or pub_span_days > 21
-        or (seen_span_days > 21 and (is_newer_pub or is_new_url))
-        or (seen_count >= 3 and distinct_url_count >= 2)
-        or repost_count >= 3
-    ) else 0
-
     prev_desc = str(prev.get("description") or "")
     new_desc = payload["description"]
+    prev_decision = str(prev.get("decision") or "")
+    min_chars = MIN_DESCRIPTION_CHARS
+    effective_backfill = bool(is_backfill) or (
+        prev_decision in {"below_min_score", "semantic_api_fallback", "gate_rejected", "awaiting_ai"}
+        and len(prev_desc.strip()) < min_chars
+        and len(new_desc.strip()) >= min_chars
+    )
+
+    if effective_backfill:
+        seen_count = int(prev.get("seen_count") or 1)
+        distinct_url_count = max(len(seen_urls), int(prev.get("distinct_url_count") or 1))
+        repost_count = int(prev.get("repost_count") or 1)
+        is_repost = 1 if bool(prev.get("is_repost", 0)) else 0
+    else:
+        seen_count = int(prev.get("seen_count") or 1) + 1
+        distinct_url_count = max(len(seen_urls), int(prev.get("distinct_url_count") or 1))
+        repost_count = int(prev.get("repost_count") or 1) + (1 if (is_newer_pub or is_new_url) else 0)
+
+        pub_span_days = (prev_last_pub_dt - prev_first_pub_dt).days if (prev_first_pub_dt and prev_last_pub_dt) else 0
+        seen_span_days = (now_dt - prev_first_seen_dt).days if (prev_first_seen_dt and now_dt) else 0
+        is_repost = 1 if (
+            bool(prev.get("is_repost", 0))
+            or pub_span_days > 21
+            or (seen_span_days > 21 and (is_newer_pub or is_new_url))
+            or (seen_count >= 3 and distinct_url_count >= 2)
+            or repost_count >= 3
+        ) else 0
+
     prev_score_method = str(prev.get("score_method") or "")
     new_score_method = str(payload.get("score_method") or "")
-    desc_grew_materially = bool(new_desc) and (not prev_desc or len(new_desc) > len(prev_desc) + 200)
+    desc_grew_materially = bool(new_desc) and (
+        not prev_desc
+        or len(new_desc) > len(prev_desc) + 200
+        or (len(prev_desc.strip()) < min_chars and len(new_desc.strip()) >= min_chars)
+    )
+    prev_scoring_version = str(prev.get("scoring_version") or LEGACY_SCORING_VERSION)
     preserve_prev_hybrid = (
         prev_score_method == "radar_v3_hybrid"
         and new_score_method != "radar_v3_hybrid"
         and not desc_grew_materially
+        and prev_scoring_version == CURRENT_SCORING_VERSION
     )
 
     if preserve_prev_hybrid:
@@ -792,6 +830,25 @@ def _merge_history_record(
         if payload["liveness_status"] != "unknown"
         else str(prev.get("liveness_status") or "unknown")
     )
+    if payload["scoring_version"]:
+        final_scoring_version = payload["scoring_version"]
+    elif payload["decision"]:
+        final_scoring_version = CURRENT_SCORING_VERSION
+    else:
+        final_scoring_version = prev_scoring_version
+
+    prev_reentry_attempts = int(prev.get("reentry_attempts") or 0)
+    final_reentry_attempts = (
+        prev_reentry_attempts + 1
+        if (effective_backfill and bool(payload["decision"]))
+        else prev_reentry_attempts
+    )
+
+    final_last_seen_at = (
+        str(prev.get("last_seen_at") or now_str)
+        if (effective_backfill and not is_new_url and not is_newer_pub)
+        else now_str
+    )
 
     return {
         "job_key": job_key,
@@ -816,7 +873,7 @@ def _merge_history_record(
         "first_published_at": first_published_at,
         "last_published_at": last_published_at,
         "first_seen_at": first_seen_at,
-        "last_seen_at": now_str,
+        "last_seen_at": final_last_seen_at,
         "seen_count": seen_count,
         "repost_count": repost_count,
         "distinct_url_count": distinct_url_count,
@@ -826,6 +883,8 @@ def _merge_history_record(
         "score_method": final_score_method,
         "track_winner": final_track_winner,
         "liveness_status": final_liveness,
+        "scoring_version": final_scoring_version,
+        "reentry_attempts": final_reentry_attempts,
     }
 
 
@@ -895,6 +954,9 @@ def deduplicate_jobs(
     store: RadarStore | None = None,
     check_store: bool = True,
     track_reposts: bool = True,
+    backfill_out: list[dict[str, Any]] | None = None,
+    backfill_min_desc_chars: int = MIN_DESCRIPTION_CHARS,
+    reference_now: datetime | str | None = None,
 ) -> list[dict[str, Any]]:
     """Elimina duplicatas intra-lote (mantendo a melhor versão) e contra o banco (se check_store=True)."""
     job_list = [job for job in jobs if isinstance(job, dict)]
@@ -934,8 +996,18 @@ def deduplicate_jobs(
                 union(owner, idx)
 
     seen_in_store: set[str] = set()
+    backfill_eligible_keys: set[str] = set()
+    terminal_keys: set[str] = set()
     if check_store and store is not None and store.enabled and all_prefixed:
         seen_in_store = store._find_seen_prefixed_keys(all_prefixed)
+        if backfill_out is not None and seen_in_store and hasattr(store, "find_backfill_eligible_keys"):
+            backfill_eligible_keys = store.find_backfill_eligible_keys(
+                seen_in_store,
+                min_description_chars=backfill_min_desc_chars,
+                reference_now=reference_now,
+            )
+            if hasattr(store, "find_terminal_keys"):
+                terminal_keys = store.find_terminal_keys(seen_in_store)
 
     clusters: dict[int, list[int]] = {}
     for idx in range(n):
@@ -952,7 +1024,24 @@ def deduplicate_jobs(
                 for pkey in prefixed_per_job[idx]
             )
             if cluster_seen:
-                if track_reposts and store is not None and store.enabled:
+                cluster_terminal = any(
+                    pkey in terminal_keys
+                    for idx in member_indices
+                    for pkey in prefixed_per_job[idx]
+                )
+                cluster_backfill = (not cluster_terminal) and bool(
+                    backfill_eligible_keys
+                    and any(
+                        pkey in backfill_eligible_keys
+                        for idx in member_indices
+                        for pkey in prefixed_per_job[idx]
+                    )
+                )
+                if cluster_backfill and backfill_out is not None:
+                    cand = dict(job_list[best_idx])
+                    cand["_backfill_candidate"] = True
+                    backfill_out.append(cand)
+                if not cluster_backfill and track_reposts and store is not None and store.enabled:
                     ordered_members = [best_idx] + [idx for idx in member_indices if idx != best_idx]
                     recorded_identities: set[str] = set()
                     for idx in ordered_members:
@@ -1099,7 +1188,9 @@ CREATE TABLE IF NOT EXISTS job_history (
     last_score INTEGER DEFAULT 0,
     score_method TEXT DEFAULT '',
     track_winner TEXT DEFAULT '',
-    liveness_status TEXT DEFAULT 'unknown'
+    liveness_status TEXT DEFAULT 'unknown',
+    scoring_version TEXT NOT NULL DEFAULT 'legacy_pre_20261223',
+    reentry_attempts INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_job_history_cross_board ON job_history(cross_board_key);
@@ -1181,6 +1272,18 @@ class RadarStore:
                 self.conn.execute("PRAGMA foreign_keys = ON;")
                 self.conn.execute("PRAGMA synchronous = NORMAL;")
                 self.conn.executescript(_SCHEMA_SQL)
+                cols = {
+                    str(row[1])
+                    for row in self.conn.execute("PRAGMA table_info(job_history)").fetchall()
+                }
+                if "scoring_version" not in cols:
+                    self.conn.execute(
+                        f"ALTER TABLE job_history ADD COLUMN scoring_version TEXT NOT NULL DEFAULT '{LEGACY_SCORING_VERSION}'"
+                    )
+                if "reentry_attempts" not in cols:
+                    self.conn.execute(
+                        "ALTER TABLE job_history ADD COLUMN reentry_attempts INTEGER NOT NULL DEFAULT 0"
+                    )
                 # Cria VIEW de compatibilidade seen_keys somente se não existir tabela legada com mesmo nome
                 existing_seen_keys = self.conn.execute(
                     "SELECT type FROM sqlite_master WHERE name = 'seen_keys'"
@@ -1277,18 +1380,267 @@ class RadarStore:
                 found.add(row[0])
         return found
 
+    @staticmethod
+    def _terminal_history_sql_and_params(table_alias: str = "j") -> tuple[str, list[Any]]:
+        alias = str(table_alias or "").strip()
+        if not alias:
+            raise ValueError("table_alias obrigatorio para evitar colisao de colunas na subquery SQL")
+        term_ph = ",".join("?" for _ in _TERMINAL_REENTRY_DECISIONS)
+        dead_ph = ",".join("?" for _ in _DEAD_LIVENESS_SQL_VALUES)
+        sql = (
+            f"coalesce({alias}.decision, '') IN ({term_ph}) "
+            f"OR coalesce({alias}.decision, '') LIKE 'presented_%' "
+            f"OR coalesce({alias}.liveness_status, 'unknown') IN ({dead_ph})"
+        )
+        return sql, [*_TERMINAL_REENTRY_DECISIONS, *_DEAD_LIVENESS_SQL_VALUES]
+
+    @staticmethod
+    def _awaiting_ai_window_bounds(reference_now: datetime | str | None) -> tuple[datetime, str]:
+        ref_dt = _parse_iso_datetime(reference_now) if reference_now else None
+        if ref_dt is None:
+            ref_dt = datetime.now(BR_TZ)
+        awaiting_min_dt = ref_dt - timedelta(days=MAX_AWAITING_AI_AGE_DAYS)
+        return awaiting_min_dt, awaiting_min_dt.strftime("%Y-%m-%d")
+
+    @classmethod
+    def _reentry_where_sql_and_params(
+        cls,
+        table_alias: str = "j",
+        *,
+        min_description_chars: int = MIN_DESCRIPTION_CHARS,
+        current_scoring_version: str = CURRENT_SCORING_VERSION,
+        awaiting_ai_min_date_str: str = "",
+        max_awaiting_ai_attempts: int = MAX_AWAITING_AI_ATTEMPTS,
+    ) -> tuple[str, list[Any]]:
+        alias = str(table_alias or "").strip()
+        if not alias:
+            raise ValueError("table_alias obrigatorio para evitar colisao de colunas na subquery SQL")
+        term_sql, term_params = cls._terminal_history_sql_and_params(alias)
+        app_ph = ",".join("?" for _ in _TERMINAL_APPLICATION_STATUSES)
+        min_chars = int(min_description_chars)
+        cur_ver = str(current_scoring_version or CURRENT_SCORING_VERSION).strip()
+        sql = f"""
+            NOT ({term_sql})
+            AND NOT EXISTS (
+                SELECT 1 FROM applications a
+                WHERE a.job_key = {alias}.job_key
+                  AND lower(a.status) IN ({app_ph})
+            )
+            AND (
+                {alias}.decision = 'semantic_api_fallback'
+                OR (
+                    {alias}.decision = 'awaiting_ai'
+                    AND coalesce({alias}.reentry_attempts, 0) < ?
+                    AND coalesce(nullif({alias}.last_published_at, ''), nullif({alias}.first_published_at, ''), {alias}.first_seen_at) >= ?
+                )
+                OR (
+                    {alias}.decision = 'below_min_score'
+                    AND (
+                        length(trim(coalesce({alias}.description, ''))) < ?
+                        OR coalesce({alias}.scoring_version, '') != ?
+                    )
+                )
+                OR (
+                    {alias}.decision = 'gate_rejected'
+                    AND (
+                        length(trim(coalesce({alias}.description, ''))) < ?
+                        OR coalesce({alias}.scoring_version, '') != ?
+                    )
+                )
+            )
+        """
+        params: list[Any] = [
+            *term_params,
+            *_TERMINAL_APPLICATION_STATUSES,
+            int(max_awaiting_ai_attempts),
+            str(awaiting_ai_min_date_str or ""),
+            min_chars,
+            cur_ver,
+            min_chars,
+            cur_ver,
+        ]
+        return sql, params
+
+    def find_terminal_keys(self, prefixed_keys: Iterable[str]) -> set[str]:
+        """Retorna prefixed_keys ligadas a vagas recomendadas, apresentadas, mortas, blacklistadas ou com status terminal em applications."""
+        if not self.enabled or self.conn is None:
+            return set()
+        key_list = list(dict.fromkeys(str(k) for k in prefixed_keys if k))
+        if not key_list:
+            return set()
+        found: set[str] = set()
+        chunk_size = 450
+        term_sql, term_params = self._terminal_history_sql_and_params("j")
+        app_ph = ",".join("?" for _ in _TERMINAL_APPLICATION_STATUSES)
+        base_params: list[Any] = [*term_params, *_TERMINAL_APPLICATION_STATUSES]
+        for start in range(0, len(key_list), chunk_size):
+            chunk = key_list[start : start + chunk_size]
+            placeholders = ",".join("?" for _ in chunk)
+            rows = self.conn.execute(
+                f"""
+                SELECT s.prefixed_key
+                FROM seen_urls s
+                LEFT JOIN job_history j ON j.job_key = s.job_key
+                WHERE s.prefixed_key IN ({placeholders})
+                  AND (
+                      (j.job_key IS NOT NULL AND ({term_sql}))
+                      OR EXISTS (
+                          SELECT 1 FROM applications a
+                          WHERE a.job_key = s.job_key
+                            AND lower(a.status) IN ({app_ph})
+                      )
+                      OR (coalesce(s.job_key, '') = '' AND coalesce(s.origin, '') != 'pipeline_run')
+                  )
+                """,
+                [*chunk, *base_params],
+            ).fetchall()
+            for row in rows:
+                found.add(row[0])
+        return found
+
+    def find_backfill_eligible_keys(
+        self,
+        prefixed_keys: Iterable[str],
+        *,
+        min_description_chars: int = MIN_DESCRIPTION_CHARS,
+        current_scoring_version: str = CURRENT_SCORING_VERSION,
+        reference_now: datetime | str | None = None,
+    ) -> set[str]:
+        """Retorna prefixed_keys elegíveis à reentrada (descrição pendente, versão antiga, fallback Gemini ou awaiting_ai dentro dos limites)."""
+        if not self.enabled or self.conn is None:
+            return set()
+        key_list = list(dict.fromkeys(str(k) for k in prefixed_keys if k))
+        if not key_list:
+            return set()
+        awaiting_min_dt, min_date_str = self._awaiting_ai_window_bounds(reference_now)
+        where_sql, where_params = self._reentry_where_sql_and_params(
+            "j",
+            min_description_chars=min_description_chars,
+            current_scoring_version=current_scoring_version,
+            awaiting_ai_min_date_str=min_date_str,
+        )
+        found: set[str] = set()
+        chunk_size = 450
+        for start in range(0, len(key_list), chunk_size):
+            chunk = key_list[start : start + chunk_size]
+            placeholders = ",".join("?" for _ in chunk)
+            rows = self.conn.execute(
+                f"""
+                SELECT s.prefixed_key, j.decision, j.last_published_at, j.first_published_at, j.first_seen_at
+                FROM seen_urls s
+                JOIN job_history j ON j.job_key = s.job_key
+                WHERE s.prefixed_key IN ({placeholders})
+                  AND ({where_sql})
+                """,
+                [*chunk, *where_params],
+            ).fetchall()
+            for row in rows:
+                if str(row["decision"] or "").strip() == "awaiting_ai":
+                    pub_or_seen = str(
+                        row["last_published_at"] or row["first_published_at"] or row["first_seen_at"] or ""
+                    ).strip()
+                    ref_pub_dt = _parse_iso_datetime(pub_or_seen)
+                    if ref_pub_dt is not None and ref_pub_dt < awaiting_min_dt:
+                        continue
+                found.add(row[0])
+        return found
+
+    def list_backfill_candidates(
+        self,
+        *,
+        min_description_chars: int = MIN_DESCRIPTION_CHARS,
+        cutoff_iso: str = "",
+        current_scoring_version: str = CURRENT_SCORING_VERSION,
+        reference_now: datetime | str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Lista vagas elegíveis à reentrada (descrição pendente, regra desatualizada, fallback Gemini ou awaiting_ai)."""
+        if not self.enabled or self.conn is None:
+            return []
+        clean_cutoff = str(cutoff_iso or "").strip()
+        min_chars = int(min_description_chars)
+        cur_ver = str(current_scoring_version or CURRENT_SCORING_VERSION).strip()
+        awaiting_min_dt, min_date_str = self._awaiting_ai_window_bounds(reference_now)
+
+        where_sql, where_params = self._reentry_where_sql_and_params(
+            "j",
+            min_description_chars=min_chars,
+            current_scoring_version=cur_ver,
+            awaiting_ai_min_date_str=min_date_str,
+        )
+        sql = f"SELECT j.* FROM job_history j WHERE ({where_sql})"
+        params: list[Any] = list(where_params)
+        if clean_cutoff:
+            sql += " AND j.last_seen_at >= ?"
+            params.append(clean_cutoff)
+        sql += " ORDER BY j.last_seen_at DESC"
+        rows = self.conn.execute(sql, params).fetchall()
+        candidates: list[dict[str, Any]] = []
+        for row in rows:
+            pub = str(row["last_published_at"] or row["first_published_at"] or "").strip()
+            desc = str(row["description"] or "")
+            url = str(row["raw_url"] or row["url_norm"] or "").strip()
+            prev_decision = str(row["decision"] or "").strip()
+            prev_ver = str(row["scoring_version"] or LEGACY_SCORING_VERSION).strip()
+            if prev_decision == "awaiting_ai":
+                ref_pub_dt = _parse_iso_datetime(pub or str(row["first_seen_at"] or ""))
+                if ref_pub_dt is not None and ref_pub_dt < awaiting_min_dt:
+                    continue
+                reentry_reason = "awaiting_ai"
+            elif prev_decision == "semantic_api_fallback":
+                reentry_reason = "semantic_api_fallback"
+            elif len(desc.strip()) < min_chars:
+                reentry_reason = "short_description"
+            elif prev_ver != cur_ver:
+                reentry_reason = "rule_upgrade"
+            else:
+                reentry_reason = "backfill"
+            candidates.append(
+                {
+                    "job_key": str(row["job_key"] or ""),
+                    "title": str(row["title"] or ""),
+                    "company": str(row["company"] or ""),
+                    "url": url,
+                    "source": str(row["source"] or ""),
+                    "section": str(row["section"] or ""),
+                    "work_model": str(row["work_model"] or ""),
+                    "city": str(row["city"] or ""),
+                    "published_at": pub,
+                    "published_at_br": pub,
+                    "published_date": pub,
+                    "description": desc,
+                    "description_length": len(desc),
+                    "liveness_status": str(row["liveness_status"] or "unknown").strip() or "unknown",
+                    "enrichment_attempts": 0,
+                    "enrichment_status": "not_attempted",
+                    "enrichment_method": "",
+                    "enrichment_error": "",
+                    "liveness_span": "",
+                    "is_repost": bool(row["is_repost"]),
+                    "_backfill_candidate": True,
+                    "_reentry_reason": reentry_reason,
+                    "_prev_decision": prev_decision,
+                }
+            )
+        return candidates
+
     def deduplicate_jobs(
         self,
         jobs: Iterable[dict[str, Any]],
         *,
         check_store: bool = True,
         track_reposts: bool = True,
+        backfill_out: list[dict[str, Any]] | None = None,
+        backfill_min_desc_chars: int = MIN_DESCRIPTION_CHARS,
+        reference_now: datetime | str | None = None,
     ) -> list[dict[str, Any]]:
         return deduplicate_jobs(
             jobs,
             store=self,
             check_store=check_store,
             track_reposts=track_reposts,
+            backfill_out=backfill_out,
+            backfill_min_desc_chars=backfill_min_desc_chars,
+            reference_now=reference_now,
         )
 
     def _resolve_existing_job_key(self, keys: DedupKeys) -> str | None:
@@ -1467,10 +1819,12 @@ class RadarStore:
         seen_at: str | None = None,
         origin: str = "pipeline_run",
         keys: DedupKeys | None = None,
+        is_backfill: bool = False,
     ) -> dict[str, Any]:
         """Persiste/atualiza histórico, chaves vistas, FTS5, reposts e auditoria do gate."""
         resolved_keys = keys if keys is not None else extract_dedup_keys(job)
         now_str = str(seen_at).strip() if seen_at else _now_iso()
+        resolved_backfill = bool(is_backfill or job.get("_backfill_candidate"))
         payload = _extract_observation_payload(
             job,
             decision=decision,
@@ -1480,7 +1834,12 @@ class RadarStore:
 
         if not self.enabled or self.conn is None:
             merged = _merge_history_record(
-                resolved_keys.primary_key, payload, resolved_keys, None, now_str
+                resolved_keys.primary_key,
+                payload,
+                resolved_keys,
+                None,
+                now_str,
+                is_backfill=resolved_backfill,
             )
             merged["is_repost"] = False
             return merged
@@ -1492,7 +1851,14 @@ class RadarStore:
             (job_key,),
         ).fetchone()
 
-        merged = _merge_history_record(job_key, payload, resolved_keys, existing_row, now_str)
+        merged = _merge_history_record(
+            job_key,
+            payload,
+            resolved_keys,
+            existing_row,
+            now_str,
+            is_backfill=resolved_backfill,
+        )
         violation_rows = _extract_violation_tuples(gate_violations)
         self._persist_observation(
             merged,

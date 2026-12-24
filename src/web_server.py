@@ -1445,7 +1445,7 @@ class RadarWebApp:
             "latest_run": self.runs.get_latest_run(),
             "gemini_configured": self.is_gemini_configured(),
             "schedule": {
-                "daily_brt": "08:00",
+                "daily_brt": "10:00",
                 "timezone": "America/Sao_Paulo",
             },
         }

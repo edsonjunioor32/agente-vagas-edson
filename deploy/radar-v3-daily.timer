@@ -1,8 +1,8 @@
 [Unit]
-Description=Run Radar v3 Daily Job Pipeline at 08:00 BRT (11:00 UTC)
+Description=Run Radar v3 Daily Job Pipeline at 10:00 BRT (13:00 UTC)
 
 [Timer]
-OnCalendar=*-*-* 11:00:00 UTC
+OnCalendar=*-*-* 13:00:00 UTC
 Persistent=true
 RandomizedDelaySec=120
 Unit=radar-v3-daily.service

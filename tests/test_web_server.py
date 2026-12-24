@@ -716,7 +716,7 @@ class WebServerIntegrationTests(unittest.TestCase):
         self.assertEqual(ov["counts"]["tactical_60_69"], 1)  # Celcoin (65)
         self.assertEqual(ov["counts"]["remoto_br"], 3)
         self.assertEqual(ov["counts"]["grande_joao_pessoa"], 1)
-        self.assertEqual(ov["schedule"]["daily_brt"], "08:00")
+        self.assertEqual(ov["schedule"]["daily_brt"], "10:00")
         self.assertEqual(ov["schedule"]["timezone"], "America/Sao_Paulo")
 
         # Listagem completa unificada: 3 do SQLite (excl. gate_rejected) + 1 nova do latest JSON = 4

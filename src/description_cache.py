@@ -25,6 +25,7 @@ import profile_loader
 
 
 ENV_DESCRIPTIONS_DB = "RADAR_DESCRIPTIONS_DB"
+MIN_DESCRIPTION_CHARS = enrichment.MIN_DESCRIPTION_CHARS
 TERMINAL_DEAD_STATUSES: frozenset[str] = frozenset(
     {"gone", "removed", "not_found", "http_404", "http_410"}
 )
@@ -641,7 +642,7 @@ def hydrate_jobs_from_description_db(
     *,
     score_fn: Callable[[dict[str, Any], dict[str, Any] | None], Any] | None = None,
     profile: dict[str, Any] | None = None,
-    min_description_len: int = 180,
+    min_description_len: int = MIN_DESCRIPTION_CHARS,
     max_description_len: int = 30000,
 ) -> dict[str, Any]:
     """Hidrata descricoes e marca vagas mortas a partir do SQLite local em modo read-only."""
@@ -1480,7 +1481,7 @@ def rescue_unclassified_jobs_via_fts(
     profile: dict[str, Any] | None = None,
     local_cities: tuple[str, ...] = ("joao pessoa", "cabedelo", "bayeux", "santa rita"),
     limit_per_section: int = 250,
-    min_description_len: int = 180,
+    min_description_len: int = MIN_DESCRIPTION_CHARS,
     max_description_len: int = 30000,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Resgata vagas BR sem classificacao via FTS5 no banco local com filtros estritos."""

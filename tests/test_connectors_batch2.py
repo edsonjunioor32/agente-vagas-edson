@@ -1277,6 +1277,99 @@ class WatchlistOrchestratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ats_watchlist.fetch_watchlist_jobs(watchlist, opener=fake_opener, ats_filter=["unknown_ats"])
 
+    def test_greenhouse_default_max_bytes_is_15mb_while_other_ats_remain_5mb(self):
+        self.assertEqual(ats_watchlist.DEFAULT_MAX_BYTES, 5_000_000)
+        self.assertEqual(ats_watchlist.DEFAULT_GREENHOUSE_MAX_BYTES, 15_000_000)
+
+        over_5mb_pad = "x" * 5_500_000
+        gh_payload = json.dumps(
+            {
+                "jobs": [
+                    {
+                        "id": 77,
+                        "title": "Analista de Suporte N2",
+                        "absolute_url": "https://boards.greenhouse.io/stone/jobs/77",
+                        "location": {"name": "Remote - Brazil"},
+                        "content": "<p>Suporte N2 em APIs REST.</p>",
+                        "pad": over_5mb_pad,
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        other_ats_over_5mb = (b'{"jobsPage": [], "pad": "' + over_5mb_pad.encode("ascii") + b'"}')
+
+        gh_direct_resp = _FakeHTTPResponse(gh_payload)
+        direct_jobs = ats_watchlist.fetch_greenhouse_board(
+            "stone",
+            opener=lambda req, timeout=12: gh_direct_resp,
+        )
+        self.assertEqual(len(direct_jobs), 1)
+        self.assertEqual(gh_direct_resp.read_calls, [ats_watchlist.DEFAULT_GREENHOUSE_MAX_BYTES + 1])
+        self.assertTrue(gh_direct_resp.closed)
+
+        responses_by_ats: dict[str, _FakeHTTPResponse] = {}
+
+        def multi_ats_opener(req, timeout=12):
+            url = req.full_url
+            if "boards-api.greenhouse.io" in url:
+                resp = _FakeHTTPResponse(gh_payload)
+                responses_by_ats["greenhouse"] = resp
+                return resp
+            if "api.inhire.app" in url:
+                resp = _FakeHTTPResponse(other_ats_over_5mb)
+                responses_by_ats["inhire"] = resp
+                return resp
+            if "myworkdayjobs.com" in url:
+                resp = _FakeHTTPResponse(other_ats_over_5mb)
+                responses_by_ats["workday"] = resp
+                return resp
+            if "oraclecloud.com" in url:
+                resp = _FakeHTTPResponse(other_ats_over_5mb)
+                responses_by_ats["oracle"] = resp
+                return resp
+            raise AssertionError(f"URL inesperada: {url}")
+
+        watchlist = {
+            "inhire": ["dock"],
+            "greenhouse": ["stone"],
+            "workday": [
+                {
+                    "company": "Santander",
+                    "host": "santander.wd3.myworkdayjobs.com",
+                    "tenant": "santander",
+                    "site": "SantanderCareers",
+                }
+            ],
+            "oracle": [
+                {
+                    "company": "PicPay",
+                    "host": "fa-eucx-saasfaprod1.fa.ocs.oraclecloud.com",
+                    "site": "CX_1001",
+                }
+            ],
+        }
+        res = ats_watchlist.fetch_watchlist_jobs(watchlist, opener=multi_ats_opener)
+
+        self.assertEqual(len(res.jobs), 1)
+        self.assertEqual(res.jobs[0]["source"], "greenhouse")
+        self.assertEqual(responses_by_ats["greenhouse"].read_calls, [15_000_001])
+        for other_ats in ("inhire", "workday", "oracle"):
+            self.assertEqual(responses_by_ats[other_ats].read_calls, [5_000_001])
+            self.assertEqual(res.per_ats[other_ats]["errors"], 1)
+            self.assertTrue(responses_by_ats[other_ats].closed)
+        self.assertEqual(res.per_ats["greenhouse"]["errors"], 0)
+        self.assertEqual(len(res.errors), 3)
+
+        explicit_res = ats_watchlist.fetch_watchlist_jobs(
+            {"greenhouse": ["stone"]},
+            opener=lambda req, timeout=12: _FakeHTTPResponse(gh_payload),
+            max_bytes=256,
+        )
+        self.assertEqual(explicit_res.jobs, [])
+        self.assertEqual(explicit_res.per_ats["greenhouse"]["errors"], 1)
+        self.assertTrue(any("256 bytes" in err for err in explicit_res.errors))
+
 
 class RemotarCollectorTests(unittest.TestCase):
     def test_remotar_api_filters_100_percent_remote_br_and_normalizes(self):

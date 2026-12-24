@@ -1703,6 +1703,92 @@ class FtsRescueSafetyTests(unittest.TestCase):
             self.assertEqual({j["id"] for j in rescued}, {"recent_1", "recent_2"})
             self.assertEqual(stats["rescued_remoto_br"], 2)
 
+    def test_min_description_len_default_120_hydrates_and_rescues_145_chars_while_ignoring_under_120(self):
+        profile = json.loads(EXAMPLE_PROFILE_PATH.read_text(encoding="utf-8"))
+        desc_145 = (
+            "Atuacao 100% remota em suporte N2 de cartoes, APIs REST, SQL, Oracle, "
+            "Splunk, Datadog, RCA, ITIL e incidentes criticos financeiros."
+        )
+        # Pad or slice cleanly to exact 145 chars
+        desc_145 = (desc_145 + " " + ("x" * 20))[:145]
+        desc_119 = (
+            "Atuacao 100% remota em suporte N2 com SQL, Oracle, APIs REST, Splunk e ITIL em sistemas."
+        )[:119]
+        if len(desc_119) < 119:
+            desc_119 = desc_119.ljust(119, "a")
+        self.assertEqual(len(desc_145), 145)
+        self.assertEqual(len(desc_119), 119)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "len120.db"
+            conn = _create_db(db_path, with_collector_cache=False, with_fts=True)
+            _insert_desc(
+                conn,
+                job_uid="gupy:145",
+                url="https://len120.gupy.io/jobs/145",
+                title="Analista de Suporte N2",
+                description=desc_145,
+                fetched_at="2026-12-06T12:00:00Z",
+                last_seen_at="2026-12-06T12:00:00Z",
+                index_fts=True,
+            )
+            _insert_desc(
+                conn,
+                job_uid="gupy:119",
+                url="https://len120.gupy.io/jobs/119",
+                title="Analista de Suporte N2",
+                description=desc_119,
+                fetched_at="2026-12-06T12:00:00Z",
+                last_seen_at="2026-12-06T12:00:00Z",
+                index_fts=True,
+            )
+            conn.commit()
+            conn.close()
+
+            jobs = [
+                {"id": "145", "source": "gupy", "title": "Analista de Suporte N2", "url": "https://len120.gupy.io/jobs/145", "description": ""},
+                {"id": "119", "source": "gupy", "title": "Analista de Suporte N2", "url": "https://len120.gupy.io/jobs/119", "description": ""},
+            ]
+            h_stats = dc.hydrate_jobs_from_description_db(jobs, db_path)
+            self.assertEqual(h_stats["hydrated"], 1)
+            self.assertEqual(jobs[0]["description"], desc_145)
+            self.assertEqual(jobs[0]["enrichment_status"], "enriched")
+            self.assertEqual(jobs[1]["description"], "")
+            self.assertNotEqual(jobs[1].get("enrichment_status"), "enriched")
+
+            unclassified = [
+                {
+                    "id": "145",
+                    "source": "gupy",
+                    "title": "Analista de Suporte N2",
+                    "url": "https://len120.gupy.io/jobs/145",
+                    "work_model": "",
+                    "city": "Brasil",
+                    "country": "BR",
+                    "published_at_br": "2026-12-06T12:00:00-03:00",
+                    "description": "",
+                },
+                {
+                    "id": "119",
+                    "source": "gupy",
+                    "title": "Analista de Suporte N2",
+                    "url": "https://len120.gupy.io/jobs/119",
+                    "work_model": "",
+                    "city": "Brasil",
+                    "country": "BR",
+                    "published_at_br": "2026-12-06T12:00:00-03:00",
+                    "description": "",
+                },
+            ]
+            rescued, r_stats = dc.rescue_unclassified_jobs_via_fts(
+                unclassified,
+                db_path,
+                profile=profile,
+            )
+            self.assertEqual(r_stats["rescued_total"], 1)
+            self.assertEqual([j["id"] for j in rescued], ["145"])
+            self.assertEqual(rescued[0]["description_length"], 145)
+
 
 if __name__ == "__main__":
     unittest.main()
