@@ -951,10 +951,14 @@ def run_pipeline_v3(
                 store_backfill = active_store.list_backfill_candidates(**list_kwargs)
 
             store_backfill_by_pkey: dict[str, dict[str, Any]] = {}
+            store_titles_with_desc: set[str] = set()
             for sc in store_backfill:
+                sc_desc_ok = len(str(sc.get("description") or "").strip()) >= enrichment.MIN_DESCRIPTION_CHARS
                 for pk in dedup_store.extract_dedup_keys(sc).as_prefixed_keys():
                     if not pk.startswith("cross_board_key:"):
                         store_backfill_by_pkey.setdefault(pk, sc)
+                    elif sc_desc_ok:
+                        store_titles_with_desc.add(pk)
 
             seen_dedup_pkeys: set[str] = set()
             seen_norm_urls: set[str] = set()
@@ -987,6 +991,8 @@ def run_pipeline_v3(
                     or bool(cand_pkeys & seen_dedup_pkeys)
                 ):
                     continue
+                # Anuncio com URL/ID ja no historico responde so por si: titulo igual nao suprime outra vaga
+                known_identity = bool(cand_jk)
                 if not cand.get("_reentry_reason"):
                     for pk in cand_pkeys_ordered:
                         if pk.startswith("cross_board_key:"):
@@ -994,6 +1000,7 @@ def run_pipeline_v3(
                         matched_sc = store_backfill_by_pkey.get(pk)
                         if matched_sc is None:
                             continue
+                        known_identity = True
                         if matched_sc.get("_reentry_reason"):
                             cand["_reentry_reason"] = matched_sc["_reentry_reason"]
                         stored_desc = str(matched_sc.get("description") or "")
@@ -1001,11 +1008,20 @@ def run_pipeline_v3(
                             cand["description"] = stored_desc
                             cand["description_length"] = len(stored_desc)
                         break
+                if (
+                    not known_identity
+                    and len(str(cand.get("description") or "").strip()) < enrichment.MIN_DESCRIPTION_CHARS
+                    and cand_pkeys & store_titles_with_desc
+                ):
+                    # URL nova sem descricao seria descartada adiante; a versao do historico segue no lugar
+                    continue
                 if cand_jk:
                     seen_job_keys.add(cand_jk)
                 if cand_keys.url_norm:
                     seen_norm_urls.add(cand_keys.url_norm)
-                seen_dedup_pkeys.update(cand_pkeys)
+                seen_dedup_pkeys.update(
+                    pk for pk in cand_pkeys if not (known_identity and pk.startswith("cross_board_key:"))
+                )
                 combined_backfill.append(cand)
 
             if combined_backfill:
@@ -1066,6 +1082,17 @@ def run_pipeline_v3(
                     reference_date=resolved_now.date(),
                 ).passed
             ]
+            # Pendencia de IA com descricao salva so disputa a cota HTTP se ainda couber na IA nesta rodada
+            pending_with_desc = [
+                job
+                for job in enrichable
+                if job.get("_reentry_reason") == "awaiting_ai"
+                and len(str(job.get("description") or "").strip()) >= enrichment.MIN_DESCRIPTION_CHARS
+            ]
+            ai_slots = resolved_semantic_limit if resolved_enable_semantic else 0
+            kept_ids = {id(job) for job in _select_enrichment_batch(pending_with_desc, ai_slots)}
+            dropped_ids = {id(job) for job in pending_with_desc} - kept_ids
+            enrichable = [job for job in enrichable if id(job) not in dropped_ids]
 
             batch_1 = _select_enrichment_batch(enrichable, resolved_enrich_limit)
             if batch_1:
@@ -1276,12 +1303,10 @@ def run_pipeline_v3(
         if active_store is not None and active_store.enabled and persist_observations:
             for job in evaluated_jobs:
                 score_val = int(job.get("score") or 0)
-                fallback_reason = str(job.get("semantic_fallback_reason") or "").strip()
                 if resolved_enable_semantic and semantic_evaluator.is_unverified_api_fallback(job):
                     decision = "semantic_api_fallback"
                 elif (
-                    resolved_enable_semantic
-                    and fallback_reason == "outside_top_n_limit"
+                    semantic_evaluator.is_pending_ai_evaluation(job)
                     and semantic_min_det_score <= score_val < resolved_min_score
                 ):
                     decision = "awaiting_ai"
@@ -1293,6 +1318,7 @@ def run_pipeline_v3(
                     score=score_val,
                     track_winner=str(job.get("track_winner") or ""),
                     seen_at=resolved_now.isoformat(),
+                    ai_evaluated=semantic_evaluator.has_real_ai_evaluation(job),
                 )
                 job["is_repost"] = bool(obs.get("is_repost", False))
 

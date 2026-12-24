@@ -927,6 +927,47 @@ class SemanticEvaluatorTests(unittest.TestCase):
                 )
             )
 
+    def test_pending_and_real_evaluation_are_told_apart_by_fallback_reason(self):
+        import semantic_evaluator
+
+        # motivo -> (pendente de avaliacao, avaliada de verdade)
+        expected = {
+            "outside_top_n_limit": (True, False),
+            "semantic_disabled": (True, False),
+            "missing_gemini_api_key": (True, False),
+            "google_genai_not_installed": (True, False),
+            "forbidden_legacy_model": (True, False),
+            "client_init_error:RuntimeError": (True, False),
+            "api_error:TimeoutError": (False, False),
+            "invalid_json_response": (False, False),
+            semantic_evaluator.CIRCUIT_BREAKER_FALLBACK_REASON: (False, False),
+            semantic_evaluator.BELOW_SEMANTIC_DET_FLOOR_REASON: (False, False),
+            "missing_description": (False, False),
+            "cv_fact_verification_failed": (False, True),
+        }
+        for reason, flags in expected.items():
+            job = {"score_method": "radar_v3_deterministic", "semantic_fallback_reason": reason}
+            with self.subTest(reason=reason):
+                self.assertEqual(
+                    (
+                        semantic_evaluator.is_pending_ai_evaluation(job),
+                        semantic_evaluator.has_real_ai_evaluation(job),
+                    ),
+                    flags,
+                )
+        self.assertTrue(
+            semantic_evaluator.has_real_ai_evaluation(
+                {"score_method": "radar_v3_hybrid", "semantic_fallback_reason": ""}
+            )
+        )
+        # O motivo emitido de fato quando o cliente nao inicializa tambem e reconhecido como pendencia
+        with (
+            mock.patch.dict("os.environ", {"GEMINI_API_KEY": "chave-ficticia"}),
+            mock.patch.object(semantic_evaluator, "_build_default_client", side_effect=RuntimeError("x")),
+        ):
+            _, _, emitted = semantic_evaluator._resolve_gemini_runtime(model=None, enabled=True, client=None)
+        self.assertTrue(semantic_evaluator.is_pending_ai_evaluation({"semantic_fallback_reason": emitted}), emitted)
+
     def test_reserves_slots_for_55_69_band_sorted_by_score_coverage_and_recency(self):
         import semantic_evaluator
 

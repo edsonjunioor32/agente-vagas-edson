@@ -1494,7 +1494,7 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
             self.assertEqual(deduped, [])
             self.assertEqual(backfill_cluster, [])
 
-            # Incremento real de reentry_attempts (0 -> 1 -> 2 -> 3) e preservacao de last_seen_at em backfill interno
+            # reentry_attempts so sobe com avaliacao real da IA (0 -> 0 -> 1 -> 2 -> 3); last_seen_at preservado em backfill
             real_wait = {
                 "title": "Analista de Suporte N2",
                 "company": "RealWaitCo",
@@ -1510,7 +1510,9 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
                 seen_at="2026-12-06T12:00:00-03:00",
             )
             self.assertEqual(rw0["reentry_attempts"], 0)
-            for round_idx in (1, 2, 3):
+            for round_idx, (ai_evaluated, expected_attempts) in enumerate(
+                ((False, 0), (False, 0), (True, 1), (True, 2), (True, 3)), 1
+            ):
                 self.assertTrue(
                     bool(
                         store.find_backfill_eligible_keys(
@@ -1526,8 +1528,9 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
                     track_winner="A",
                     seen_at=f"2026-12-07T1{round_idx}:00:00-03:00",
                     is_backfill=True,
+                    ai_evaluated=ai_evaluated,
                 )
-                self.assertEqual(rw_next["reentry_attempts"], round_idx)
+                self.assertEqual(rw_next["reentry_attempts"], expected_attempts)
                 self.assertEqual(rw_next["last_seen_at"], "2026-12-06T12:00:00-03:00")
             self.assertEqual(
                 store.find_backfill_eligible_keys(
@@ -1536,6 +1539,62 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
                 ),
                 set(),
             )
+
+
+    def test_exhausted_awaiting_ai_cannot_borrow_eligibility_from_same_company_title(self):
+        ref_now = "2026-12-07T14:00:00-03:00"
+        desc = "Atuacao remota em sustentacao de aplicacoes, SQL Oracle, APIs REST, Splunk, ITIL e incidentes. " * 2
+
+        def _job(job_id: int, title: str, pub: str) -> dict:
+            return {
+                "title": title,
+                "company": "MesmaCo",
+                "url": f"https://mesmaco.gupy.io/jobs/{job_id}",
+                "published_date": pub,
+                "description": desc,
+            }
+
+        recent, old = "2026-12-05T10:00:00-03:00", "2026-11-15T10:00:00-03:00"
+        for label, pub, attempts in (
+            ("tentativas", recent, dedup_store.MAX_AWAITING_AI_ATTEMPTS),
+            ("idade", old, 0),
+        ):
+            with self.subTest(limite=label), dedup_store.RadarStore(":memory:") as store:
+                eligible = _job(123, "Analista Funcional", recent)
+                blocked = _job(456, "Analista de Processos", pub)
+                for job in (eligible, blocked):
+                    saved = store.record_job_observation(
+                        job, decision="awaiting_ai", score=62, track_winner="A", seen_at="2026-12-05T12:00:00-03:00"
+                    )
+                store.conn.execute(
+                    "UPDATE job_history SET reentry_attempts = ? WHERE job_key = ?", (attempts, saved["job_key"])
+                )
+                store.conn.commit()
+
+                def _dedup(batch: list[dict]) -> list[str]:
+                    backfill: list[dict] = []
+                    fresh = dedup_store.deduplicate_jobs(
+                        batch, store=store, backfill_out=backfill, reference_now=ref_now
+                    )
+                    self.assertEqual(fresh, [])
+                    return [job["url"] for job in backfill]
+
+                borrowed = {**blocked, "title": eligible["title"]}
+                # Mesmo lote: so a elegivel volta, ainda que a esgotada tenha descricao melhor
+                self.assertEqual(_dedup([{**borrowed, "description": desc * 2}, eligible]), [eligible["url"]])
+                # Sozinha com titulo emprestado: continua bloqueada
+                self.assertEqual(_dedup([borrowed]), [])
+                # O historico da elegivel nao foi sobrescrito pela esgotada
+                self.assertEqual(
+                    [c["url"] for c in store.list_backfill_candidates(reference_now=ref_now)], [eligible["url"]]
+                )
+                # Esgotada com URL nova e o proprio titulo tambem nao volta
+                self.assertEqual(_dedup([{**blocked, "url": "https://mesmaco.gupy.io/jobs/789"}]), [])
+                # Republicacao legitima da elegivel em outra URL continua valendo
+                self.assertEqual(
+                    _dedup([{**eligible, "url": "https://mesmaco.gupy.io/jobs/999"}]),
+                    ["https://mesmaco.gupy.io/jobs/999"],
+                )
 
 
 if __name__ == "__main__":

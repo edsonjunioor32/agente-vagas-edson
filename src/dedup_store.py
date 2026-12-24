@@ -673,6 +673,7 @@ def _merge_history_record(
     now_str: str,
     *,
     is_backfill: bool = False,
+    ai_evaluated: bool = False,
 ) -> dict[str, Any]:
     url_identity = _url_identity_for_tracking(keys)
     published_at = payload["published_at"]
@@ -837,10 +838,11 @@ def _merge_history_record(
     else:
         final_scoring_version = prev_scoring_version
 
+    # Só avaliação real da IA consome tentativa; rodada sem slot, sem chave ou com erro de API não conta
     prev_reentry_attempts = int(prev.get("reentry_attempts") or 0)
     final_reentry_attempts = (
         prev_reentry_attempts + 1
-        if (effective_backfill and bool(payload["decision"]))
+        if (effective_backfill and ai_evaluated)
         else prev_reentry_attempts
     )
 
@@ -1009,6 +1011,17 @@ def deduplicate_jobs(
             if hasattr(store, "find_terminal_keys"):
                 terminal_keys = store.find_terminal_keys(seen_in_store)
 
+    def _is_backfill_eligible(idx: int) -> bool:
+        # URL/ID já conhecidos decidem sozinhos; empresa+título só vale para anúncio com URL/ID inéditos
+        seen_ids = [
+            pkey
+            for pkey in prefixed_per_job[idx]
+            if pkey in seen_in_store and not pkey.startswith("cross_board_key:")
+        ]
+        if seen_ids:
+            return all(pkey in backfill_eligible_keys for pkey in seen_ids)
+        return any(pkey in backfill_eligible_keys for pkey in prefixed_per_job[idx])
+
     clusters: dict[int, list[int]] = {}
     for idx in range(n):
         root = find(idx)
@@ -1029,16 +1042,17 @@ def deduplicate_jobs(
                     for idx in member_indices
                     for pkey in prefixed_per_job[idx]
                 )
-                cluster_backfill = (not cluster_terminal) and bool(
-                    backfill_eligible_keys
-                    and any(
-                        pkey in backfill_eligible_keys
-                        for idx in member_indices
-                        for pkey in prefixed_per_job[idx]
-                    )
+                eligible_members = (
+                    [idx for idx in member_indices if _is_backfill_eligible(idx)]
+                    if backfill_eligible_keys and not cluster_terminal
+                    else []
                 )
+                cluster_backfill = bool(eligible_members)
                 if cluster_backfill and backfill_out is not None:
-                    cand = dict(job_list[best_idx])
+                    best_eligible_idx = max(
+                        eligible_members, key=lambda idx: _job_quality_rank(job_list[idx], idx)
+                    )
+                    cand = dict(job_list[best_eligible_idx])
                     cand["_backfill_candidate"] = True
                     backfill_out.append(cand)
                 if not cluster_backfill and track_reposts and store is not None and store.enabled:
@@ -1820,6 +1834,7 @@ class RadarStore:
         origin: str = "pipeline_run",
         keys: DedupKeys | None = None,
         is_backfill: bool = False,
+        ai_evaluated: bool = False,
     ) -> dict[str, Any]:
         """Persiste/atualiza histórico, chaves vistas, FTS5, reposts e auditoria do gate."""
         resolved_keys = keys if keys is not None else extract_dedup_keys(job)
@@ -1858,6 +1873,7 @@ class RadarStore:
             existing_row,
             now_str,
             is_backfill=resolved_backfill,
+            ai_evaluated=ai_evaluated,
         )
         violation_rows = _extract_violation_tuples(gate_violations)
         self._persist_observation(

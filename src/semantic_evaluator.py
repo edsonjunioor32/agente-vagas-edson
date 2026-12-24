@@ -566,6 +566,26 @@ def is_unverified_api_fallback(job: dict[str, Any]) -> bool:
     }
 
 
+def is_pending_ai_evaluation(job: dict[str, Any]) -> bool:
+    """True se a vaga ficou sem avaliação por falta de slot ou por IA indisponível (nenhuma chamada feita)."""
+    reason = str(job.get("semantic_fallback_reason") or "").strip()
+    return reason.startswith("client_init_error:") or reason in {
+        "outside_top_n_limit",
+        "semantic_disabled",
+        "missing_gemini_api_key",
+        "google_genai_not_installed",
+        "forbidden_legacy_model",
+    }
+
+
+def has_real_ai_evaluation(job: dict[str, Any]) -> bool:
+    """True se a IA devolveu um parecer válido, mesmo que a auditoria factual o tenha sanitizado."""
+    return (
+        str(job.get("score_method") or "").strip() == SCORE_METHOD_HYBRID
+        or str(job.get("semantic_fallback_reason") or "").strip() == "cv_fact_verification_failed"
+    )
+
+
 def _sanitize_verified_fallback(
     det: scoring_v3.DeterministicScoreResult,
     parsed: dict[str, Any],

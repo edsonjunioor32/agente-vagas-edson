@@ -2279,6 +2279,209 @@ class PipelineV3E2ETests(unittest.TestCase):
             self.assertEqual(set(client_b.interactions.evaluated_companies), awaiting)
             self.assertEqual({j["company"] for j in r_b2["jobs"]}, awaiting)
 
+    def _run_pending_ai_round(
+        self, tmp: Path, name: str, jobs: list[dict], *, hours: int = 0, fetch=None, **kwargs
+    ) -> dict:
+        """Uma rodada do pipeline sem rede e sem chave de IA no ambiente."""
+        fetch = fetch or (lambda url, timeout=10, max_bytes=2500000: _make_fetch_result(STRONG_REMOTE_DESC))
+        with (
+            mock.patch.dict("os.environ", {"GEMINI_API_KEY": ""}),
+            mock.patch("enrichment.fetch_job_description", side_effect=fetch),
+        ):
+            return pipeline_v2.run_pipeline_v3(
+                snapshot=_make_v4_snapshot(jobs),
+                profile=profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH),
+                output_dir=tmp / f"out_{name}",
+                now=REF_NOW + timedelta(hours=hours),
+                max_age_days=7,
+                min_score=70,
+                enable_enrichment=True,
+                db_path=tmp / "radar.sqlite3",
+                persist_observations=True,
+                **kwargs,
+            )
+
+    @staticmethod
+    def _pending_adjacent_job(idx: int) -> dict:
+        # Titulo adjacente com STRONG_REMOTE_DESC pontua 62 (faixa 55-69), ver sonda 13+3.
+        return {
+            "title": "Analista Funcional Pleno",
+            "company": f"Pend{idx:02d}Co",
+            "url": f"https://pend{idx:02d}.gupy.io/jobs/{72000 + idx}",
+            "work_model": "remote",
+            "city": "Brasil",
+            "pub": "2026-12-06T12:00:00-03:00",
+            "skills": "",
+        }
+
+    @staticmethod
+    def _history_by_company(tmp: Path) -> dict[str, dict]:
+        with dedup_store.RadarStore(tmp / "radar.sqlite3") as store:
+            return {
+                row["company"]: dict(row)
+                for row in store.conn.execute("SELECT * FROM job_history").fetchall()
+            }
+
+    def test_awaiting_ai_survives_ai_outage_and_is_evaluated_when_client_returns(self):
+        outages = {
+            "ia_desligada": {"enable_semantic": False},
+            "sem_chave": {"enable_semantic": True},
+        }
+        for label, outage in outages.items():
+            with self.subTest(outage=label), tempfile.TemporaryDirectory() as tmpdir:
+                tmp = Path(tmpdir)
+                queued, arrived_in_outage = self._pending_adjacent_job(1), self._pending_adjacent_job(2)
+
+                self._run_pending_ai_round(
+                    tmp, "r1", [queued], enable_semantic=True, semantic_limit=0, gemini_client=_FakeGeminiClient({})
+                )
+                self.assertEqual(self._history_by_company(tmp)["Pend01Co"]["decision"], "awaiting_ai")
+
+                outage_round = self._run_pending_ai_round(
+                    tmp, "r2", [queued, arrived_in_outage], hours=1, semantic_limit=12, **outage
+                )
+                self.assertEqual(outage_round["jobs"], [])
+                history = self._history_by_company(tmp)
+                self.assertEqual(
+                    {company: row["decision"] for company, row in history.items()},
+                    {"Pend01Co": "awaiting_ai", "Pend02Co": "awaiting_ai"},
+                )
+
+                client = _FakeGeminiClient({})
+                recovered = self._run_pending_ai_round(
+                    tmp, "r3", [queued], hours=2, enable_semantic=True, semantic_limit=12, gemini_client=client
+                )
+                self.assertEqual(len(client.interactions.calls), 2)
+                self.assertEqual({job["company"] for job in recovered["jobs"]}, {"Pend01Co", "Pend02Co"})
+
+                # Avaliacao real encerra a pendencia: nada e reavaliado na rodada seguinte
+                client.interactions.calls.clear()
+                self._run_pending_ai_round(
+                    tmp, "r4", [queued], hours=3, enable_semantic=True, semantic_limit=12, gemini_client=client
+                )
+                self.assertEqual(client.interactions.calls, [])
+
+    def test_reentry_without_gemini_slot_does_not_consume_attempts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            queued = self._pending_adjacent_job(1)
+            rounds_without_slot = dedup_store.MAX_AWAITING_AI_ATTEMPTS + 2
+            for idx in range(rounds_without_slot):
+                self._run_pending_ai_round(
+                    tmp, f"r{idx}", [queued], hours=idx, enable_semantic=True, semantic_limit=0,
+                    gemini_client=_FakeGeminiClient({}),
+                )
+            row = self._history_by_company(tmp)["Pend01Co"]
+            self.assertEqual((row["decision"], row["reentry_attempts"]), ("awaiting_ai", 0))
+
+            client = _FakeGeminiClient({})
+            final = self._run_pending_ai_round(
+                tmp, "final", [queued], hours=rounds_without_slot, enable_semantic=True, semantic_limit=12,
+                gemini_client=client,
+            )
+            self.assertEqual(len(client.interactions.calls), 1)
+            self.assertEqual([job["company"] for job in final["jobs"]], ["Pend01Co"])
+            row = self._history_by_company(tmp)["Pend01Co"]
+            self.assertEqual((row["decision"], row["reentry_attempts"]), ("recommended", 1))
+
+    def test_exhausted_awaiting_ai_with_borrowed_title_does_not_replace_eligible_job(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            eligible = {**self._pending_adjacent_job(1), "company": "MesmaCo", "url": "https://mesmaco.gupy.io/jobs/123"}
+            exhausted = {**eligible, "title": "Analista de Processos Pleno", "url": "https://mesmaco.gupy.io/jobs/456"}
+            with dedup_store.RadarStore(tmp / "radar.sqlite3") as store:
+                for job in (eligible, exhausted):
+                    saved = store.record_job_observation(
+                        {**job, "description": STRONG_REMOTE_DESC, "published_date": job["pub"], "section": "remoto_br"},
+                        decision="awaiting_ai",
+                        score=62,
+                        track_winner="A",
+                        seen_at="2026-12-06T13:00:00-03:00",
+                    )
+                store.conn.execute(
+                    "UPDATE job_history SET reentry_attempts = ? WHERE job_key = ?",
+                    (dedup_store.MAX_AWAITING_AI_ATTEMPTS, saved["job_key"]),
+                )
+                store.conn.commit()
+
+            client = _FakeGeminiClient({})
+            result = self._run_pending_ai_round(
+                tmp, "r1", [{**exhausted, "title": eligible["title"]}],
+                enable_semantic=True, semantic_limit=12, gemini_client=client,
+            )
+            self.assertEqual(len(client.interactions.calls), 1)
+            self.assertEqual([job["url"] for job in result["jobs"]], ["https://mesmaco.gupy.io/jobs/123"])
+
+    def _seed_awaiting_ai(self, tmp: Path, jobs: list[dict]) -> None:
+        with dedup_store.RadarStore(tmp / "radar.sqlite3") as store:
+            for job in jobs:
+                store.record_job_observation(
+                    {**job, "description": STRONG_REMOTE_DESC, "published_date": job["pub"], "section": "remoto_br"},
+                    decision="awaiting_ai",
+                    score=62,
+                    track_winner="A",
+                    seen_at="2026-12-06T13:00:00-03:00",
+                )
+
+    def test_pending_ai_backlog_does_not_starve_enrichment_of_new_jobs(self):
+        new_jobs = [
+            {
+                **self._pending_adjacent_job(idx),
+                "title": "Analista de Suporte N2",
+                "company": f"Nova{idx:02d}Co",
+                "url": f"https://nova{idx:02d}.gupy.io/jobs/{73000 + idx}",
+            }
+            for idx in range(1, 6)
+        ]
+        new_urls = {job["url"] for job in new_jobs}
+        # Pendencia com descricao salva so ocupa busca se ainda puder ir a IA nesta rodada
+        for label, ai, max_pending_fetches in (
+            ("ia_desligada", {"enable_semantic": False}, 0),
+            ("ia_ligada", {"enable_semantic": True, "gemini_client": _FakeGeminiClient({})}, 2),
+        ):
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmpdir:
+                tmp = Path(tmpdir)
+                self._seed_awaiting_ai(tmp, [self._pending_adjacent_job(idx) for idx in range(1, 13)])
+                fetched: list[str] = []
+
+                def _fetch(url, timeout=10, max_bytes=2500000):
+                    fetched.append(url)
+                    return _make_fetch_result(STRONG_REMOTE_DESC)
+
+                self._run_pending_ai_round(
+                    tmp, "r1", new_jobs, fetch=_fetch, semantic_limit=2,
+                    enrich_limit=5 + max_pending_fetches, enrich_second_limit=0, **ai,
+                )
+                self.assertTrue(new_urls <= set(fetched), sorted(fetched))
+                self.assertLessEqual(len(set(fetched) - new_urls), max_pending_fetches)
+
+    def test_shared_title_never_hides_the_eligible_pending_job(self):
+        eligible = {**self._pending_adjacent_job(1), "company": "MesmaCo", "url": "https://mesmaco.gupy.io/jobs/123"}
+        expired = {
+            **eligible,
+            "title": "Analista de Processos Pleno",
+            "url": "https://mesmaco.gupy.io/jobs/456",
+            "pub": "2026-11-15T12:00:00-03:00",
+        }
+        cases = {
+            # /456 passou de 14 dias e foi republicada com data nova e o titulo da /123
+            "republicada_com_titulo_emprestado": (
+                [eligible, expired], {**expired, "title": eligible["title"], "pub": eligible["pub"]}
+            ),
+            # /789 e inedita, usa o mesmo titulo e nao tem descricao utilizavel
+            "url_nova_sem_descricao": ([eligible], {**eligible, "url": "https://mesmaco.gupy.io/jobs/789"}),
+        }
+        for label, (seeded, incoming) in cases.items():
+            for order in (1, -1):
+                with self.subTest(label, order=order), tempfile.TemporaryDirectory() as tmpdir:
+                    tmp = Path(tmpdir)
+                    self._seed_awaiting_ai(tmp, seeded[::order])
+                    result = self._run_pending_ai_round(
+                        tmp, "r1", [incoming],
+                        enable_semantic=True, semantic_limit=12, gemini_client=_FakeGeminiClient({}),
+                    )
+                    self.assertIn(eligible["url"], [job["url"] for job in result["jobs"]])
+
     def test_snapshot_generated_at_freshness_retry_and_stale_warning(self):
         profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
         run_now = datetime(2026, 12, 7, 10, 0, 0, tzinfo=BR_TZ)
