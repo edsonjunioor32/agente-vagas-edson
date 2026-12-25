@@ -464,16 +464,29 @@
     if (raw === 'grande_joao_pessoa' || raw.includes('joao pessoa') || raw.includes('grande jp')) {
       return 'grande_joao_pessoa';
     }
+    const live = normalizeSearch(job.liveness_status);
+    if (live === 'cached' || job.modality_verified === false || raw === 'unknown' || raw === 'desconhecida') {
+      return 'unknown';
+    }
     if (raw === 'remoto_br' || raw.includes('remoto')) {
       return 'remoto_br';
     }
     const model = normalizeSearch(job.work_model);
-    if (model.includes('remot')) return 'remoto_br';
-    return 'remoto_br';
+    if (
+      model.includes('remot') &&
+      !model.includes('hibrid') &&
+      !model.includes('presenc') &&
+      !model.includes('onsite')
+    ) {
+      return 'remoto_br';
+    }
+    return 'unknown';
   }
 
   function formatSectionBadge(sectionCode) {
-    return sectionCode === 'grande_joao_pessoa' ? 'Grande JP' : 'Remoto BR';
+    if (sectionCode === 'grande_joao_pessoa') return 'Grande JP';
+    if (sectionCode === 'remoto_br') return 'Remoto BR';
+    return 'Desconhecida';
   }
 
   function formatLiveness(status) {

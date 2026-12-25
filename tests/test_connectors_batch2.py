@@ -1749,6 +1749,63 @@ class RemotarCollectorTests(unittest.TestCase):
         self.assertEqual(len(result.jobs), 1)
         self.assertNotEqual(result.jobs[0]["work_model"], "remote")
 
+    def test_remotar_api_rejects_type_hybrid_cielo_177613_and_ignores_remote_benefit_noise(self):
+        cielo_like_desc = (
+            "<p>Buscamos uma pessoa para integrar nosso time de Tecnologia na sustentacao "
+            "e operacao dos sistemas que suportam o PIX na Cielo e plataforma Matera.</p>"
+            "<p>Beneficios: Auxilio Trabalho Remoto, Seguro de Vida, Previdencia Privada.</p>"
+        )
+        api_payload = {
+            "data": [
+                {
+                    "id": 177613,
+                    "title": "Analista de Sustentação de Sistemas Pleno",
+                    "company": {"name": "Cielo"},
+                    "externalLink": "https://cielo.inhire.app/tecnologia/vagas/431bdd69-1989-4dab-9c4e-ea5b681759ae/analista-de-sustentacao-de-sistemas-pleno-or-matera",
+                    "description": cielo_like_desc,
+                    "createdAt": "2026-12-22T14:39:53.912-03:00",
+                    "city": "Barueri",
+                    "state": "SP",
+                    "type": "hybrid",
+                    "jobBenefits": [{"description": "Auxílio Trabalho Remoto"}],
+                },
+                {
+                    "id": 177999,
+                    "title": "Analista de Suporte Sistemas",
+                    "company": {"name": "Empresa Beneficio"},
+                    "externalLink": "https://empresab.inhire.app/vagas/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/suporte",
+                    "description": "<p>Atuacao em sistemas financeiros.</p><p>Beneficios: Auxilio Trabalho Remoto e VA.</p>",
+                    "createdAt": "2026-12-25T10:00:00-03:00",
+                    "city": "São Paulo",
+                    "state": "SP",
+                },
+                {
+                    "id": 178000,
+                    "title": "Analista de Suporte N2",
+                    "company": {"name": "Fintech Remota"},
+                    "externalLink": "https://fintech.inhire.app/vagas/cccccccc-cccc-cccc-cccc-cccccccccccc/suporte-n2",
+                    "description": "<p>Vaga 100% remota no Brasil para sustentacao N2, SQL e APIs REST.</p>",
+                    "createdAt": "2026-12-25T11:00:00-03:00",
+                    "city": "Brasil",
+                    "type": "remote",
+                },
+            ]
+        }
+        result = remotar.fetch_remotar_jobs(
+            queries=[""],
+            limit=10,
+            opener=lambda req, timeout=12: _FakeHTTPResponse(api_payload),
+        )
+        urls = [j["url"] for j in result.jobs]
+        self.assertNotIn(
+            "https://cielo.inhire.app/tecnologia/vagas/431bdd69-1989-4dab-9c4e-ea5b681759ae/analista-de-sustentacao-de-sistemas-pleno-or-matera",
+            urls,
+        )
+        for j in result.jobs:
+            if j["company"] == "Empresa Beneficio":
+                self.assertNotEqual(j["work_model"], "remote")
+        self.assertEqual([j["company"] for j in result.jobs if j["work_model"] == "remote"], ["Fintech Remota"])
+
 
 if __name__ == "__main__":
     unittest.main()

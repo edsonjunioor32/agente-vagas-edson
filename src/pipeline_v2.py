@@ -237,11 +237,12 @@ def _is_finalist_liveness_candidate(
         return False
     score_val = int(job.get("score") or 0)
     liveness = str(job.get("liveness_status") or "unknown").strip().lower()
+    display_floor = min(int(min_score), int(semantic_min_det_score), 60)
     if liveness == "cached":
-        return score_val >= min_score or bool(enable_semantic and score_val >= semantic_min_det_score)
+        return score_val >= display_floor or bool(enable_semantic and score_val >= semantic_min_det_score)
     if int(job.get("enrichment_attempts") or 0) != 0 or liveness not in {"unknown", ""}:
         return False
-    if score_val >= min_score:
+    if score_val >= display_floor:
         return True
     return bool(enable_semantic and score_val >= semantic_min_det_score)
 
@@ -301,26 +302,34 @@ def _select_liveness_targets_batch(
                 len(mid_band),
                 semantic_evaluator._resolve_reserved_mid_slots(semantic_limit, reserved_mid_slots),
             )
-    elif not primary_band:
-        # Apenas quando enable_semantic=False e não há primários >= deliverable_floor
-        primary_band = [
-            job for job in liveness_candidates if int(job.get("score") or 0) >= semantic_min_det_score
-        ] or list(liveness_candidates)
+    else:
+        tactical_floor = min(semantic_min_det_score, 60)
+        mid_band = sorted(
+            [
+                job
+                for job in liveness_candidates
+                if tactical_floor <= int(job.get("score") or 0) < deliverable_floor
+            ],
+            key=_sort_key_job,
+            reverse=True,
+        )
+        if not primary_band:
+            primary_band = list(mid_band) or list(liveness_candidates)
+            mid_band = []
 
     selected = _select_enrichment_batch(primary_band, finalist_liveness_limit)
     selected_ids = {id(job) for job in selected}
     for job in mid_band[:mid_quota]:
-        if id(job) not in selected_ids:
+        if id(job) not in selected_ids and len(selected) < finalist_liveness_limit:
             selected.append(job)
             selected_ids.add(id(job))
 
-    if enable_semantic and semantic_limit > 0 and len(selected) < semantic_limit:
-        mid_needed = min(finalist_liveness_limit, semantic_limit) - len(selected)
-        if mid_needed > 0:
-            leftover = [
-                job for job in [*primary_band, *mid_band[mid_quota:]] if id(job) not in selected_ids
-            ]
-            selected.extend(_select_enrichment_batch(leftover, mid_needed))
+    remaining_cap = finalist_liveness_limit - len(selected)
+    if remaining_cap > 0:
+        leftover = [
+            job for job in [*primary_band, *mid_band[mid_quota:]] if id(job) not in selected_ids
+        ]
+        selected.extend(_select_enrichment_batch(leftover, remaining_cap))
     return selected
 
 
@@ -418,6 +427,9 @@ def _normalize_output_job(job: dict[str, Any]) -> dict[str, Any]:
     out["cv_facts_verified"] = bool(out.get("cv_facts_verified", True))
     if not isinstance(out.get("hard_gate"), dict):
         out["hard_gate"] = {"passed": True, "violations": []}
+    display_section = pipeline.resolve_display_section(out)
+    out["section"] = display_section
+    out["modality_verified"] = display_section != "unknown"
     return out
 
 
@@ -585,6 +597,7 @@ def write_outputs(
 
     remoto_jobs = [job for job in filtered if job.get("section") == "remoto_br"]
     local_jobs = [job for job in filtered if job.get("section") == "grande_joao_pessoa"]
+    unknown_modality_jobs = [job for job in filtered if job.get("section") not in {"remoto_br", "grande_joao_pessoa"}]
 
     sections_counts = {
         "remoto_br": len(remoto_jobs),
@@ -607,6 +620,7 @@ def write_outputs(
         "min_score": int(min_score),
         "count": len(filtered),
         "sections": sections_counts,
+        "unknown_modality_count": len(unknown_modality_jobs),
         "enrichment": enrichment_stats,
         "hard_gate": resolved_hard_gate,
         "jobs": filtered,
@@ -724,6 +738,11 @@ def write_outputs(
             reason = " ".join(str(raw_reason).split())
             lines.extend([
                 f"### {idx}. {job.get('title') or ''} — {job.get('company') or ''} ({job.get('score') or 0}%)",
+                (
+                    "- Modalidade: **Grande João Pessoa/PB**"
+                    if job.get("section") == "grande_joao_pessoa"
+                    else "- Modalidade: **Desconhecida** (checagem ao vivo pendente — não exibida como Remoto BR)"
+                ),
                 f"- Checagem ao vivo: **indeterminada** (`{job.get('liveness_status') or 'unknown'}` · {http_info} · {reason})",
                 f"- Link: {job.get('url') or ''}",
                 "",
@@ -1523,7 +1542,35 @@ def run_pipeline_v3(
             resolved_profile,
             **semantic_kwargs,
         )
-        evaluated_jobs = [*evaluated_verified, *unverified_live_pool]
+        # Defesa em profundidade pos-Gemini: IA nunca ressuscita nem promove vaga barrada no Hard Gate
+        post_gemini_verified: list[dict[str, Any]] = []
+        post_gemini_recheck = False
+        for job in evaluated_verified:
+            post_gate = hard_gate.evaluate_hard_gate(
+                job,
+                profile=resolved_profile,
+                section=job.get("section"),
+                reference_date=resolved_now.date(),
+            )
+            job["hard_gate"] = post_gate.to_dict()
+            idx = gate_result_idx_by_job.get(id(job))
+            if idx is not None:
+                gate_results[idx] = post_gate
+            if not post_gate.passed:
+                post_gemini_recheck = True
+                if active_store is not None and active_store.enabled and persist_observations:
+                    active_store.record_gate_rejection(
+                        job,
+                        keys=dedup_store.extract_dedup_keys(job),
+                        gate_result=post_gate,
+                        rejected_at=resolved_now.isoformat(),
+                    )
+                continue
+            post_gemini_verified.append(job)
+        if post_gemini_recheck:
+            hard_gate_stats = hard_gate.summarize_hard_gate(gate_results)
+
+        evaluated_jobs = [*post_gemini_verified, *unverified_live_pool]
         evaluated_jobs.sort(key=_sort_key_job, reverse=True)
 
         # Persistencia opcional no RadarStore local (gitignored)

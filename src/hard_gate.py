@@ -953,7 +953,8 @@ def _check_modalidade_inelegivel(
             )
 
     # 2. Determinar seção efetiva respeitando "Silence is never treated as failure"
-    effective_section = section or job.get("section")
+    raw_eff_sec = section if section is not None else job.get("section")
+    effective_section = raw_eff_sec if raw_eff_sec in {"remoto_br", "grande_joao_pessoa"} else None
     if effective_section is None:
         if raw_work_model or raw_city or raw_state:
             # Se só temos cidade genérica "Brasil"/"Brazil" sem work_model, tratar como silêncio

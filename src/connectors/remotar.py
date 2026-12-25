@@ -686,11 +686,15 @@ def _has_explicit_remote_signal(
     model_norm = pipeline.norm(work_model)
     if model_norm and _EXPLICIT_REMOTE_RE.search(model_norm):
         return True
-    for raw_text in (location, title, description):
+    for raw_text in (location, title):
         text_norm = pipeline.norm(raw_text)
-        if text_norm and _EXPLICIT_REMOTE_RE.search(text_norm):
+        if not text_norm:
+            continue
+        cleaned_norm = pipeline._REMOTE_BENEFIT_PHRASE_RE.sub(" ", text_norm)
+        cleaned_norm = pipeline._NEGATED_REMOTE_CLAIM_RE.sub(" ", cleaned_norm)
+        if _EXPLICIT_REMOTE_RE.search(cleaned_norm):
             return True
-    return False
+    return pipeline._has_unequivocal_remote_text("", description)
 
 
 def _normalize_remotar_item(item: dict[str, Any], query: str) -> dict[str, Any] | None:
@@ -714,11 +718,15 @@ def _normalize_remotar_item(item: dict[str, Any], query: str) -> dict[str, Any] 
     raw_desc = str(item.get("description") or item.get("summary") or "")
     description = enrichment.clean_html_text(html.unescape(raw_desc))[:30000] if raw_desc else ""
 
+    raw_type = str(item.get("type") or "").strip()
+    if raw_type and _NON_REMOTE_MODEL_RE.search(pipeline.norm(raw_type)):
+        return None
     work_model = str(
         item.get("workModel")
         or item.get("work_model")
         or item.get("modality")
         or item.get("workplaceType")
+        or raw_type
         or ""
     ).strip()
     location = str(item.get("location") or item.get("city") or "").strip()
@@ -742,8 +750,10 @@ def _normalize_remotar_item(item: dict[str, Any], query: str) -> dict[str, Any] 
         title=title,
         description=description,
         remote_flag=remote_flag,
-    ) or (not work_model and (not loc_norm or loc_norm in _GENERIC_BR_LOCATION_TOKENS)):
+    ):
         resolved_work_model = "remote"
+    elif not work_model and (not loc_norm or loc_norm in _GENERIC_BR_LOCATION_TOKENS):
+        resolved_work_model = ""
     else:
         resolved_work_model = work_model
 

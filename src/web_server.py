@@ -36,6 +36,8 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import dedup_store
+import hard_gate
+import pipeline
 import profile_loader
 import semantic_evaluator
 
@@ -49,6 +51,42 @@ FORBIDDEN_LEGACY_MODEL_PREFIXES = semantic_evaluator.FORBIDDEN_LEGACY_MODEL_PREF
 
 LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 LOOPBACK_PEERS: frozenset[str] = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1"})
+
+
+def _passes_display_modality_gate(item: dict[str, Any]) -> bool:
+    """Barra vagas híbridas/presenciais fora da Grande João Pessoa ou reprovadas no Hard Gate."""
+    raw_sec = pipeline.norm(item.get("section") or "")
+    state_norm = pipeline.norm(item.get("state") or "")
+    if raw_sec == "grande_joao_pessoa" and (
+        pipeline._matches_local_cities(item, pipeline.GRANDE_JOAO_PESSOA_CITIES)
+        or (not str(item.get("city") or "").strip() and state_norm in {"", "pb", "paraiba"})
+    ):
+        effective_sec: str | None = "grande_joao_pessoa"
+    elif raw_sec == "remoto_br" or pipeline.is_remote(item):
+        effective_sec = "remoto_br"
+    else:
+        effective_sec = None
+
+    # Fast-path seguro: vagas abaixo de 55 já validadas na versão vigente checam metadados;
+    # >= 55, JSON latest, ou versões antigas passam pelo Hard Gate completo.
+    score_val = int(item.get("score") or 0)
+    sv = str(item.get("scoring_version") or "").strip()
+    if sv == dedup_store.CURRENT_SCORING_VERSION and score_val < 55:
+        wm_norm = pipeline.norm(item.get("work_model") or "")
+        if wm_norm and pipeline._HYBRID_ONSITE_RE.search(wm_norm) and effective_sec != "grande_joao_pessoa":
+            return False
+        if effective_sec is None and (wm_norm or str(item.get("city") or "").strip()):
+            return pipeline.classify_section(item) is not None
+        return True
+
+    gate_res = hard_gate.evaluate_hard_gate(item, section=effective_sec)
+    return bool(gate_res.passed)
+
+
+def _apply_display_section(item: dict[str, Any]) -> None:
+    resolved_section = pipeline.resolve_display_section(item)
+    item["section"] = resolved_section
+    item["modality_verified"] = resolved_section != "unknown"
 
 ALLOWED_CONNECTORS: tuple[str, ...] = (
     "gupy_mcp",
@@ -1195,10 +1233,48 @@ class RadarWebApp:
         self.auth = AuthManager(self.auth_file, no_auth=no_auth)
         self.rate_limiter = LoginRateLimiter()
         self.login_semaphore = threading.BoundedSemaphore(value=LOGIN_SEMAPHORE_LIMIT)
+        self._unified_cache_lock = threading.Lock()
+        self._unified_cache_sig: tuple[Any, ...] | None = None
+        self._unified_cache_data: tuple[list[dict[str, Any]], dict[str, Any]] | None = None
         self.runs = RunManager(
             self.runs_dir,
             self.db_path,
             pipeline_cmd_builder=pipeline_cmd_builder,
+        )
+
+    def _invalidate_unified_cache(self) -> None:
+        with self._unified_cache_lock:
+            self._unified_cache_sig = None
+            self._unified_cache_data = None
+
+    def _unified_cache_signature(self, store: dedup_store.RadarStore | None = None) -> tuple[Any, ...]:
+        def _stat_sig(path: Path) -> tuple[int, int]:
+            try:
+                st = path.stat()
+                return (int(st.st_mtime_ns), int(st.st_size))
+            except OSError:
+                return (0, 0)
+
+        db_sig: tuple[Any, ...]
+        if store is not None and store.enabled and store.conn is not None:
+            try:
+                r1 = store.conn.execute(
+                    "SELECT COUNT(*), COALESCE(MAX(last_seen_at),''), COALESCE(MAX(decision),'') FROM job_history"
+                ).fetchone()
+                r2 = store.conn.execute(
+                    "SELECT COUNT(*), COALESCE(MAX(updated_at),'') FROM applications"
+                ).fetchone()
+                db_sig = (int(r1[0]), str(r1[1]), str(r1[2]), int(r2[0]), str(r2[1]))
+            except sqlite3.Error:
+                db_sig = _stat_sig(self.db_path)
+        else:
+            db_sig = _stat_sig(self.db_path)
+
+        latest_run_json = self.runs_dir / "latest" / "vagas_ranqueadas.json"
+        return (
+            db_sig,
+            _stat_sig(latest_run_json),
+            _stat_sig(ROOT / "data" / "latest" / "vagas_ranqueadas.json"),
         )
 
     def _open_store(self) -> dedup_store.RadarStore:
@@ -1214,6 +1290,12 @@ class RadarWebApp:
         self,
         store: dedup_store.RadarStore,
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        sig = self._unified_cache_signature(store)
+        with self._unified_cache_lock:
+            if self._unified_cache_sig == sig and self._unified_cache_data is not None:
+                cached_jobs, cached_latest = self._unified_cache_data
+                return [dict(j) for j in cached_jobs], cached_latest
+
         latest_payload = _load_latest_ranked_payload(self.runs_dir) or {}
         raw_latest_jobs = latest_payload.get("jobs")
         latest_jobs: list[dict[str, Any]] = (
@@ -1326,6 +1408,7 @@ class RadarWebApp:
                     "description": str(r.get("description") or ljob.get("description") or ""),
                     "reasons": reasons,
                     "decision": str(r.get("decision") or ""),
+                    "scoring_version": str(r.get("scoring_version") or ""),
                     "score_method": str(r.get("score_method") or ljob.get("score_method") or ""),
                     "first_published_at": first_pub,
                     "last_published_at": last_pub,
@@ -1349,6 +1432,9 @@ class RadarWebApp:
                     "coverage": coverage,
                     "observed_fit": observed_fit,
                 }
+                if not _passes_display_modality_gate(item):
+                    continue
+                _apply_display_section(item)
                 unified.append(item)
                 if job_key:
                     seen_job_keys.add(job_key)
@@ -1381,46 +1467,53 @@ class RadarWebApp:
                 except (TypeError, ValueError):
                     observed_fit_val = None
 
-            unified.append(
-                {
-                    "job_key": job_key,
-                    "url": raw_url or keys.url_norm,
-                    "url_norm": keys.url_norm,
-                    "title": str(ljob.get("title") or ""),
-                    "company": str(ljob.get("company") or ""),
-                    "score": score,
-                    "track_winner": str(ljob.get("track_winner") or ""),
-                    "section": str(ljob.get("section") or ""),
-                    "work_model": str(ljob.get("work_model") or ""),
-                    "city": str(ljob.get("city") or ""),
-                    "source": str(ljob.get("source") or ""),
-                    "description": str(ljob.get("description") or ""),
-                    "reasons": _split_reasons(ljob.get("reasons")),
-                    "decision": "recommended" if score >= 70 else "below_min_score",
-                    "score_method": str(ljob.get("score_method") or ""),
-                    "first_published_at": pub_iso,
-                    "last_published_at": pub_iso,
-                    "published_at": pub_iso,
-                    "first_seen_at": "",
-                    "last_seen_at": "",
-                    "seen_count": 1,
-                    "is_repost": bool(ljob.get("is_repost", False)),
-                    "repost_count": 1,
-                    "liveness_status": str(ljob.get("liveness_status") or "unknown"),
-                    "status": "nova",
-                    "application_status": "nova",
-                    "track_used": "",
-                    "note": "",
-                    "updated_at": "",
-                    "evidence_spans": evidence_spans,
-                    "gaps": list(ljob.get("gaps") or []),
-                    "track_scores": track_scores,
-                    "rationale_ptbr": str(ljob.get("rationale_ptbr") or ""),
-                    "cv_facts_verified": bool(ljob.get("cv_facts_verified", True)),
-                    "coverage": coverage_val,
-                    "observed_fit": observed_fit_val,
-                }
-            )
+            item_latest = {
+                "job_key": job_key,
+                "url": raw_url or keys.url_norm,
+                "url_norm": keys.url_norm,
+                "title": str(ljob.get("title") or ""),
+                "company": str(ljob.get("company") or ""),
+                "score": score,
+                "track_winner": str(ljob.get("track_winner") or ""),
+                "section": str(ljob.get("section") or ""),
+                "work_model": str(ljob.get("work_model") or ""),
+                "city": str(ljob.get("city") or ""),
+                "source": str(ljob.get("source") or ""),
+                "description": str(ljob.get("description") or ""),
+                "reasons": _split_reasons(ljob.get("reasons")),
+                "decision": "recommended" if score >= 70 else "below_min_score",
+                "score_method": str(ljob.get("score_method") or ""),
+                "first_published_at": pub_iso,
+                "last_published_at": pub_iso,
+                "published_at": pub_iso,
+                "first_seen_at": "",
+                "last_seen_at": "",
+                "seen_count": 1,
+                "is_repost": bool(ljob.get("is_repost", False)),
+                "repost_count": 1,
+                "liveness_status": str(ljob.get("liveness_status") or "unknown"),
+                "status": "nova",
+                "application_status": "nova",
+                "track_used": "",
+                "note": "",
+                "updated_at": "",
+                "evidence_spans": evidence_spans,
+                "gaps": list(ljob.get("gaps") or []),
+                "track_scores": track_scores,
+                "rationale_ptbr": str(ljob.get("rationale_ptbr") or ""),
+                "cv_facts_verified": bool(ljob.get("cv_facts_verified", True)),
+                "coverage": coverage_val,
+                "observed_fit": observed_fit_val,
+            }
+            if not _passes_display_modality_gate(item_latest):
+                continue
+            _apply_display_section(item_latest)
+            unified.append(item_latest)
+
+        final_sig = self._unified_cache_signature(store)
+        with self._unified_cache_lock:
+            self._unified_cache_sig = final_sig
+            self._unified_cache_data = ([dict(j) for j in unified], latest_payload)
 
         return unified, latest_payload
 
@@ -1436,6 +1529,7 @@ class RadarWebApp:
             "below_60": sum(1 for j in jobs if int(j.get("score") or 0) < 60),
             "remoto_br": sum(1 for j in jobs if j.get("section") == "remoto_br"),
             "grande_joao_pessoa": sum(1 for j in jobs if j.get("section") == "grande_joao_pessoa"),
+            "unknown_modality": sum(1 for j in jobs if j.get("section") == "unknown"),
         }
         return {
             "stats": stats,
@@ -1587,6 +1681,8 @@ class RadarWebApp:
             item = dict(app)
             item["url"] = str(app.get("raw_url") or app.get("url_norm") or "")
             item["score"] = int(app.get("last_score") or 0)
+            _apply_display_section(item)
+            item.pop("description", None)
             enriched_apps.append(item)
 
         return {
@@ -1676,6 +1772,7 @@ class RadarWebApp:
                 note=note,
             )
 
+        self._invalidate_unified_cache()
         return 200, {"application": saved}
 
     def search_crm(self, query_params: dict[str, list[str]]) -> dict[str, Any]:
@@ -1705,12 +1802,18 @@ class RadarWebApp:
 
         results: list[dict[str, Any]] = []
         for row in rows:
+            if str(row.get("decision") or "").strip().lower() == "gate_rejected":
+                continue
             jk = str(row.get("job_key") or "")
             app = app_map.get(jk) or {}
             item = dict(row)
             app_st = str(app.get("status") or "nova")
             item["url"] = str(row.get("raw_url") or row.get("url_norm") or "")
             item["score"] = int(row.get("last_score") or 0)
+            if not _passes_display_modality_gate(item):
+                continue
+            _apply_display_section(item)
+            item.pop("description", None)
             item["status"] = app_st
             item["application_status"] = app_st
             item["track_used"] = str(app.get("track_used") or "")

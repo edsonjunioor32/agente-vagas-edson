@@ -3147,6 +3147,246 @@ class PipelineV3E2ETests(unittest.TestCase):
                 )
             self.assertEqual([j["company"] for j in p_rec["jobs"]], ["CachedTimeoutCo"])
 
+    def test_cielo_and_shopee_inhire_blocked_even_below_70_reentry_revalidates_and_cached_never_gets_remote_badge(self):
+        profile = profile_loader.load_profile(EXAMPLE_PROFILE_PATH)
+        cielo_url = "https://cielo.inhire.app/tecnologia/vagas/431bdd69-1989-4dab-9c4e-ea5b681759ae/analista-de-sustentacao-de-sistemas-pleno-or-matera"
+        shopee_url = "https://shopee.inhire.app/vagas/e6b2ece9-c2c5-4e78-8d7f-0e6145be8685/pessoa-pessoa-analista-jr-de-excelencia-operacional"
+        remote_ok_url = "https://remoto.inhire.app/vagas/11111111-1111-4111-8111-111111111111/analista-suporte-n2"
+        cached_only_url = "https://cacheco.gupy.io/jobs/8888888"
+        jp_hybrid_url = "https://localjp.gupy.io/jobs/9999999"
+
+        cielo_summary = (
+            "Sustentacao e operacao de sistemas PIX na Cielo com plataforma Matera, SQL, "
+            "APIs REST, gestao de incidentes e conciliacoes financeiras. "
+            + ("Detalhamento tecnico de sustentacao e operacao PIX. " * 25)
+        )
+        shopee_summary = (
+            "Gestao de backlog, SLA, indicadores TMA/TMR/NPS, RCA (analise de causa raiz), "
+            "testes e homologacao e atendimento de tickets criticos. "
+            + ("Fluxo de excelencia operacional e qualidade. " * 25)
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            radar_db = tmp / "radar.sqlite3"
+            desc_db = tmp / "descriptions.sqlite3"
+
+            # Semeia estado pre-correcao no banco: Cielo e Shopee salvas como below_min_score (60/62)
+            # sob scoring_version anterior e com secao remoto_br / liveness unknown
+            with dedup_store.RadarStore(radar_db) as store:
+                for u, comp, title, city, sc, d in (
+                    (cielo_url, "Cielo", "Analista de Sustentacao de Sistemas Pleno", "Barueri", 60, cielo_summary),
+                    (shopee_url, "Shopee", "Analista Jr de Excelencia Operacional", "São Paulo", 62, shopee_summary),
+                ):
+                    store.record_job_observation(
+                        {
+                            "title": title,
+                            "company": comp,
+                            "url": u,
+                            "section": "remoto_br",
+                            "work_model": "remote",
+                            "city": city,
+                            "source": "remotar",
+                            "description": d,
+                            "published_at": REF_NOW.isoformat(),
+                            "liveness_status": "unknown",
+                        },
+                        decision="below_min_score",
+                        score=sc,
+                        track_winner="A",
+                        seen_at=REF_NOW.isoformat(),
+                    )
+                    store.conn.execute(
+                        "UPDATE job_history SET scoring_version = '2026-12-23-r1' WHERE company = ?",
+                        (comp,),
+                    )
+                store.conn.commit()
+
+            records = [
+                {
+                    "title": "Analista de Sustentacao de Sistemas Pleno",
+                    "company": "Cielo",
+                    "url": cielo_url,
+                    "source": "remotar",
+                    "work_model": "remote",
+                    "city": "Barueri",
+                    "pub": REF_NOW.isoformat(),
+                    "skills": "SQL · APIs REST · Incidentes",
+                },
+                {
+                    "title": "Analista Jr de Excelencia Operacional",
+                    "company": "Shopee",
+                    "url": shopee_url,
+                    "source": "remotar",
+                    "work_model": "remote",
+                    "city": "São Paulo",
+                    "pub": REF_NOW.isoformat(),
+                    "skills": "RCA · SLA · Backlog",
+                },
+                {
+                    "title": "Analista de Suporte N2 Pagamentos",
+                    "company": "RemoteLegitCo",
+                    "url": remote_ok_url,
+                    "source": "inhire",
+                    "work_model": "remote",
+                    "city": "BR",
+                    "pub": REF_NOW.isoformat(),
+                    "skills": "SQL · Oracle · APIs REST",
+                },
+                {
+                    "title": "Analista de Suporte N2 CacheCo",
+                    "company": "CacheTimeoutCo2",
+                    "url": cached_only_url,
+                    "source": "gupy",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "pub": REF_NOW.isoformat(),
+                    "skills": "SQL · Oracle · APIs REST",
+                },
+                {
+                    "title": "Analista de Suporte N2 Presencial",
+                    "company": "HybridJPCo",
+                    "url": jp_hybrid_url,
+                    "source": "gupy",
+                    "work_model": "hybrid",
+                    "city": "Cabedelo",
+                    "pub": REF_NOW.isoformat(),
+                    "skills": "SQL · Oracle · APIs REST",
+                },
+            ]
+
+            import sqlite3 as _sq
+            desc_conn = _sq.connect(desc_db)
+            try:
+                desc_conn.executescript(
+                    """
+                    CREATE TABLE job_descriptions (
+                        job_uid TEXT PRIMARY KEY, source TEXT NOT NULL, native_id TEXT NOT NULL,
+                        title TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+                        url TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+                        description_len INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'fetched',
+                        http_status INTEGER DEFAULT NULL, method TEXT NOT NULL DEFAULT '',
+                        error TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 1,
+                        first_seen_at TEXT NOT NULL DEFAULT '', last_seen_at TEXT NOT NULL DEFAULT '',
+                        checked_at TEXT NOT NULL DEFAULT '', fetched_at TEXT NOT NULL DEFAULT '',
+                        next_attempt_at TEXT NOT NULL DEFAULT '', parser_version TEXT NOT NULL DEFAULT '1'
+                    );
+                    CREATE VIRTUAL TABLE job_descriptions_fts USING fts5(
+                        job_uid UNINDEXED, source, title, company, description, url UNINDEXED
+                    );
+                    """
+                )
+                desc_conn.execute(
+                    "INSERT INTO job_descriptions (job_uid, source, native_id, title, company, url, description, status) "
+                    "VALUES ('gupy:8888888', 'gupy', '8888888', 'Analista de Suporte N2 CacheCo', 'CacheTimeoutCo2', ?, ?, 'fetched')",
+                    (cached_only_url, STRONG_REMOTE_DESC),
+                )
+                desc_conn.commit()
+            finally:
+                desc_conn.close()
+
+            def _fetch(url, timeout=10, max_bytes=2500000):
+                if "431bdd69" in url:
+                    return _make_fetch_result(
+                        description=cielo_summary + " Modelo Hibrido em Barueri. Available to work on the hybrid model at Barueri?",
+                        status="enriched",
+                        method="inhire-api",
+                        http_status=200,
+                        liveness_status="alive",
+                        location="Barueri, SP, BR",
+                        work_model="hybrid",
+                    )
+                if "e6b2ece9" in url:
+                    return _make_fetch_result(
+                        description="Adotamos um modelo de trabalho hibrido em Sao Paulo. " + shopee_summary,
+                        status="enriched",
+                        method="inhire-api",
+                        http_status=200,
+                        liveness_status="alive",
+                        location="São Paulo, SP, BR",
+                        work_model="hybrid",
+                    )
+                if "11111111" in url:
+                    return _make_fetch_result(
+                        description=STRONG_REMOTE_DESC,
+                        status="enriched",
+                        method="inhire-api",
+                        http_status=200,
+                        liveness_status="alive",
+                        location="BR",
+                        work_model="remote",
+                    )
+                if "9999999" in url:
+                    return _make_fetch_result(
+                        description=STRONG_LOCAL_JP_DESC,
+                        status="enriched",
+                        method="gupy-api",
+                        http_status=200,
+                        liveness_status="alive",
+                        location="Cabedelo, PB",
+                        work_model="hybrid",
+                    )
+                return _make_fetch_result(
+                    description="",
+                    status="error",
+                    method="http",
+                    http_status=504,
+                    liveness_status="unknown",
+                    error="Timeout",
+                )
+
+            # Gemini tenta promover tudo se chegar nele (para provar que Gemini nao ressuscita barradas)
+            def _fake_eval(finalists, profile_arg, **kwargs):
+                for j in finalists:
+                    j["score"] = 85
+                    j["score_method"] = "radar_v3_hybrid"
+                    j["semantic_evaluated"] = True
+                return finalists
+
+            with (
+                mock.patch("enrichment.fetch_job_description", side_effect=_fetch),
+                mock.patch("semantic_evaluator.evaluate_finalists_gemini", side_effect=_fake_eval),
+            ):
+                out_dir = tmp / "out"
+                payload = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot(records),
+                    extra_jobs=[],
+                    profile=profile,
+                    output_dir=out_dir,
+                    now=REF_NOW + timedelta(hours=4),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=10,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            delivered_companies = [j["company"] for j in payload["jobs"]]
+            self.assertIn("RemoteLegitCo", delivered_companies)
+            self.assertIn("HybridJPCo", delivered_companies)
+            self.assertNotIn("Cielo", delivered_companies)
+            self.assertNotIn("Shopee", delivered_companies)
+            self.assertNotIn("CacheTimeoutCo2", delivered_companies)
+
+            unverified = payload.get("unverified_live_jobs") or []
+            cache_items = [j for j in unverified if j["company"] == "CacheTimeoutCo2"]
+            self.assertEqual(len(cache_items), 1)
+            # cached sem fetch ao vivo NUNCA ganha selo remoto
+            self.assertNotEqual(cache_items[0].get("section"), "remoto_br")
+            self.assertFalse(cache_items[0].get("modality_verified", True))
+
+            with dedup_store.RadarStore(radar_db) as store:
+                for comp in ("Cielo", "Shopee"):
+                    row = store.conn.execute(
+                        "SELECT decision, work_model FROM job_history WHERE company = ?",
+                        (comp,),
+                    ).fetchone()
+                    self.assertIsNotNone(row)
+                    self.assertEqual(row["decision"], "gate_rejected")
+
 
 if __name__ == "__main__":
     unittest.main()

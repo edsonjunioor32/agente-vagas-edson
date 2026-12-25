@@ -1566,6 +1566,203 @@ class WebServerIntegrationTests(unittest.TestCase):
                 )
         self.assertEqual(list(out_dir.glob("*.tmp")), [])
 
+    def test_hides_non_remote_outside_jp_across_all_bands_and_marks_unknown_modality_never_remoto_br(self) -> None:
+        cookie, csrf = self._login()
+        with dedup_store.RadarStore(self.db_path) as store:
+            # 1. Cielo (60%, tactical) salva antes das correcoes com section=remoto_br, mas descricao hibrida Barueri
+            cielo = store.record_job_observation(
+                {
+                    "title": "Analista de Sustentacao de Sistemas Pleno",
+                    "company": "Cielo Hibrida",
+                    "url": "https://cielo.inhire.app/tecnologia/vagas/431bdd69-1989-4dab-9c4e-ea5b681759ae/analista-de-sustentacao-de-sistemas-pleno-or-matera",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "Barueri",
+                    "source": "remotar",
+                    "description": "Sustentacao PIX Matera. Modelo de trabalho: Hibrido em Barueri/SP.",
+                    "published_at": "2026-12-22T14:00:00-03:00",
+                    "liveness_status": "unknown",
+                },
+                decision="below_min_score",
+                score=60,
+                track_winner="A",
+                seen_at="2026-12-22T17:14:00-03:00",
+            )
+            # 2. Shopee (62%, tactical) com work_model=hybrid em Sao Paulo herdada como remoto_br
+            store.record_job_observation(
+                {
+                    "title": "Analista Jr de Excelencia Operacional",
+                    "company": "Shopee Hibrida",
+                    "url": "https://shopee.inhire.app/vagas/e6b2ece9-c2c5-4e78-8d7f-0e6145be8685/pessoa-pessoa-analista-jr-de-excelencia-operacional",
+                    "section": "remoto_br",
+                    "work_model": "hybrid",
+                    "city": "São Paulo",
+                    "source": "remotar",
+                    "description": "Adotamos um modelo de trabalho hibrido em Sao Paulo.",
+                    "published_at": "2026-12-21T19:00:00-03:00",
+                    "liveness_status": "alive",
+                },
+                decision="below_min_score",
+                score=62,
+                track_winner="C",
+                seen_at="2026-12-21T19:23:00-03:00",
+            )
+
+            # 3. Vaga com modalidade desconhecida/nao verificada (liveness=unknown, sem texto remoto)
+            store.record_job_observation(
+                {
+                    "title": "Analista de Suporte Sistemas",
+                    "company": "Modalidade Incerta Co",
+                    "url": "https://incerta.inhire.app/vagas/33333333-3333-4333-8333-333333333333/suporte",
+                    "section": "remoto_br",
+                    "work_model": "",
+                    "city": "São Paulo",
+                    "source": "remotar",
+                    "description": "Atendimento de chamados N2 em SQL e APIs REST.",
+                    "published_at": "2026-12-24T10:00:00-03:00",
+                    "liveness_status": "unknown",
+                },
+                decision="below_min_score",
+                score=63,
+                track_winner="A",
+                seen_at="2026-12-24T10:00:00-03:00",
+            )
+
+            # 4. Vaga cached sem fetch ao vivo -> nunca recebe Remoto BR
+            store.record_job_observation(
+                {
+                    "title": "Analista de Suporte Cache",
+                    "company": "Cached Only Co",
+                    "url": "https://cachedonly.gupy.io/jobs/777777",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "source": "gupy",
+                    "description": "Suporte tecnico N2, SQL e APIs REST.",
+                    "published_at": "2026-12-24T11:00:00-03:00",
+                    "liveness_status": "cached",
+                },
+                decision="recommended",
+                score=74,
+                track_winner="A",
+                seen_at="2026-12-24T11:00:00-03:00",
+            )
+
+        st_crm_set, _, _ = _http_request(
+            self.port,
+            "POST",
+            "/api/crm/status",
+            body={"job_key": cielo["job_key"], "status": "salva", "note": "Conferir depois"},
+            headers={"Cookie": cookie, "X-CSRF-Token": csrf},
+        )
+        self.assertEqual(st_crm_set, 200)
+
+        st, _, raw = _http_request(self.port, "GET", "/api/jobs?limit=200", headers={"Cookie": cookie})
+        self.assertEqual(st, 200)
+        jobs = json.loads(raw.decode("utf-8"))["jobs"]
+        by_company = {j["company"]: j for j in jobs}
+
+        # Hibridas fora da Grande JP barradas antes de exibicao em qualquer faixa
+        self.assertNotIn("Cielo Hibrida", by_company)
+        self.assertNotIn("Shopee Hibrida", by_company)
+
+        # Desconhecida e cached NAO ganham section=remoto_br
+        self.assertIn("Modalidade Incerta Co", by_company)
+        self.assertEqual(by_company["Modalidade Incerta Co"]["section"], "unknown")
+        self.assertFalse(by_company["Modalidade Incerta Co"]["modality_verified"])
+
+        self.assertIn("Cached Only Co", by_company)
+        self.assertEqual(by_company["Cached Only Co"]["section"], "unknown")
+        self.assertFalse(by_company["Cached Only Co"]["modality_verified"])
+
+        # Legitimos seguem presentes com secao correta
+        self.assertEqual(by_company["Dock"]["section"], "remoto_br")
+        self.assertTrue(by_company["Dock"]["modality_verified"])
+        self.assertEqual(by_company["Alfa Tech PB"]["section"], "grande_joao_pessoa")
+
+        # Overview nao conta desconhecida/hibrida em remoto_br
+        st_ov, _, raw_ov = _http_request(self.port, "GET", "/api/overview", headers={"Cookie": cookie})
+        self.assertEqual(st_ov, 200)
+        ov = json.loads(raw_ov.decode("utf-8"))
+        self.assertEqual(ov["counts"]["remoto_br"], 3)  # Dock, Celcoin, Stone
+        self.assertGreaterEqual(ov["counts"]["unknown_modality"], 2)
+
+        # 5. Vaga em section="unknown" com work_model="hybrid" em Sao Paulo tambem e barrada
+        self.assertFalse(
+            web_server._passes_display_modality_gate(
+                {
+                    "title": "Analista de Suporte N2",
+                    "company": "UnknownSecHybrid",
+                    "section": "unknown",
+                    "work_model": "hybrid",
+                    "city": "São Paulo",
+                    "description": "Atuacao em suporte tecnico.",
+                }
+            )
+        )
+        # 6. Descricao vazia (dlen=0) ou "suporte remoto" generico nao ganha Remoto BR
+        self.assertFalse(
+            web_server.pipeline.has_verified_remote_modality(
+                {
+                    "title": "Support Engineer",
+                    "work_model": "remote",
+                    "city": "BR",
+                    "source": "himalayas",
+                    "liveness_status": "alive",
+                    "description": "",
+                }
+            )
+        )
+        self.assertFalse(
+            web_server.pipeline.has_verified_remote_modality(
+                {
+                    "title": "Analista de Suporte N2",
+                    "work_model": "",
+                    "city": "São Paulo",
+                    "source": "remotar",
+                    "liveness_status": "unknown",
+                    "description": "Modelo hibrido com 2 dias de trabalho remoto na semana.",
+                }
+            )
+        )
+
+        # Marcar Dock (legitima remoto_br) no CRM deve preservar section="remoto_br" e modality_verified=True
+        st_crm_dock, _, _ = _http_request(
+            self.port,
+            "POST",
+            "/api/crm/status",
+            body={"job_key": self.job1_key, "status": "aplicada", "track_used": "A"},
+            headers={"Cookie": cookie, "X-CSRF-Token": csrf},
+        )
+        self.assertEqual(st_crm_dock, 200)
+
+        # CRM preservado sem apagar historico nem marcacao do Edson
+        st_crm, _, raw_crm = _http_request(self.port, "GET", "/api/crm/applications", headers={"Cookie": cookie})
+        self.assertEqual(st_crm, 200)
+        apps = json.loads(raw_crm.decode("utf-8"))["applications"]
+        apps_by_key = {a["job_key"]: a for a in apps}
+        self.assertEqual(apps_by_key[cielo["job_key"]]["status"], "salva")
+        self.assertEqual(apps_by_key[self.job1_key]["section"], "remoto_br")
+        self.assertTrue(apps_by_key[self.job1_key]["modality_verified"])
+
+        # FTS5 (/api/crm/search) tambem barra Cielo hibrida e marca Modalidade Incerta como unknown
+        st_fts_cielo, _, raw_fts_cielo = _http_request(
+            self.port, "GET", "/api/crm/search?q=Cielo", headers={"Cookie": cookie}
+        )
+        self.assertEqual(st_fts_cielo, 200)
+        self.assertEqual(
+            [r["company"] for r in json.loads(raw_fts_cielo.decode("utf-8"))["results"]],
+            [],
+        )
+        st_fts_incerta, _, raw_fts_incerta = _http_request(
+            self.port, "GET", "/api/crm/search?q=Incerta", headers={"Cookie": cookie}
+        )
+        self.assertEqual(st_fts_incerta, 200)
+        incerta_fts = json.loads(raw_fts_incerta.decode("utf-8"))["results"]
+        self.assertEqual(len(incerta_fts), 1)
+        self.assertEqual(incerta_fts[0]["section"], "unknown")
+        self.assertFalse(incerta_fts[0]["modality_verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

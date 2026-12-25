@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import enrichment
 
 MIN_DESCRIPTION_CHARS = enrichment.MIN_DESCRIPTION_CHARS
-CURRENT_SCORING_VERSION = "2026-12-23-r1"
+CURRENT_SCORING_VERSION = "2026-12-25-r2-modality"
 LEGACY_SCORING_VERSION = "legacy_pre_20261223"
 MAX_AWAITING_AI_ATTEMPTS = 3
 MAX_AWAITING_AI_AGE_DAYS = 14
@@ -1993,7 +1993,8 @@ class RadarStore:
             rows = self.conn.execute(
                 """
                 SELECT a.job_key, a.status, a.track_used, a.note, a.updated_at,
-                       j.title, j.company, j.url_norm, j.raw_url, j.section, j.last_score, j.track_winner
+                       j.title, j.company, j.url_norm, j.raw_url, j.section, j.last_score, j.track_winner,
+                       j.work_model, j.city, j.source, j.description, j.liveness_status
                 FROM applications a
                 JOIN job_history j ON j.job_key = a.job_key
                 WHERE a.status = ?
@@ -2006,7 +2007,8 @@ class RadarStore:
             rows = self.conn.execute(
                 """
                 SELECT a.job_key, a.status, a.track_used, a.note, a.updated_at,
-                       j.title, j.company, j.url_norm, j.raw_url, j.section, j.last_score, j.track_winner
+                       j.title, j.company, j.url_norm, j.raw_url, j.section, j.last_score, j.track_winner,
+                       j.work_model, j.city, j.source, j.description, j.liveness_status
                 FROM applications a
                 JOIN job_history j ON j.job_key = a.job_key
                 ORDER BY a.updated_at DESC

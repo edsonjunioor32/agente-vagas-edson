@@ -888,6 +888,65 @@ class EnrichmentTests(unittest.TestCase):
         self.assertIsNone(enrichment.parse_inhire_url("ftp://cielo.inhire.app/tecnologia/vagas/2b0e5846-89c9-4d3d-b712-f4fca42d0c00"))
         self.assertIsNone(enrichment.parse_inhire_url("http://[::1"))
 
+    def test_enrich_jobs_fetches_authoritative_inhire_modality_even_with_long_aggregator_summary(self):
+        cielo_url = "https://cielo.inhire.app/tecnologia/vagas/431bdd69-1989-4dab-9c4e-ea5b681759ae/analista-de-sustentacao-de-sistemas-pleno-or-matera"
+        shopee_url = "https://shopee.inhire.app/vagas/e6b2ece9-c2c5-4e78-8d7f-0e6145be8685/pessoa-pessoa-analista-jr-de-excelencia-operacional"
+        jobs = [
+            {
+                "title": "Analista de Sustentacao de Sistemas Pleno",
+                "company": "Cielo",
+                "url": cielo_url,
+                "source": "remotar",
+                "work_model": "remote",
+                "city": "Barueri",
+                "coverage": 100,
+                "description": "Sustentacao PIX e plataforma Matera. " + ("Responsabilidades detalhadas no resumo. " * 35),
+                "liveness_status": "unknown",
+            },
+            {
+                "title": "Analista Jr de Excelencia Operacional",
+                "company": "Shopee",
+                "url": shopee_url,
+                "source": "remotar",
+                "work_model": "remote",
+                "city": "São Paulo",
+                "coverage": 100,
+                "description": "Analise e tratamento de tickets e SLAs. " + ("Detalhe operacional truncado. " * 55),
+                "liveness_status": "unknown",
+            },
+        ]
+
+        def fake_fetch(url, timeout=10, max_bytes=2500000):
+            if "431bdd69" in url:
+                return enrichment._make_fetch_result(
+                    status="enriched",
+                    method="inhire-api",
+                    description="Sustentacao Matera PIX. " + ("Modelo Hibrido em Barueri. " * 120),
+                    http_status=200,
+                    liveness_status="alive",
+                    location="Barueri, SP, BR",
+                    work_model="hybrid",
+                )
+            return enrichment._make_fetch_result(
+                status="enriched",
+                method="inhire-api",
+                description="Adotamos um modelo de trabalho hibrido em Sao Paulo. " + ("Excelencia Operacional. " * 120),
+                http_status=200,
+                liveness_status="alive",
+                location="São Paulo, SP, BR",
+                work_model="hybrid",
+            )
+
+        with patch.object(enrichment, "fetch_job_description", side_effect=fake_fetch) as m_fetch:
+            summary = enrichment.enrich_jobs(jobs, score_fn=None, limit=10, workers=1)
+
+        self.assertEqual(m_fetch.call_count, 2)
+        self.assertEqual(summary["enriched"], 2)
+        self.assertEqual(jobs[0]["work_model"], "hybrid")
+        self.assertEqual(jobs[0]["city"], "Barueri, SP, BR")
+        self.assertEqual(jobs[1]["work_model"], "hybrid")
+        self.assertEqual(jobs[1]["city"], "São Paulo, SP, BR")
+
 
 if __name__ == "__main__":
     unittest.main()

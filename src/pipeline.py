@@ -379,6 +379,8 @@ def _is_brazil_eligible(job):
 
 
 def _matches_local_cities(job, local_cities):
+    if not _is_brazil_eligible(job):
+        return False
     state_norm = norm(job.get("state", ""))
     if state_norm and state_norm not in {"pb", "paraiba"}:
         return False
@@ -424,6 +426,118 @@ def classify_section(job, local_cities=GRANDE_JOAO_PESSOA_CITIES):
         return "grande_joao_pessoa"
 
     return None
+
+
+_GENERIC_REMOTE_CITY_TOKENS = frozenset({
+    "", "br", "bra", "brasil", "brazil", "latam", "america latina",
+    "south america", "america do sul", "worldwide", "global", "anywhere",
+    "remote", "remoto", "remoto br", "remoto brasil", "home office",
+    "home-office", "nao informada", "localizacao nao informada", "100%",
+})
+_REMOTE_BENEFIT_PHRASE_RE = re.compile(
+    r"\b(?:auxilio|ajuda\s+de\s+custo|beneficio(?:s)?|vale)(?:\s+[a-z0-9]+){0,2}\s+(?:para\s+|de\s+)?(?:trabalho\s+remoto|home\s*-?\s*office|remoto)\b"
+)
+_NEGATED_REMOTE_CLAIM_RE = re.compile(
+    r"\b(?:nao\s+(?:e|eh|sera|somos|atuamos|trabalha(?:mos)?)\s+(?:100%\s*|totalmente\s+)?(?:remot[ao]|home\s*-?\s*office|telecommute|work\s+from\s+anywhere)|"
+    r"not\s+(?:a\s+)?(?:fully\s+)?remote|no\s+remote)\b"
+)
+_DESC_HYBRID_CONFLICT_RE = re.compile(
+    r"\b(?:modelo\s+(?:de\s+trabalho\s+)?(?:hibrid\w*|presencial)|atuacao\s+(?:hibrid\w*|presencial)|"
+    r"regime\s+(?:hibrid\w*|presencial)|vaga\s+(?:hibrid\w*|presencial)|trabalho\s+presencial|"
+    r"hybrid\s+(?:model|role|work|position)|on[\s-]?site\s+(?:only|role|position))\b"
+)
+_UNEQUIVOCAL_REMOTE_CLAIM_RE = re.compile(
+    r"\b(?:100%\s*remot[ao]|totalmente\s+remot[ao]|full(?:y)?\s+remote|work\s+from\s+anywhere|telecommute|"
+    r"modelo\s+(?:de\s+trabalho\s+)?(?:100%\s*)?remot[ao]|regime\s+(?:de\s+trabalho\s+)?(?:100%\s*)?remot[ao]|"
+    r"atuacao\s+(?:100%\s*)?remot[ao]|trabalho\s+(?:100%\s*)?remot[ao]|vaga\s+(?:100%\s*)?remot[ao]|"
+    r"remoto\s+(?:br|brasil|brazil)|remote\s*[-–—|/]\s*(?:br|brazil|latam|not\s+hybrid)|"
+    r"liberdade\s+do\s+trabalho\s+remoto)\b|"
+    r"\(\s*100%\s*remot[ao]\s*\)|\(\s*remot[ao]\s*\)|\|\s*remot[ao]\b"
+)
+
+
+def _has_unequivocal_remote_text(title, description):
+    for raw in (title, description):
+        txt = norm(raw)
+        if not txt:
+            continue
+        if _DESC_HYBRID_CONFLICT_RE.search(_NEGATED_REMOTE_CLAIM_RE.sub(" ", txt)):
+            return False
+    for raw in (title, description):
+        txt = norm(raw)
+        if not txt:
+            continue
+        cleaned = _REMOTE_BENEFIT_PHRASE_RE.sub(" ", txt)
+        cleaned = _NEGATED_REMOTE_CLAIM_RE.sub(" ", cleaned)
+        if _UNEQUIVOCAL_REMOTE_CLAIM_RE.search(cleaned):
+            return True
+    return False
+
+
+def has_verified_remote_modality(job):
+    """Retorna True somente se a vaga tem modalidade remota verificada ou texto inequívoco 100% remoto."""
+    if not isinstance(job, dict):
+        return False
+    liveness = norm(job.get("liveness_status") or "")
+    if liveness == "cached":
+        return False
+    if not _is_brazil_eligible(job):
+        return False
+
+    wm_raw = str(job.get("work_model") or "").strip()
+    wm_norm = norm(wm_raw)
+    city_norm = norm(job.get("city") or "")
+
+    if wm_norm and _HYBRID_ONSITE_RE.search(wm_norm):
+        return False
+    if city_norm and _HYBRID_ONSITE_RE.search(city_norm):
+        return False
+
+    if _has_unequivocal_remote_text(job.get("title") or "", job.get("description") or ""):
+        return True
+
+    structured_remote = bool(wm_norm and is_remote({"work_model": wm_raw, "city": ""}))
+    if not structured_remote:
+        return False
+
+    desc_len = len(str(job.get("description") or "").strip())
+    source_norm = norm(job.get("source") or "")
+    if desc_len == 0 and (liveness not in {"alive", "active", "ativa"} or source_norm in {"remotar", "himalayas"}):
+        return False
+
+    if liveness in {"alive", "active", "ativa"}:
+        if source_norm == "remotar" and city_norm not in _GENERIC_REMOTE_CITY_TOKENS:
+            return False
+        if city_norm not in _GENERIC_REMOTE_CITY_TOKENS and desc_len < 120:
+            return False
+        return True
+
+    if desc_len < 120:
+        return False
+    if source_norm in {"remotar", "himalayas"}:
+        return False
+    return city_norm in _GENERIC_REMOTE_CITY_TOKENS
+
+
+def resolve_display_section(job, local_cities=GRANDE_JOAO_PESSOA_CITIES):
+    """Retorna 'grande_joao_pessoa', 'remoto_br' ou 'unknown' ('Desconhecida' na UI) para exibição segura."""
+    if not isinstance(job, dict):
+        return "unknown"
+    raw_sec = norm(job.get("section") or "")
+    state_norm = norm(job.get("state") or "")
+    wm_norm = norm(job.get("work_model") or "")
+    local_pb_match = _matches_local_cities(job, local_cities) or (
+        raw_sec == "grande_joao_pessoa"
+        and not str(job.get("city") or "").strip()
+        and state_norm in {"", "pb", "paraiba"}
+    )
+    if wm_norm and _HYBRID_ONSITE_RE.search(wm_norm):
+        return "grande_joao_pessoa" if local_pb_match else "unknown"
+    if has_verified_remote_modality(job):
+        return "remoto_br"
+    if local_pb_match:
+        return "grande_joao_pessoa"
+    return "unknown"
 
 
 def score_job(job, profile):

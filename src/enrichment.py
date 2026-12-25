@@ -1035,6 +1035,7 @@ def _extract_inhire_metadata(detail):
         or detail.get("workModel")
         or detail.get("work_model")
         or detail.get("modality")
+        or detail.get("type")
         or ""
     )
     work_model = _normalize_work_model_value(raw_wm) or None
@@ -1292,6 +1293,30 @@ def _apply_enrichment_metadata(job, result):
     return changed
 
 
+def needs_authoritative_modality_enrichment(job):
+    """Indica vagas com URL de ATS estruturado (ex.: InHire) ou agregador sem modalidade verificada."""
+    if not isinstance(job, dict):
+        return False
+    liveness = str(job.get("liveness_status") or "").strip().lower()
+    if liveness in DEAD_LIVENESS_STATUSES:
+        return False
+    if int(job.get("enrichment_attempts") or 0) > 0:
+        return False
+    url = str(job.get("url") or "").strip()
+    if not url:
+        return False
+    method = str(job.get("enrichment_method") or "").strip().lower()
+    if parse_inhire_url(url) is not None and (method != "inhire-api" or liveness in {"unknown", "", "cached"}):
+        return True
+    source_norm = str(job.get("source") or "").strip().lower()
+    if source_norm == "remotar" and liveness in {"unknown", "", "cached"}:
+        wm_norm = _normalize_work_model_value(job.get("work_model") or "")
+        city_folded = str(job.get("city") or "").strip().lower()
+        if wm_norm != "remote" or city_folded not in _GENERIC_CITY_PLACEHOLDERS:
+            return True
+    return False
+
+
 def enrich_jobs(
     jobs,
     score_fn,
@@ -1304,7 +1329,11 @@ def enrich_jobs(
 ):
     candidates = [
         job for job in jobs[:limit]
-        if (int(job.get("coverage") or 0) < 85 or len(str(job.get("description") or "")) < 200)
+        if (
+            int(job.get("coverage") or 0) < 85
+            or len(str(job.get("description") or "")) < 200
+            or needs_authoritative_modality_enrichment(job)
+        )
         and int(job.get("enrichment_attempts") or 0) < max_attempts
         and job.get("liveness_status") not in DEAD_LIVENESS_STATUSES
     ]
