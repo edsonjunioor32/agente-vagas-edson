@@ -14,6 +14,17 @@ from pipeline import is_remote
 
 DEFAULT_MIN_SCORE = 70
 SCORE_METHOD_DETERMINISTIC = "radar_v3_deterministic"
+SKILL_BASE_MAX = 32
+SKILL_GROUP_BONUS_MAX = 6
+SKILL_MAX_POINTS = 38
+ROLE_BOOST_MIN = 16
+ROLE_BOOST_FACTOR = 1.25
+ROLE_BOOST_MAX = 34
+MODALITY_REMOTE_POINTS = 6
+MODALITY_LOCAL_PB_POINTS = 5
+MODALITY_OTHER_POINTS = 3
+SHORT_FULL_DESC_MIN_CHARS = 1800
+SHORT_FULL_DESC_CAP = 69
 
 _STOPWORDS = frozenset({
     "a", "as", "o", "os", "e", "ou", "de", "da", "do", "das", "dos", "em", "na", "no",
@@ -67,9 +78,18 @@ _NON_TARGET_ROLE_PATTERNS: tuple[re.Pattern[str], ...] = (
     ),
     re.compile(r"\b(?:pmo|product\s+manager|product\s+owner|scrum\s+master|agile\s+(?:master|coach)|lider\s+de\s+projetos|gerente\s+de\s+projetos|especialista\s+de\s+negocios|customer\s+success|onboard?ing|prevencao\s+a\s+fraude|hedge|gestao\s+de\s+performance\s+de\s+carteiras)\b"),
     re.compile(r"\b(?:qa|q\.a|quality\s+assurance|qualidade\s+de\s+software|sdet|testes?\s+automatizados?|analista\s+de\s+testes)\b"),
-    re.compile(r"\b(?:engenharia\s+de\s+(?:dados|software)|dataops|tech\s+lead|head\s+de\s+engenharia)\b"),
+    re.compile(r"\b(?:engenharia\s+de\s+(?:dados|software)|dataops|tech\s+lead)\b"),
     re.compile(r"\b(?:talent\s+acquisition|people\s+(?:ops|operations)|analista\s+(?:funcional\s+)?de\s+rh|analista\s+(?:funcional\s+)?financeir[oa]|contabil|tributari[oa]|folha\s+de\s+pagamento)\b"),
     re.compile(r"\b(?:account\s+manager|revops|revenue\s+operations|sales\s+ops|sales\s+operations|gtm\s+manager|(?:business|financial|credit|treasury|hr|payroll|compliance)\s+analyst|auditor\w*|compliance|fraude|fraud|cftv|ambiental|viagens\s+e\s+reembolso|call\s+center|customer\s+service\s+representative|legal\s+(?:ops|counsel|analyst|manager))\b"),
+)
+
+_TITLE_CORE_SPLIT_RE = re.compile(r"\s+(?:-|–|—|\||para|/)\s+")
+_TITLE_PREFIX_TAG_RE = re.compile(
+    r"^(?:(?:100%\s+)?(?:remot[eoa]|remote|home\s+office|vaga(?:\s+remota)?|ti|tech|pcd|urgente|exclusiva)|"
+    r"\[[^\]]+\])$"
+)
+_EXECUTIVE_NON_TARGET_ROLE_PATTERN = re.compile(
+    r"\b(?:director|diretor(?:as?|es)?|head|vp|vice\s+president|chief(?:\s+[\w&-]+){1,3}\s+officer|ciso)\b"
 )
 
 # Equivalências linguísticas PT/EN ativadas SOMENTE quando a chave aparece no perfil carregado.
@@ -417,8 +437,84 @@ def _role_score_from_profile(title_norm: str, profile: dict[str, Any]) -> tuple[
     return best_score, best_label
 
 
+def _extract_title_core(title_norm: str) -> str:
+    """Extrai o núcleo do cargo removendo parênteses/colchetes e qualificadores após separadores."""
+    without_brackets = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", str(title_norm or ""))
+    parts = [re.sub(r"\s+", " ", p).strip() for p in _TITLE_CORE_SPLIT_RE.split(without_brackets) if p.strip()]
+    if not parts:
+        return ""
+    if len(parts) > 1 and _TITLE_PREFIX_TAG_RE.match(parts[0]):
+        return parts[1]
+    return parts[0]
+
+
 def _is_non_target_role(title_norm: str, role_score: int = 0) -> bool:
-    return any(pattern.search(title_norm) for pattern in _NON_TARGET_ROLE_PATTERNS)
+    if any(pattern.search(title_norm) for pattern in _NON_TARGET_ROLE_PATTERNS):
+        return True
+    title_core = _extract_title_core(title_norm)
+    return bool(title_core and _EXECUTIVE_NON_TARGET_ROLE_PATTERN.search(title_core))
+
+
+_COMPETENCY_STEM_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("sql", re.compile(r"\b(?:sql(?:\s+server)?|pl/sql)\b")),
+    ("oracle", re.compile(r"\boracle\b")),
+    ("rca", re.compile(r"\brca\b")),
+    ("python", re.compile(r"\bpython\b")),
+    ("lideranca", re.compile(r"\blideranca\b")),
+    ("itil", re.compile(r"\bitil\b")),
+    ("github_actions", re.compile(r"\bgithub\s+actions\b")),
+    ("apis", re.compile(r"\bapis?(?:\s+rest(?:ful)?)?\b")),
+    ("sla_indicadores", re.compile(r"\b(?:sla|indicadores)\b")),
+    ("application_support", re.compile(r"\b(?:application\s+support|production\s+support|sustentacao\s+de\s+(?:aplicacoes|sistemas))\b")),
+    ("technical_support", re.compile(r"\b(?:technical\s+(?:customer\s+)?support|suporte\s+tecnico(?:\s+ao\s+cliente)?)\b")),
+)
+
+
+def _competency_stem(label: str, body_norm: str = "") -> str:
+    base = _norm(re.sub(r"\([^)]*\)", "", str(label or ""))).strip()
+    if not base:
+        return ""
+    matched_stems = [stem for stem, pattern in _COMPETENCY_STEM_RULES if pattern.search(base)]
+    if not matched_stems:
+        return base
+    if len(matched_stems) == 1:
+        return matched_stems[0]
+    # Rótulo composto (ex.: "SQL / Oracle"): usar o stem efetivamente evidenciado no texto
+    if body_norm:
+        for idx, stem in enumerate(matched_stems):
+            rule_pat = next(pat for s, pat in _COMPETENCY_STEM_RULES if s == stem)
+            if rule_pat.search(body_norm):
+                return matched_stems[idx]
+    return matched_stems[0]
+
+
+def _unique_competency_stems(matched_evidence: list[str], body_norm: str = "") -> list[str]:
+    seen: set[str] = set()
+    stems: list[str] = []
+    for label in matched_evidence:
+        stem = _competency_stem(label, body_norm=body_norm)
+        if not stem or stem in seen:
+            continue
+        seen.add(stem)
+        stems.append(stem)
+    return stems
+
+
+def _dedup_groups_count(matched_by_group: dict[str, list[str]], body_norm: str = "") -> int:
+    """Conta apenas grupos distintos que possuem ao menos uma competência não redundante."""
+    seen_stems: set[str] = set()
+    active_groups = 0
+    for labels in matched_by_group.values():
+        group_has_new = False
+        for label in labels:
+            stem = _competency_stem(label, body_norm=body_norm)
+            if not stem or stem not in seen_stems:
+                if stem:
+                    seen_stems.add(stem)
+                group_has_new = True
+        if group_has_new:
+            active_groups += 1
+    return active_groups
 
 
 def _match_competencies(
@@ -511,12 +607,12 @@ def _seniority_points(job: dict[str, Any], title_norm: str) -> tuple[int, bool, 
 def _modality_points(job: dict[str, Any]) -> tuple[int, bool]:
     section = _norm(job.get("section"))
     if section == "remoto_br" or is_remote(job):
-        return 10, True
+        return MODALITY_REMOTE_POINTS, True
     if section == "grande_joao_pessoa":
-        return 8, True
+        return MODALITY_LOCAL_PB_POINTS, True
     if _norm(job.get("work_model")) or _norm(job.get("city")):
-        return 4, True
-    return 5, False
+        return MODALITY_OTHER_POINTS, True
+    return MODALITY_OTHER_POINTS, False
 
 
 def _job_body_norm(job: dict[str, Any]) -> str:
@@ -656,27 +752,32 @@ def _compute_core_evaluation(job: dict[str, Any], profile: dict[str, Any]) -> De
     matched_evidence, matched_by_group = _match_competencies(body_norm, profile_competencies)
     gaps = _detect_gaps(body_norm, profile)
 
-    role_pts, role_label = _role_score_from_profile(title_norm, profile)
-    non_target = _is_non_target_role(title_norm, role_pts)
+    raw_role_pts, role_label = _role_score_from_profile(title_norm, profile)
+    non_target = _is_non_target_role(title_norm, raw_role_pts)
+    role_pts = (
+        min(ROLE_BOOST_MAX, round(raw_role_pts * ROLE_BOOST_FACTOR))
+        if raw_role_pts >= ROLE_BOOST_MIN
+        else raw_role_pts
+    )
 
-    # Pontos de competências evidenciadas (0..42), 100% derivados do perfil carregado
-    num_hits = len(matched_evidence)
-    distinct_groups = len(matched_by_group)
+    # Pontos de competências evidenciadas (0..38) após dedup por stem
+    unique_stems = _unique_competency_stems(matched_evidence, body_norm=body_norm)
+    num_hits = len(unique_stems)
+    distinct_groups = _dedup_groups_count(matched_by_group, body_norm=body_norm)
     if num_hits == 0:
         skill_pts = 0
     else:
-        # Progressão conservadora: 1 hit = 8, 3 hits = 19, 6 hits = 31, 9+ hits = 38..42
-        base_skill = min(34, round(8 + 5.5 * (num_hits - 1) - 0.18 * max(0, num_hits - 3) ** 2))
-        group_bonus = min(8, distinct_groups * 2)
-        skill_pts = min(42, max(0, base_skill + group_bonus))
+        base_skill = min(SKILL_BASE_MAX, round(7 + 3.8 * (num_hits - 1)))
+        group_bonus = min(SKILL_GROUP_BONUS_MAX, round(distinct_groups * 1.5))
+        skill_pts = min(SKILL_MAX_POINTS, max(0, base_skill + group_bonus))
 
     # Pontos de domínio / alinhamento com trilhas + senioridade (0..20)
     track_affinities = _compute_track_affinities(job, profile, body_norm, title_norm, matched_by_group)
     best_affinity = max(track_affinities.values()) if track_affinities else 0.0
-    domain_pts = min(12, round(best_affinity * 0.45)) if (num_hits > 0 or role_pts >= 16) else 0
+    domain_pts = min(12, round(best_affinity * 0.45)) if (num_hits > 0 or raw_role_pts >= 16) else 0
     sen_pts, sen_observed, sen_label = _seniority_points(job, title_norm)
 
-    # Modalidade (0..10)
+    # Modalidade (0..6)
     mod_pts, mod_observed = _modality_points(job)
 
     # Cobertura real (SEM prior neutro de 75%)
@@ -709,14 +810,14 @@ def _compute_core_evaluation(job: dict[str, Any], profile: dict[str, Any]) -> De
     if non_target:
         score = min(score, 25)
         reasons.append("Cargo fora das funções-alvo do perfil (teto conservador aplicado)")
-    elif role_pts == 0:
+    elif raw_role_pts == 0:
         if (skill_pts >= 28 or num_hits >= 6) and len(gaps) <= 2:
             score = min(score, 62)
             semantic_release_eligible = True
         else:
             score = min(score, 45)
 
-    # Regra anti-inflação (REM-01 / MOD-05): ZERO prior 75% para descrição vazia ou curta
+    # Regra anti-inflação (REM-01 / MOD-05 / Recalibração B): ZERO aprovação >= 70 sobre descrição curta/truncada
     description_capped = False
     if desc_len < 120:
         description_capped = True
@@ -735,6 +836,12 @@ def _compute_core_evaluation(job: dict[str, Any], profile: dict[str, Any]) -> De
         coverage = min(coverage, 49)
         reasons.append(
             "Descrição curta sem lista de skills impede recomendação conservadora (teto aplicado)"
+        )
+    elif desc_len < SHORT_FULL_DESC_MIN_CHARS and score >= DEFAULT_MIN_SCORE:
+        description_capped = True
+        score = SHORT_FULL_DESC_CAP
+        reasons.append(
+            f"Descrição curta (< {SHORT_FULL_DESC_MIN_CHARS} chars) aguarda validação semântica antes de aprovação >= 70% (teto 69%)"
         )
 
     score = max(0, min(100, int(round(score))))
@@ -765,9 +872,9 @@ def _compute_core_evaluation(job: dict[str, Any], profile: dict[str, Any]) -> De
     # Monta reasons retrocompatíveis com docs/app.js e 100% livres de alucinação
     final_reasons: list[str] = [f"Trilha vencedora: {track_winner} ({score}%)"]
     if role_label:
-        final_reasons.append(f"Cargo alinhado: {role_label} ({role_pts}/28)")
+        final_reasons.append(f"Cargo alinhado: {role_label} ({role_pts}/34)")
     else:
-        final_reasons.append("Cargo fora das funções-alvo prioritárias (0/28)")
+        final_reasons.append("Cargo fora das funções-alvo prioritárias (0/34)")
 
     if matched_evidence:
         final_reasons.append(f"Evidências: {', '.join(matched_evidence[:8])}")

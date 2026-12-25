@@ -30,7 +30,8 @@ STRONG_REMOTE_DESC = (
     "autorizacao, captura, clearing, liquidacao e conciliacao Visa/Mastercard/Elo, "
     "consultas avancadas em SQL e Oracle, testes de APIs REST e Webhooks via Postman, "
     "monitoramento de logs em Splunk e Datadog, analise de causa raiz (RCA), gestao de "
-    "mudancas (GMUD), ITIL v3, runbooks e atendimento tecnico em Jira e Zendesk."
+    "mudancas (GMUD), ITIL v3, runbooks e atendimento tecnico em Jira e Zendesk. "
+    + ("Processo estruturado com documentacao tecnica e rituais operacionais padrao. " * 20)
 )
 
 STRONG_LOCAL_JP_DESC = (
@@ -38,14 +39,16 @@ STRONG_LOCAL_JP_DESC = (
     "e Sustentacao de Aplicacoes Criticas. Investigacao de incidentes em sistemas "
     "financeiros e meios de pagamento, consultas SQL em Oracle e SQL Server, analise de "
     "APIs REST, JSON e Webhooks, monitoramento em Grafana e Datadog, gestao de backlog, "
-    "testes e homologacao, ITIL, SLA, Freshdesk e documentacao de runbooks."
+    "testes e homologacao, ITIL, SLA, Freshdesk e documentacao de runbooks. "
+    + ("Processo estruturado com documentacao tecnica e rituais operacionais padrao. " * 20)
 )
 
 GOOD_10D_DESC = (
     "Vaga 100% remota Brasil para Especialista em Sustentacao de Sistemas N2/N3 em fintech. "
     "Foco em analise de causa raiz (RCA), SQL analitico em Oracle e MySQL, sustentacao de "
     "microsservicos, APIs REST, Webhooks, observabilidade com Splunk, Datadog e Grafana, "
-    "lideranca tecnica, mentoria e gestao de incidentes criticos."
+    "lideranca tecnica, mentoria e gestao de incidentes criticos. "
+    + ("Processo estruturado com documentacao tecnica e rituais operacionais padrao. " * 20)
 )
 
 N1_DESC = (
@@ -57,7 +60,8 @@ N1_DESC = (
 N2_DESC = (
     "Atuacao 100% remota Brasil para Analista de Suporte N2 em operacoes de cartoes e "
     "sistemas criticos. Investigacao de autorizacao, clearing, conciliacao, SQL/Oracle, "
-    "APIs REST, Webhooks, Splunk, Datadog, RCA, ITIL v3, GMUD e gestao de incidentes."
+    "APIs REST, Webhooks, Splunk, Datadog, RCA, ITIL v3, GMUD e gestao de incidentes. "
+    + ("Processo estruturado com documentacao tecnica e rituais operacionais padrao. " * 25)
 )
 
 

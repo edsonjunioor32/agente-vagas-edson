@@ -37,7 +37,8 @@ def _eligible_job(idx: int = 1, **overrides) -> dict:
             "Atuação 100% remota em suporte N2 de operações de cartões e meios de pagamento, "
             "com investigação de incidentes em autorização, captura, clearing e conciliação "
             "Visa/Mastercard/Elo, consultas em SQL e Oracle, testes de APIs REST e Webhooks, "
-            "monitoramento em Splunk e Datadog, análise de causa raiz (RCA) e ITIL v3."
+            "monitoramento em Splunk e Datadog, análise de causa raiz (RCA) e ITIL v3. "
+            + ("Atuação estruturada com documentação de procedimentos e rituais operacionais padrão. " * 20)
         ),
         "hard_gate": {"passed": True, "violations": []},
     }

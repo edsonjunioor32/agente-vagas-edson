@@ -35,7 +35,8 @@ STRONG_REMOTE_DESC = (
     "Atuacao 100% remota no Brasil como Analista de Suporte N2 em Operacoes de Cartoes "
     "e Meios de Pagamento (BaaS). Investigacao de incidentes em autorizacao, captura, "
     "clearing, conciliacao Visa/Mastercard/Elo, SQL e Oracle, APIs REST e Webhooks, "
-    "Splunk, Datadog, RCA, GMUD, ITIL v3 e Jira."
+    "Splunk, Datadog, RCA, GMUD, ITIL v3 e Jira. "
+    + ("Processo estruturado com documentacao tecnica e rituais operacionais padrao. " * 22)
 )
 
 

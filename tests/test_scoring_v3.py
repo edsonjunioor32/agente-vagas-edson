@@ -72,7 +72,8 @@ class ScoringV3Tests(unittest.TestCase):
                 "captura, clearing e conciliação Visa/Mastercard/Elo, faturas e embossing; "
                 "análise com SQL e Oracle; consumo e testes de APIs REST, Webhooks e JSON com Postman; "
                 "monitoramento em Splunk e Datadog; análise de causa raiz (RCA), gestão de SLA, ITIL v3 e Jira. "
-                "Diferenciais: conhecimento em Kafka e Dynatrace."
+                "Diferenciais: conhecimento em Kafka e Dynatrace. "
+                + ("Atendimento estruturado em níveis de escalonamento e conformidade operacional. " * 20)
             ),
         }
         score, reasons = scoring_v3.score_deterministic_v3(strong_job, self.profile)
@@ -192,7 +193,8 @@ class ScoringV3Tests(unittest.TestCase):
                 "Atuação 100% remota em suporte técnico N2 focado em Open Finance Brasil, "
                 "Pix Automático, integrações de APIs REST e mensageria RabbitMQ, "
                 "com análise de incidentes críticos, controle de SLA, documentação técnica "
-                "e suporte contínuo a instituições participantes."
+                "e suporte contínuo a instituições participantes. "
+                + ("Fluxos contínuos de triagem, registro e acompanhamento de rotinas operacionais. " * 22)
             ),
         }
         custom_score, _ = scoring_v3.score_deterministic_v3(custom_job, custom_profile)
@@ -357,7 +359,8 @@ class ScoringV3Tests(unittest.TestCase):
         generic_rich_desc = (
             "Atuacao 100% remota no Brasil utilizando SQL, APIs REST, logs, monitoramento, "
             "observabilidade, Jira, gestao de incidentes, causa raiz, automacao, documentacao, "
-            "mentoria tecnica e integracoes com equipes multidisciplinares."
+            "mentoria tecnica e integracoes com equipes multidisciplinares. "
+            + ("Acompanhamento de fluxos operacionais e conformidade tecnica em ambiente corporativo. " * 20)
         )
         off_profile_titles = [
             "Especialista Citrix (N3)",
@@ -691,7 +694,8 @@ class ScoringV3Tests(unittest.TestCase):
         ]
         rich_desc = (
             "Atuação 100% remota no Brasil com SQL, Oracle, APIs REST, Webhooks, Postman, "
-            "Splunk, Datadog, ITIL v3, Jira, gestão de incidentes e análise de causa raiz (RCA)."
+            "Splunk, Datadog, ITIL v3, Jira, gestão de incidentes e análise de causa raiz (RCA). "
+            + ("Atuação alinhada aos procedimentos operacionais e acompanhamento contínuo de demandas. " * 22)
         )
         for title in new_titles:
             title_norm = scoring_v3._norm(title)
@@ -807,6 +811,220 @@ class ScoringV3Tests(unittest.TestCase):
             expanded_profile,
         )
         self.assertLessEqual(pm_res.score, 25)
+
+    def test_recalibracao_b_dedup_mod6_short_desc_cap69_and_exec_cap25(self):
+        import scoring_v3
+
+        # 1. Dedup: citar apenas "SQL" + "Liderança" + "RCA" não pode multiplicar para 8+ hits
+        dedup_job = {
+            "title": "Analista Funcional",
+            "company": "DedupCo",
+            "work_model": "remote",
+            "city": "Brasil",
+            "section": "remoto_br",
+            "description": (
+                "Atuação remota com consultas SQL, liderança técnica e análise de causa raiz (RCA). "
+                + ("Contexto operacional de sustentação corporativa sem novos requisitos técnicos. " * 25)
+            ),
+        }
+        res_dedup = scoring_v3.evaluate_deterministic_v3(dedup_job, self.profile)
+        stems = scoring_v3._unique_competency_stems(res_dedup.matched_evidence)
+        self.assertEqual(stems.count("sql"), 1, f"SQL não deve contar múltiplas vezes: {stems}")
+        self.assertEqual(stems.count("lideranca"), 1, f"Liderança não deve contar em duplicidade: {stems}")
+        self.assertEqual(stems.count("rca"), 1, f"RCA não deve contar em duplicidade: {stems}")
+        # Acrescentar variações redundantes de SQL/Liderança no texto não aumenta fit_points
+        redundant_job = {
+            **dedup_job,
+            "description": dedup_job["description"] + " SQL Server PL/SQL queries SQL liderança.",
+        }
+        res_red = scoring_v3.evaluate_deterministic_v3(redundant_job, self.profile)
+        self.assertEqual(res_red.fit_points, res_dedup.fit_points)
+
+        # 2. Modalidade: mod 10 -> 6 em remoto_br, grande_joao_pessoa 5, outros/fallback 3
+        self.assertEqual(scoring_v3._modality_points({"section": "remoto_br", "work_model": "remote"}), (6, True))
+        self.assertEqual(scoring_v3._modality_points({"section": "grande_joao_pessoa", "work_model": "hybrid"}), (5, True))
+        self.assertEqual(scoring_v3._modality_points({}), (3, False))
+
+        # 2b. Dedup com fronteira de palavra não colide SQLite com SQL nem fabrica stem SQL para Oracle isolado
+        self.assertEqual(scoring_v3._competency_stem("SQLite (projetos próprios)"), "sqlite")
+        self.assertEqual(scoring_v3._competency_stem("Apigee"), "apigee")
+        oracle_only = scoring_v3._unique_competency_stems(
+            ["SQL / Oracle", "Oracle"],
+            body_norm="atuacao com oracle database",
+        )
+        self.assertEqual(oracle_only, ["oracle"])
+
+        # 2c. Boost role >= 16 (round * 1.25 até 34), sem boost para role < 16
+        role_boosted = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista de Suporte N2 - Operações de Cartões",
+                "work_model": "remote",
+                "description": "Atuação remota em suporte técnico N2 com APIs REST. " + ("Contexto operacional contínuo. " * 60),
+            },
+            self.profile,
+        )
+        self.assertTrue(any("(34/34)" in r for r in role_boosted.reasons), role_boosted.reasons)
+        raw_p, _ = scoring_v3._role_score_from_profile(
+            scoring_v3._norm("Especialista de Engenharia e Suporte a Ferramentas Network"), self.profile
+        )
+        self.assertGreater(raw_p, 0)
+        self.assertLess(raw_p, 16)
+        unboosted_res = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Especialista de Engenharia e Suporte a Ferramentas Network",
+                "work_model": "remote",
+                "description": "Atuação remota com APIs REST. " + ("Contexto operacional contínuo. " * 60),
+            },
+            self.profile,
+        )
+        self.assertTrue(any(f"({raw_p}/34)" in r for r in unboosted_res.reasons), unboosted_res.reasons)
+
+        # 3. Descrição curta (< 1800 chars) fica travada <= 69 para Gemini decidir; >= 1800 chars libera >= 70
+        core_text = (
+            "Buscamos Analista de Suporte Técnico N2 para operações de cartões e pagamentos. "
+            "SQL, Oracle, APIs REST, Webhooks, Postman, Splunk, Datadog, Grafana, RCA, GMUD, ITIL v3, Jira e Zendesk."
+        )
+        short_desc = (core_text + " ") * 4  # < 1800 chars
+        self.assertLess(len(short_desc), 1800)
+        long_desc = short_desc + (" Detalhes adicionais de rotina N2/N3, runbooks e SLA de sustentação." * 20)
+        self.assertGreaterEqual(len(long_desc), 1800)
+
+        short_res = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista de Suporte N2 - Operações de Cartões",
+                "company": "ShortDescCo",
+                "work_model": "remote",
+                "city": "Brasil",
+                "section": "remoto_br",
+                "seniority": "Pleno",
+                "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+                "description": short_desc,
+            },
+            self.profile,
+        )
+        long_res = scoring_v3.evaluate_deterministic_v3(
+            {
+                "title": "Analista de Suporte N2 - Operações de Cartões",
+                "company": "LongDescCo",
+                "work_model": "remote",
+                "city": "Brasil",
+                "section": "remoto_br",
+                "seniority": "Pleno",
+                "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+                "description": long_desc,
+            },
+            self.profile,
+        )
+        self.assertLessEqual(short_res.score, 69, f"Descrição < 1800 chars deve ficar <= 69; obtido {short_res.score}")
+        self.assertGreaterEqual(short_res.score, 55)
+        self.assertGreaterEqual(long_res.score, 70, f"Descrição >= 1800 chars com match forte deve atingir >= 70; obtido {long_res.score}")
+
+        # 4. Trava executiva Director / Head / VP / CISO em <= 25
+        for exec_title in (
+            "Director, Site Reliability Engineering",
+            "Head de Operações",
+            "VP of Engineering",
+            "Chief Information Security Officer CISO",
+        ):
+            exec_res = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": exec_title,
+                    "company": "ExecCo",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "section": "remoto_br",
+                    "seniority": "Senior",
+                    "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+                    "description": long_desc,
+                },
+                self.profile,
+            )
+            self.assertLessEqual(exec_res.score, 25, f"Cargo executivo deve travar em <= 25: {exec_title} -> {exec_res.score}")
+
+    def test_executive_cap_applies_only_to_title_core_and_matches_claude_probes(self):
+        import scoring_v3
+
+        long_desc = (
+            "Atuação 100% remota no Brasil em Suporte Técnico N2/N3 e Sustentação de Sistemas "
+            "com SQL analítico, Oracle, APIs REST, Webhooks, Splunk, Datadog, RCA, GMUD e ITIL v3. "
+            + ("Processo estruturado de incidentes com runbooks e documentação técnica. " * 25)
+        )
+        # Os 14+ probes nao-executivos do veredito #2285: 0 falsos positivos permitidos
+        non_exec_probes = (
+            "Analista de Suporte N2 (reporta ao Head de Suporte)",
+            "Analista de Suporte N2",
+            "Coordenador de Suporte",
+            "Supervisor de Suporte N2",
+            "Gerente de Incidentes",
+            "Chief of Staff",
+            "Analista de Suporte - Headset e Periféricos",
+            "Headhunter de TI",
+            "Analista de Overhead de Custos",
+            "Analista de Suporte N2 - Diretoria de Tecnologia",
+            "Analista de Serviços de Diretório (AD)",
+            "Analista de Serviços de Diretório (Active Directory)",
+            "Analista de Suporte N2 - Cliente VP Bank",
+            "Analista de Suporte N2 – Head Office",
+            "Analista Cisco N2",
+            "CISOmatic Support Analyst",
+            "Analista de Suporte N2 para time do CIO",
+            "Analista de Suporte N2 / Head Office",
+            "Analista de Suporte N2 [reporta ao Head de Suporte]",
+        )
+        for title in non_exec_probes:
+            norm_title = scoring_v3._norm(title)
+            self.assertFalse(
+                scoring_v3._is_non_target_role(norm_title),
+                f"Falso positivo na trava executiva para probe: {title}",
+            )
+            res = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": title,
+                    "company": "ProbeCo",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "section": "remoto_br",
+                    "seniority": "Pleno",
+                    "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+                    "description": long_desc,
+                },
+                self.profile,
+            )
+            self.assertGreater(res.score, 25, f"Probe não-executivo não pode cair para <=25: {title} -> {res.score}")
+
+        # Casos executivos reais no núcleo do título DEVEM travar em <= 25
+        exec_titles = (
+            "Director, Site Reliability Engineering",
+            "Head de Suporte Técnico",
+            "VP of Customer Support",
+            "Chief Information Security Officer",
+            "Diretor de Tecnologia",
+            "Diretora de Suporte e Operações",
+            "100% Remoto - Head de Operações",
+            "[REMOTO] - Director of Support",
+            "Chief Information & Security Officer",
+            "CISO",
+        )
+        for title in exec_titles:
+            norm_title = scoring_v3._norm(title)
+            self.assertTrue(
+                scoring_v3._is_non_target_role(norm_title),
+                f"Esperava trava executiva no núcleo para: {title}",
+            )
+            res = scoring_v3.evaluate_deterministic_v3(
+                {
+                    "title": title,
+                    "company": "ExecProbeCo",
+                    "work_model": "remote",
+                    "city": "Brasil",
+                    "section": "remoto_br",
+                    "seniority": "Senior",
+                    "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+                    "description": long_desc,
+                },
+                self.profile,
+            )
+            self.assertLessEqual(res.score, 25, f"Título executivo real deve travar em <=25: {title} -> {res.score}")
 
 
 if __name__ == "__main__":
