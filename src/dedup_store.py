@@ -765,7 +765,7 @@ def _merge_history_record(
     prev_decision = str(prev.get("decision") or "")
     min_chars = MIN_DESCRIPTION_CHARS
     effective_backfill = bool(is_backfill) or (
-        prev_decision in {"below_min_score", "semantic_api_fallback", "gate_rejected", "awaiting_ai"}
+        prev_decision in {"below_min_score", "semantic_api_fallback", "liveness_unverified", "gate_rejected", "awaiting_ai"}
         and len(prev_desc.strip()) < min_chars
         and len(new_desc.strip()) >= min_chars
     )
@@ -838,11 +838,16 @@ def _merge_history_record(
     else:
         final_scoring_version = prev_scoring_version
 
-    # Só avaliação real da IA consome tentativa; rodada sem slot, sem chave ou com erro de API não conta
+    # Só avaliação real da IA (ou retry de checagem ao vivo indeterminada) consome tentativa
     prev_reentry_attempts = int(prev.get("reentry_attempts") or 0)
+    liveness_retry_consumed = (
+        effective_backfill
+        and prev_decision == "liveness_unverified"
+        and payload["decision"] == "liveness_unverified"
+    )
     final_reentry_attempts = (
         prev_reentry_attempts + 1
-        if (effective_backfill and ai_evaluated)
+        if (effective_backfill and (ai_evaluated or liveness_retry_consumed))
         else prev_reentry_attempts
     )
 
@@ -1427,8 +1432,8 @@ class RadarStore:
         max_awaiting_ai_attempts: int = MAX_AWAITING_AI_ATTEMPTS,
     ) -> tuple[str, list[Any]]:
         alias = str(table_alias or "").strip()
-        if not alias:
-            raise ValueError("table_alias obrigatorio para evitar colisao de colunas na subquery SQL")
+        if not alias or not alias.isidentifier():
+            raise ValueError("table_alias invalido para subquery SQL")
         term_sql, term_params = cls._terminal_history_sql_and_params(alias)
         app_ph = ",".join("?" for _ in _TERMINAL_APPLICATION_STATUSES)
         min_chars = int(min_description_chars)
@@ -1443,7 +1448,7 @@ class RadarStore:
             AND (
                 {alias}.decision = 'semantic_api_fallback'
                 OR (
-                    {alias}.decision = 'awaiting_ai'
+                    {alias}.decision IN ('awaiting_ai', 'liveness_unverified')
                     AND coalesce({alias}.reentry_attempts, 0) < ?
                     AND coalesce(nullif({alias}.last_published_at, ''), nullif({alias}.first_published_at, ''), {alias}.first_seen_at) >= ?
                 )
@@ -1549,7 +1554,7 @@ class RadarStore:
                 [*chunk, *where_params],
             ).fetchall()
             for row in rows:
-                if str(row["decision"] or "").strip() == "awaiting_ai":
+                if str(row["decision"] or "").strip() in {"awaiting_ai", "liveness_unverified"}:
                     pub_or_seen = str(
                         row["last_published_at"] or row["first_published_at"] or row["first_seen_at"] or ""
                     ).strip()
@@ -1595,13 +1600,13 @@ class RadarStore:
             url = str(row["raw_url"] or row["url_norm"] or "").strip()
             prev_decision = str(row["decision"] or "").strip()
             prev_ver = str(row["scoring_version"] or LEGACY_SCORING_VERSION).strip()
-            if prev_decision == "awaiting_ai":
+            if prev_decision in {"awaiting_ai", "liveness_unverified"}:
                 ref_pub_dt = _parse_iso_datetime(pub or str(row["first_seen_at"] or ""))
                 if ref_pub_dt is not None and ref_pub_dt < awaiting_min_dt:
                     continue
-                reentry_reason = "awaiting_ai"
+                reentry_reason = prev_decision
             elif prev_decision == "semantic_api_fallback":
-                reentry_reason = "semantic_api_fallback"
+                reentry_reason = prev_decision
             elif len(desc.strip()) < min_chars:
                 reentry_reason = "short_description"
             elif prev_ver != cur_ver:

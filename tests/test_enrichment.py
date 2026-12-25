@@ -803,6 +803,91 @@ class EnrichmentTests(unittest.TestCase):
         self.assertEqual(short_cached["description"], desc_135)
         self.assertEqual(short_cached["description_length"], 135)
 
+    def test_inhire_career_prefix_url_and_hybrid_metadata_override(self):
+        self.assertEqual(
+            parse_inhire_url(
+                "https://cielo.inhire.app/tecnologia/vagas/2b0e5846-89c9-4d3d-b712-f4fca42d0c00/analista-de-tef-senior"
+            ),
+            ("cielo", "2b0e5846-89c9-4d3d-b712-f4fca42d0c00"),
+        )
+        solfacil_payload = {
+            "workplaceType": "Hybrid",
+            "location": "São Paulo, SP, BR",
+            "locationComplement": "3x por semana ao lado do metrô Faria Lima",
+            "description": (
+                "<p>Liderar a operação de Service Desk N1/N2, processos ITIL, gestão de incidentes "
+                "e controles de acesso e identidade com indicadores de SLA e auditorias.</p>"
+            ),
+            "requirements": "<p>Experiência sólida com ITIL, ITSM, gestão de acessos e liderança técnica.</p>",
+        }
+        with patch.object(
+            enrichment,
+            "safe_urlopen",
+            return_value=_FakeHTTPResponse(json.dumps(solfacil_payload), content_type="application/json"),
+        ):
+            res_inhire = enrichment.fetch_job_description(
+                "https://solfacil.inhire.app/vagas/f763bf41-9b28-408d-b20e-fe14d96bd95a/coordenador-a-de-gestao-de-identidade-e-suporte-tecnico"
+            )
+        self.assertEqual(res_inhire["work_model"], "hybrid")
+        self.assertEqual(res_inhire["location"], "São Paulo, SP, BR")
+        self.assertEqual(res_inhire["location_complement"], "3x por semana ao lado do metrô Faria Lima")
+
+        job_from_agg = {
+            "title": "Coordenador(a) de Gestão de Identidade e Suporte Técnico",
+            "url": "https://solfacil.inhire.app/vagas/f763bf41-9b28-408d-b20e-fe14d96bd95a/coordenador-a-de-gestao-de-identidade-e-suporte-tecnico",
+            "work_model": "remote",
+            "city": "São Paulo",
+            "description": "Resumo truncado do agregador " * 10,
+            "coverage": 95,
+            "liveness_status": "unknown",
+        }
+        with patch.object(enrichment, "fetch_job_description", return_value=res_inhire):
+            lv = enrichment.verify_cached_finalists_liveness(
+                [job_from_agg], limit=5, workers=1, include_unverified=True
+            )
+        self.assertEqual(lv["alive"], 1)
+        self.assertEqual(job_from_agg["work_model"], "hybrid")
+        self.assertEqual(job_from_agg["location_complement"], "3x por semana ao lado do metrô Faria Lima")
+
+    def test_generic_html_extracts_solides_hybrid_header_and_ignores_pt_tech_hybrid_terms(self):
+        svg_pad = "<svg viewBox='0 0 24 24'>" + ("<path d='M0 0h24v24H0z'/>" * 180) + "</svg>"
+        solides_html = f"""
+        <html><head><style>.hero {{ color: #000; }}</style>
+        <script type="application/ld+json">
+        {{"@context":"https://schema.org","@type":"JobPosting","title":"Especialista de Redes",
+         "jobLocation":{{"@type":"Place","address":{{"addressLocality":"Petrópolis","addressRegion":"RJ","addressCountry":"BR"}}}},
+         "description":"Atuacao tecnica em redes, firewalls, APIs REST e observabilidade de incidentes criticos para ambiente corporativo de alta disponibilidade e sustentacao N2/N3 com atendimento a incidentes."}}
+        </script></head><body><main>
+        <div>ESPECIALISTA DE REDES — FUTURE TECHNOLOGIES</div>
+        {svg_pad}
+        <div>Petrópolis - RJ · Integral · CLT · Híbrido · Sênior</div>
+        <p>Sustentacao de aplicacoes e redes de alta disponibilidade.</p></main></body></html>
+        """
+        with patch.object(
+            enrichment,
+            "safe_urlopen",
+            return_value=_FakeHTTPResponse(solides_html, content_type="text/html; charset=utf-8"),
+        ):
+            res_sol = enrichment.fetch_job_description("https://futurevagas.vagas.solides.com.br/vaga/821086")
+        self.assertEqual(res_sol["work_model"], "hybrid")
+        self.assertIn("Petrópolis", res_sol["location"])
+
+        remote_tech_html = """
+        <html><head></head><body><main>
+        <div>100% Remoto BR · Especialista Cloud</div>
+        <p>Voce atuara em ambiente de nuvem híbrida e arquitetura híbrida, SQL, APIs REST e gestao de incidentes em sustentacao N2/N3 totalmente remota.</p>
+        </main></body></html>
+        """
+        with patch.object(
+            enrichment,
+            "safe_urlopen",
+            return_value=_FakeHTTPResponse(remote_tech_html, content_type="text/html; charset=utf-8"),
+        ):
+            res_rem = enrichment.fetch_job_description("https://empresa.exemplo.com.br/vaga/1")
+        self.assertEqual(res_rem.get("work_model", ""), "")
+        self.assertIsNone(enrichment.parse_inhire_url("ftp://cielo.inhire.app/tecnologia/vagas/2b0e5846-89c9-4d3d-b712-f4fca42d0c00"))
+        self.assertIsNone(enrichment.parse_inhire_url("http://[::1"))
+
 
 if __name__ == "__main__":
     unittest.main()

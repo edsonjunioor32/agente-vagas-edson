@@ -733,14 +733,14 @@ class TestPipelineV2DescriptionCacheWiring(unittest.TestCase):
             # 1. Nenhuma vaga hidratada via local-db/local-db-fts desperdicou quota HTTP em enrich_jobs
             self.assertEqual(set(seen_http_enrich_urls), {"https://payfour.gupy.io/jobs/20004"})
 
-            # 2. Vaga 20002 (HTTP 404 na verificacao de finalistas) foi removida e contabilizada
+            # 2. Vaga 20002 (HTTP 404 na verificacao de finalistas) foi removida e contabilizada;
+            #    Vaga 20003 (cached + HTTP 403) preserva cache intacto e fica retida em unverified_live_jobs
             final_urls = {job["url"] for job in payload["jobs"]}
             self.assertNotIn("https://paytwo.gupy.io/jobs/20002", final_urls)
             self.assertEqual(
                 final_urls,
                 {
                     "https://payone.gupy.io/jobs/20001",
-                    "https://paythree.gupy.io/jobs/20003",
                     "https://payfour.gupy.io/jobs/20004",
                     "https://payfive.gupy.io/jobs/20005",
                 },
@@ -749,10 +749,12 @@ class TestPipelineV2DescriptionCacheWiring(unittest.TestCase):
             jobs_by_url = {job["url"]: job for job in payload["jobs"]}
             self.assertEqual(jobs_by_url["https://payone.gupy.io/jobs/20001"]["liveness_status"], "alive")
             self.assertEqual(jobs_by_url["https://payfive.gupy.io/jobs/20005"]["liveness_status"], "alive")
-            # 403 preservou cache intacto
-            self.assertEqual(jobs_by_url["https://paythree.gupy.io/jobs/20003"]["liveness_status"], "cached")
+            # 403 preservou cache intacto sem entrega silenciosa no ranking principal
+            unverified_by_url = {job["url"]: job for job in (payload.get("unverified_live_jobs") or [])}
+            self.assertIn("https://paythree.gupy.io/jobs/20003", unverified_by_url)
+            self.assertEqual(unverified_by_url["https://paythree.gupy.io/jobs/20003"]["liveness_status"], "cached")
             self.assertEqual(
-                jobs_by_url["https://paythree.gupy.io/jobs/20003"]["description"],
+                unverified_by_url["https://paythree.gupy.io/jobs/20003"]["description"],
                 STRONG_REMOTE_DESC,
             )
 

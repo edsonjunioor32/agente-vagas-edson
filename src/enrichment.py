@@ -255,7 +255,7 @@ def _sanitize_error_text(raw_text, max_len=180):
         return f"{parts.scheme}://{netloc}{path}"
 
     cleaned = _ERROR_URL_RE.sub(_strip_url_sensitive, str(raw_text or ""))
-    return cleaned[:max_len]
+    return " ".join(cleaned.split())[:max_len]
 
 
 def _is_public_ip(ip_str):
@@ -657,25 +657,32 @@ def posting_text(posting):
     return strip_html(" ".join(str(x) for x in fields if x))
 
 
-def extract_description_from_html(html_text):
+def _iter_jsonld_jobpostings(html_text):
     raw_html = str(html_text or "")
     html_lower = raw_html.lower()
-    if "application/ld+json" in html_lower and "</script" in html_lower:
-        for attrs_raw, script_body in _iter_script_blocks(raw_html):
-            if not _JSON_LD_ATTR_RE.search(attrs_raw):
-                continue
-            raw = unescape(script_body).strip()
-            if not raw:
-                continue
-            try:
-                data = json.loads(raw)
-            except json.JSONDecodeError:
-                continue
-            posting = walk_jobposting(data)
-            if posting:
-                description = posting_text(posting)
-                if len(description) >= MIN_DESCRIPTION_CHARS:
-                    return description[:30000], "json-ld"
+    if "application/ld+json" not in html_lower or "</script" not in html_lower:
+        return
+    for attrs_raw, script_body in _iter_script_blocks(raw_html):
+        if not _JSON_LD_ATTR_RE.search(attrs_raw):
+            continue
+        raw = unescape(script_body).strip()
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        posting = walk_jobposting(data)
+        if posting:
+            yield posting
+
+
+def extract_description_from_html(html_text):
+    raw_html = str(html_text or "")
+    for posting in _iter_jsonld_jobpostings(raw_html):
+        description = posting_text(posting)
+        if len(description) >= MIN_DESCRIPTION_CHARS:
+            return description[:30000], "json-ld"
 
     visible = clean_html_text(raw_html)
     if len(visible) >= 700 or (re.search(r"<main\b", raw_html, re.I) and len(visible) >= 250):
@@ -683,17 +690,127 @@ def extract_description_from_html(html_text):
     return "", ""
 
 
+def _clean_meta_text(raw_value, max_len=240):
+    if not raw_value:
+        return ""
+    cleaned = re.sub(r"\s+", " ", strip_html(str(raw_value))).strip()
+    return cleaned[:max_len].strip()
+
+
+def _normalize_work_model_value(raw_value):
+    text = str(raw_value or "").strip().lower()
+    if not text:
+        return ""
+    if any(tok in text for tok in ("hibrid", "híbrid", "hybrid")):
+        return "hybrid"
+    if any(tok in text for tok in ("onsite", "on-site", "on_site", "presencial", "in-office", "in_office")):
+        return "onsite"
+    if any(tok in text for tok in ("remote", "remoto", "remota", "telecommute", "home-office", "home office", "home_office", "anywhere")):
+        return "remote"
+    return _clean_meta_text(raw_value, max_len=80)
+
+
+def _extract_jobposting_location(posting):
+    if not isinstance(posting, dict):
+        return ""
+    job_loc = posting.get("jobLocation")
+    entries = job_loc if isinstance(job_loc, list) else ([job_loc] if job_loc is not None else [])
+    for entry in entries:
+        if isinstance(entry, dict):
+            addr = entry.get("address")
+            if isinstance(addr, dict):
+                parts = [
+                    _clean_meta_text(addr.get(k), max_len=100)
+                    for k in ("addressLocality", "addressRegion", "addressCountry")
+                    if _clean_meta_text(addr.get(k), max_len=100)
+                ]
+                if parts:
+                    return ", ".join(parts)[:240]
+            if entry.get("name"):
+                return _clean_meta_text(entry["name"])
+        elif isinstance(entry, str) and entry.strip():
+            return _clean_meta_text(entry)
+    return ""
+
+
+def _extract_jobposting_metadata(posting):
+    if not isinstance(posting, dict):
+        return "", ""
+    raw_type = str(posting.get("jobLocationType") or "").strip()
+    work_model = _normalize_work_model_value(raw_type)
+    location = _extract_jobposting_location(posting)
+    return work_model, location
+
+
+_HTML_HEADER_HYBRID_RE = re.compile(r"\b(?:h[ií]brid[oa]|hybrid)\b", re.I)
+_HTML_HEADER_ONSITE_RE = re.compile(r"\b(?:presencial|on[\s_-]?site|in[\s_-]?office)\b", re.I)
+_HTML_HEADER_HYBRID_TECH_RE = re.compile(
+    r"\b(?:hybrid\s+(?:cloud|infra|it|multi[\s-]?cloud|ai|data|architecture)"
+    r"|(?:nuvem|arquitetura|infraestrutura|ambiente|rede|sistema|banco|dados|solu[cç][aã]o|modelo\s+de\s+dados)\s+h[ií]brid[oa])\b",
+    re.I,
+)
+_HTML_HEADER_NEGATED_RE = re.compile(r"\b(?:nao|não|sem|not)\s+(?:e\s+|ser\s+)?(?:h[ií]brid[oa]|hybrid|presencial)\b", re.I)
+
+
+def _extract_header_window_html(raw_html):
+    lower = raw_html.lower()
+    main_pos = lower.find("<main")
+    if main_pos != -1:
+        tag_end = lower.find(">", main_pos)
+        content_start = (tag_end + 1) if tag_end != -1 else main_pos
+        main_end = lower.find("</main>", content_start)
+        if main_end != -1:
+            return raw_html[content_start:min(main_end, content_start + 25000)]
+        return raw_html[content_start:content_start + 25000]
+    body_pos = lower.find("<body")
+    if body_pos != -1:
+        tag_end = lower.find(">", body_pos)
+        content_start = (tag_end + 1) if tag_end != -1 else body_pos
+        return raw_html[content_start:content_start + 25000]
+    return raw_html[:25000]
+
+
+def _extract_html_job_metadata(html_text):
+    raw_html = str(html_text or "")
+    work_model = ""
+    location = ""
+    for posting in _iter_jsonld_jobpostings(raw_html):
+        work_model, location = _extract_jobposting_metadata(posting)
+        if work_model or location:
+            break
+
+    if not work_model:
+        header_source = _extract_header_window_html(raw_html)
+        header_visible = clean_html_text(header_source)[:360]
+        if header_visible and not _HTML_HEADER_NEGATED_RE.search(header_visible):
+            cleaned_header = _HTML_HEADER_HYBRID_TECH_RE.sub(" ", header_visible)
+            if _HTML_HEADER_HYBRID_RE.search(cleaned_header):
+                work_model = "hybrid"
+            elif _HTML_HEADER_ONSITE_RE.search(cleaned_header):
+                work_model = "onsite"
+
+    return work_model, location
+
+
 def parse_inhire_url(url):
-    parsed = urlparse(url)
+    if not isinstance(url, str) or not url.strip():
+        return None
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return None
+    if (parsed.scheme or "").lower() not in {"http", "https"}:
+        return None
     host = (parsed.hostname or "").lower()
     match = re.fullmatch(r"([a-z0-9-]+)\.inhire\.app", host)
     if not match:
         return None
     parts = [unquote(p) for p in parsed.path.split("/") if p]
-    if len(parts) < 2 or parts[0].lower() != "vagas":
+    vagas_idx = next((idx for idx, part in enumerate(parts) if part.lower() == "vagas"), -1)
+    if vagas_idx == -1 or vagas_idx + 1 >= len(parts):
         return None
     tenant = match.group(1)
-    job_id = parts[1]
+    job_id = parts[vagas_idx + 1]
     if job_id in {".", ".."} or ".." in job_id or not re.fullmatch(r"[A-Za-z0-9._:-]{4,120}", job_id):
         return None
     return tenant, job_id
@@ -775,6 +892,8 @@ def _make_fetch_result(
     liveness_span="",
     liveness_reason="",
     location=None,
+    work_model=None,
+    location_complement=None,
 ):
     if liveness_status == "alive":
         is_active = True
@@ -795,6 +914,10 @@ def _make_fetch_result(
     }
     if location is not None:
         result["location"] = location
+    if work_model is not None:
+        result["work_model"] = work_model
+    if location_complement is not None:
+        result["location_complement"] = location_complement
     return result
 
 
@@ -904,6 +1027,22 @@ def fetch_greenhouse_description(url, timeout=10, max_bytes=2500000):
         )
 
 
+def _extract_inhire_metadata(detail):
+    if not isinstance(detail, dict):
+        return None, None, None
+    raw_wm = (
+        detail.get("workplaceType")
+        or detail.get("workModel")
+        or detail.get("work_model")
+        or detail.get("modality")
+        or ""
+    )
+    work_model = _normalize_work_model_value(raw_wm) or None
+    location = _clean_meta_text(detail.get("location") or detail.get("city")) or None
+    location_complement = _clean_meta_text(detail.get("locationComplement"), max_len=300) or None
+    return work_model, location, location_complement
+
+
 def fetch_inhire_description(url, timeout=10, max_bytes=2500000):
     parsed = parse_inhire_url(url)
     if not parsed:
@@ -922,6 +1061,7 @@ def fetch_inhire_description(url, timeout=10, max_bytes=2500000):
                 http_status = _response_status(response)
                 payload = response.read(max_bytes + 1)[:max_bytes]
             detail = json.loads(payload.decode("utf-8-sig", errors="replace"))
+            inhire_wm, inhire_loc, inhire_comp = _extract_inhire_metadata(detail)
             closed_span = _detect_closed_json_status(detail)
             if closed_span:
                 return _make_fetch_result(
@@ -933,6 +1073,9 @@ def fetch_inhire_description(url, timeout=10, max_bytes=2500000):
                     liveness_status="dead_soft_404",
                     liveness_span=closed_span,
                     liveness_reason=f"inhire_status: {closed_span}",
+                    location=inhire_loc,
+                    work_model=inhire_wm,
+                    location_complement=inhire_comp,
                 )
             description = extract_inhire_description(detail)
             if description:
@@ -943,6 +1086,9 @@ def fetch_inhire_description(url, timeout=10, max_bytes=2500000):
                     description=description,
                     http_status=http_status,
                     liveness_status="alive",
+                    location=inhire_loc,
+                    work_model=inhire_wm,
+                    location_complement=inhire_comp,
                 )
             return _make_fetch_result(
                 status="not_available",
@@ -951,6 +1097,9 @@ def fetch_inhire_description(url, timeout=10, max_bytes=2500000):
                 description="",
                 http_status=http_status,
                 liveness_status="unknown",
+                location=inhire_loc,
+                work_model=inhire_wm,
+                location_complement=inhire_comp,
             )
         except HTTPError as exc:
             try:
@@ -1019,6 +1168,7 @@ def fetch_generic_description(url, timeout=10, max_bytes=2500000):
                 posting = walk_jobposting(json.loads(body))
                 if posting:
                     description = posting_text(posting)
+                    jp_wm, jp_loc = _extract_jobposting_metadata(posting)
                     if len(description) >= MIN_DESCRIPTION_CHARS:
                         return _make_fetch_result(
                             status="enriched",
@@ -1027,10 +1177,13 @@ def fetch_generic_description(url, timeout=10, max_bytes=2500000):
                             description=description[:30000],
                             http_status=http_status,
                             liveness_status="alive",
+                            location=jp_loc or None,
+                            work_model=jp_wm or None,
                         )
             except json.JSONDecodeError:
                 pass
         description, method = extract_description_from_html(body)
+        html_wm, html_loc = _extract_html_job_metadata(body)
         if description:
             return _make_fetch_result(
                 status="enriched",
@@ -1039,6 +1192,8 @@ def fetch_generic_description(url, timeout=10, max_bytes=2500000):
                 description=description,
                 http_status=http_status,
                 liveness_status="alive",
+                location=html_loc or None,
+                work_model=html_wm or None,
             )
         return _make_fetch_result(
             status="not_available",
@@ -1106,6 +1261,37 @@ def summarize_enrichment(jobs):
     }
 
 
+_GENERIC_CITY_PLACEHOLDERS = frozenset({"brasil", "brazil", "latam", "remoto", "remote", "anywhere", ""})
+
+
+def _apply_enrichment_metadata(job, result):
+    changed = False
+    loc = str(result.get("location") or "").strip()
+    raw_wm = str(result.get("work_model") or "").strip()
+    norm_wm = _normalize_work_model_value(raw_wm) if raw_wm else ""
+    comp = str(result.get("location_complement") or "").strip()
+
+    if loc:
+        if job.get("enrichment_location") != loc:
+            job["enrichment_location"] = loc
+        current_city = str(job.get("city") or "").strip()
+        current_city_folded = current_city.lower()
+        if not current_city or current_city_folded in _GENERIC_CITY_PLACEHOLDERS or norm_wm in {"hybrid", "onsite"}:
+            if current_city != loc:
+                job["city"] = loc
+                changed = True
+
+    if comp and job.get("location_complement") != comp:
+        job["location_complement"] = comp
+        changed = True
+
+    if norm_wm and job.get("work_model") != norm_wm:
+        job["work_model"] = norm_wm
+        changed = True
+
+    return changed
+
+
 def enrich_jobs(
     jobs,
     score_fn,
@@ -1153,10 +1339,7 @@ def enrich_jobs(
             job["liveness_span"] = result.get("liveness_span", "")
             job["is_active"] = result.get("is_active")
             job["liveness_reason"] = result.get("liveness_reason", "")
-            if result.get("location"):
-                job["enrichment_location"] = result["location"]
-                if not job.get("city"):
-                    job["city"] = result["location"]
+            _apply_enrichment_metadata(job, result)
 
             if liveness_status not in DEAD_LIVENESS_STATUSES and len(fetched) >= MIN_DESCRIPTION_CHARS and len(fetched) > len(previous):
                 job["description"] = fetched
@@ -1185,15 +1368,23 @@ def verify_cached_finalists_liveness(
     timeout=10,
     max_bytes=2500000,
     profile=None,
+    include_unverified=False,
 ):
-    """Verifica liveness HTTP ao vivo apenas nos finalistas hidratados do cache local."""
+    """Verifica liveness HTTP e metadados ao vivo nos finalistas do cache local ou ainda não buscados no ATS."""
     safe_limit = max(0, int(limit or 0))
     targets = [
         job
         for job in (jobs or [])[:safe_limit]
         if isinstance(job, dict)
-        and job.get("liveness_status") == "cached"
         and job.get("url")
+        and (
+            str(job.get("liveness_status") or "").strip().lower() == "cached"
+            or (
+                include_unverified
+                and int(job.get("enrichment_attempts") or 0) == 0
+                and str(job.get("liveness_status") or "unknown").strip().lower() in {"unknown", ""}
+            )
+        )
     ]
     stats = {
         "checked": 0,
@@ -1214,6 +1405,8 @@ def verify_cached_finalists_liveness(
         for future in as_completed(futures):
             job = futures[future]
             stats["checked"] += 1
+            if include_unverified and int(job.get("enrichment_attempts") or 0) == 0:
+                job["enrichment_attempts"] = 1
             try:
                 result = future.result()
             except Exception as exc:
@@ -1231,6 +1424,7 @@ def verify_cached_finalists_liveness(
             http_status = result.get("http_status")
 
             if liveness_status in DEAD_LIVENESS_STATUSES:
+                _apply_enrichment_metadata(job, result)
                 job["liveness_status"] = liveness_status
                 job["liveness_span"] = result.get("liveness_span", "")
                 job["liveness_reason"] = result.get("liveness_reason", "")
@@ -1251,20 +1445,37 @@ def verify_cached_finalists_liveness(
                 job["liveness_status"] = "alive"
                 job["http_status"] = http_status
                 job["is_active"] = True
+                job["enrichment_error"] = ""
+                meta_changed = _apply_enrichment_metadata(job, result)
                 previous = str(job.get("description") or "")
                 fetched = str(result.get("description") or "")
-                if len(fetched) >= MIN_DESCRIPTION_CHARS and len(fetched) > len(previous):
+                desc_grew = len(fetched) >= MIN_DESCRIPTION_CHARS and len(fetched) > len(previous)
+                if desc_grew:
                     job["description"] = fetched
                     job["description_length"] = len(fetched)
+                    job["enrichment_status"] = "enriched"
                     job["enrichment_method"] = result.get("method") or job.get("enrichment_method", "")
-                    if score_fn is not None:
-                        scored = score_fn(job, profile)
-                        if isinstance(scored, tuple) and len(scored) == 2:
-                            job["score"], job["reasons"] = scored
+                elif meta_changed and result.get("method"):
+                    job["enrichment_method"] = result.get("method") or job.get("enrichment_method", "")
+                if job.get("enrichment_status") in {"", None, "not_attempted", "error", "not_available"}:
+                    job["enrichment_status"] = "enriched"
+                    if not job.get("enrichment_method") and result.get("method"):
+                        job["enrichment_method"] = result.get("method")
+                if (desc_grew or meta_changed) and score_fn is not None:
+                    scored = score_fn(job, profile)
+                    if isinstance(scored, tuple) and len(scored) == 2:
+                        job["score"], job["reasons"] = scored
                 stats["alive"] += 1
             else:
                 if http_status is not None:
                     job["http_status"] = http_status
+                liveness_reason = str(result.get("liveness_reason") or "").strip()
+                if liveness_reason:
+                    job["liveness_reason"] = liveness_reason
+                if result.get("status") == "error" and result.get("error"):
+                    job["enrichment_error"] = _sanitize_error_text(result.get("error", ""))
+                if include_unverified and str(job.get("liveness_status") or "").strip().lower() != "cached":
+                    job["enrichment_status"] = result.get("status") or "error"
                 stats["unchanged_cached"] += 1
 
     return stats

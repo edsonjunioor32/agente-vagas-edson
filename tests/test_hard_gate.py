@@ -913,6 +913,205 @@ class HardGatePart2Tests(unittest.TestCase):
                 f"SQL/Oracle Database ou Oracle Fusion apenas desejável não deve bloquear: {res.violations}",
             )
 
+    def test_blocks_solfacil_cielo_hybrid_outside_jp_and_allows_remote_br_and_hybrid_jp(self):
+        import hard_gate
+
+        solfacil_hybrid = {
+            "title": "Coordenador(a) de Gestão de Identidade e Suporte Técnico",
+            "company": "Solfácil",
+            "url": "https://solfacil.inhire.app/vagas/f763bf41-9b28-408d-b20e-fe14d96bd95a/coordenador-a-de-gestao-de-identidade-e-suporte-tecnico",
+            "work_model": "hybrid",
+            "city": "São Paulo, SP, BR",
+            "location_complement": "3x por semana ao lado do metrô Faria Lima",
+            "description": "Liderar a operação de Service Desk N1/N2, ITIL e Gestão de Identidade e Acessos.",
+        }
+        cielo_hybrid = {
+            "title": "Analista de TEF Sênior",
+            "company": "Cielo",
+            "url": "https://cielo.inhire.app/tecnologia/vagas/2b0e5846-89c9-4d3d-b712-f4fca42d0c00/analista-de-tef-senior",
+            "work_model": "hybrid",
+            "city": "Barueri, SP, BR",
+            "description": "Suporte técnico especializado N2/N3 em TEF, ISO 8583 e gestão de incidentes.",
+        }
+        solides_hybrid_or_remote = _base_remote_job(
+            title="Dev Ops SR",
+            description=(
+                "Atuação em infraestrutura AWS e observabilidade. "
+                "Nossa modalidade de atuação é híbrida ou remota a depender da necessidade."
+            ),
+        )
+        # Complemento presencial 3x/semana sozinho deve barrar mesmo se work_model vier contaminado como remote
+        complement_only = _base_remote_job(
+            title="Coordenador(a) de Gestão de Identidade e Suporte Técnico",
+            work_model="remote",
+            city="São Paulo",
+            location_complement="3x por semana ao lado do metrô Faria Lima",
+            description="Liderar a operação de Service Desk N1/N2, ITIL e Gestão de Identidades.",
+        )
+
+        for blocked in (solfacil_hybrid, cielo_hybrid, solides_hybrid_or_remote, complement_only):
+            res = hard_gate.evaluate_hard_gate(blocked, self.profile, section="remoto_br", reference_date=self.ref_date)
+            self.assertFalse(res.passed, f"Esperava bloqueio hc_modalidade_inelegivel para {blocked['title']}")
+            self.assertEqual(res.violations[0].rule_id, "hc_modalidade_inelegivel")
+
+        hybrid_jp = {
+            "title": "Analista de Suporte N2",
+            "company": "Empresa JP",
+            "url": "https://empresajp.inhire.app/vagas/11111111-1111-1111-1111-111111111111/suporte-n2",
+            "work_model": "hybrid",
+            "city": "João Pessoa, PB",
+            "description": "Atuação híbrida 2x por semana em João Pessoa - PB para suporte N2 SQL e APIs.",
+        }
+        res_jp = hard_gate.evaluate_hard_gate(hybrid_jp, self.profile, section=None, reference_date=self.ref_date)
+        self.assertTrue(res_jp.passed, f"Híbrida em João Pessoa deve passar: {res_jp.violations}")
+
+        incomplete_remote = {
+            "title": "Analista de Suporte N2",
+            "company": "Empresa Sem Meta",
+            "url": "https://semmeta.gupy.io/jobs/999001",
+            "work_model": "",
+            "city": "Brasil",
+            "description": "Suporte técnico N2 em APIs REST, SQL Oracle e gestão de incidentes.",
+        }
+        res_inc = hard_gate.evaluate_hard_gate(incomplete_remote, self.profile, section=None, reference_date=self.ref_date)
+        self.assertTrue(res_inc.passed, f"Remoto BR com metadado incompleto não deve cair: {res_inc.violations}")
+
+    def test_blocks_ewave_cielo_text_hybrid_semipresencial_and_keeps_legit_remote_and_jp(self):
+        import hard_gate
+
+        ewave_text = _base_remote_job(
+            title="Analista de TI - NOC (REMOTO)",
+            work_model="remote",
+            city="Brasil",
+            description=(
+                "Atuação em monitoramento NOC, SQL, Oracle e Jira. "
+                "Número de vagas: 2 Lugar de trabalho: Indaiatuba, SP Regime de contratação de tipo Prestador "
+                "Turnos do Folguista: 6x2, sendo 2 dias no turno 1."
+            ),
+        )
+        cielo_text = _base_remote_job(
+            title="Analista de TEF Sênior",
+            work_model="remote",
+            city="Brasil",
+            description="Local: Barueri/SP. Modelo de trabalho: Híbrido para atuação em TEF e ISO 8583.",
+        )
+        modelo_hibrido_no_accent = _base_remote_job(
+            title="Analista de Suporte Técnico N2",
+            work_model="remote",
+            city="Brasil",
+            description="Modelo de trabalho: Hibrido com atuação em suporte de sistemas e SQL.",
+        )
+        english_hybrid = _base_remote_job(
+            title="Technical Support Analyst",
+            work_model="remote",
+            city="Brasil",
+            description="Hybrid, 3 days per week in office. Strong SQL and APIs troubleshooting.",
+        )
+        semipresencial = _base_remote_job(
+            title="Analista de Sustentação N2",
+            work_model="remote",
+            city="Brasil",
+            description="Regime semipresencial com plantão N2 e atendimento via Jira.",
+        )
+        local_sp_label = _base_remote_job(
+            title="Analista de Suporte (REMOTO)",
+            work_model="remote",
+            city="Brasil",
+            description="Local de trabalho: São Paulo/SP. Sustentação de sistemas e bancos SQL.",
+        )
+        indaiatuba_brasil_label = _base_remote_job(
+            title="Analista de TI - NOC (REMOTO)",
+            work_model="remote",
+            city="Brasil",
+            description="Lugar de trabalho: Indaiatuba, SP, Brasil. Turno 6x2.",
+        )
+        av_paulista_label = _base_remote_job(
+            title="Analista de Suporte (REMOTO)",
+            work_model="remote",
+            city="Brasil",
+            description="Local de trabalho: Av. Paulista, 1000 - São Paulo/SP.",
+        )
+        nuvem_plus_hybrid_sentence = _base_remote_job(
+            title="Analista de Suporte N2",
+            work_model="remote",
+            city="Brasil",
+            description="Suporte em nuvem híbrida. Trabalho híbrido em São Paulo.",
+        )
+
+        for blocked in (
+            ewave_text,
+            cielo_text,
+            modelo_hibrido_no_accent,
+            english_hybrid,
+            semipresencial,
+            local_sp_label,
+            indaiatuba_brasil_label,
+            av_paulista_label,
+            nuvem_plus_hybrid_sentence,
+        ):
+            res = hard_gate.evaluate_hard_gate(blocked, self.profile, section="remoto_br", reference_date=self.ref_date)
+            self.assertFalse(res.passed, f"Esperava bloqueio hc_modalidade_inelegivel para {blocked['description']}")
+            self.assertEqual(res.violations[0].rule_id, "hc_modalidade_inelegivel")
+
+        legit_cases = [
+            ("Local de trabalho: Remoto.", None, "Brasil"),
+            ("Local de trabalho: São Paulo - SP (100% remoto).", None, "Brasil"),
+            ("Local de trabalho: Escritório virtual, se desejar atuar de casa.", None, "Brasil"),
+            ("Nosso escritório fica em São Paulo. Vaga 100% remota.", None, "Brasil"),
+            ("Atuação com hybrid cloud, hybrid IT e 100% remote (not hybrid) para todo o Brasil.", None, "Brasil"),
+            ("Modelo de trabalho: Híbrido em João Pessoa - PB se necessário.", "grande_joao_pessoa", "João Pessoa"),
+            ("Modelo de trabalho: Híbrido para atuação em suporte N2.", None, "João Pessoa"),
+            ("Presencial em Cabedelo - PB com SQL e suporte N2.", None, "Brasil"),
+            ("Híbrido em João Pessoa/PB com atendimento N2 e ITIL.", None, "Brasil"),
+        ]
+        for desc_ok, explicit_sec, city_val in legit_cases:
+            job_ok = _base_remote_job(
+                work_model="remote",
+                city=city_val,
+                description=desc_ok,
+            )
+            res_ok = hard_gate.evaluate_hard_gate(
+                job_ok, self.profile, section=explicit_sec, reference_date=self.ref_date
+            )
+            self.assertTrue(res_ok.passed, f"Não deveria bloquear caso legítimo {desc_ok!r}: {res_ok.violations}")
+
+    def test_allows_explicit_negated_hybrid_en_pt_without_opening_cross_clause_bypass(self):
+        import hard_gate
+
+        negated_ok = (
+            ("Remote - not hybrid", "Vaga 100% remota no Brasil."),
+            ("Analista de Suporte N2", "This is not a hybrid role, 100% remote across Brazil."),
+            ("Analista de Suporte N2", "Work setup: non-hybrid, full remote position."),
+            ("Analista de Suporte N2", "Atuação 100% remota: não é híbrido nem presencial."),
+            ("Analista de Suporte N2", "Trabalho 100% remoto no Brasil, sem regime híbrido."),
+            ("Analista de Suporte N2", "Modelo 100% remoto (não híbrido), sem modelo híbrido."),
+            ("Analista de Suporte N2", "100% remota, nem presencial nem híbrida em São Paulo."),
+            ("Analista de Suporte N2", "Atuação remota em TI. Trabalho presencial não é exigido."),
+        )
+        for title, desc in negated_ok:
+            job = _base_remote_job(title=title, work_model="remote", city="Brasil", description=desc)
+            res = hard_gate.evaluate_hard_gate(job, self.profile, section="remoto_br", reference_date=self.ref_date)
+            self.assertTrue(res.passed, f"Negação explícita não deveria bloquear ({title} | {desc}): {res.violations}")
+
+        cross_clause_must_block = (
+            ("Analista de Suporte N2", "Esta não é uma vaga para front-end, modelo de trabalho: híbrido em SP."),
+            ("Analista de Suporte N2", "Trabalho presencial não é exigido na entrevista, mas atuação em regime híbrido 3x por semana."),
+            ("Analista de Suporte N2", "Atendimento remoto nos chamados; work is hybrid, not fully remote."),
+            ("Analista de Suporte N2", "Não é presencial na sede A. Local: Barueri/SP. Modelo de trabalho: Híbrido."),
+            ("Analista de Suporte N2", "Não é presencial e modelo híbrido em São Paulo."),
+            ("Analista de Suporte N2", "Sem regime presencial: modelo híbrido em São Paulo."),
+            ("Analista de Suporte N2", "Vaga não presencial - atuação híbrida em São Paulo."),
+            ("Analista de Suporte N2", "Não é presencial e exige 3x por semana no escritório."),
+            ("Analista de Suporte N2", "Sem trabalho presencial e com modelo híbrido em São Paulo."),
+            ("Analista de Suporte N2", "No on-site work and hybrid model in Chicago."),
+            ("Analista de Suporte N2", "Modelo híbrido não é exigido apenas em projetos internos."),
+        )
+        for title, desc in cross_clause_must_block:
+            job = _base_remote_job(title=title, work_model="remote", city="Brasil", description=desc)
+            res = hard_gate.evaluate_hard_gate(job, self.profile, section="remoto_br", reference_date=self.ref_date)
+            self.assertFalse(res.passed, f"Híbrido afirmado com negação em outra cláusula deve bloquear: {desc}")
+            self.assertEqual(res.violations[0].rule_id, "hc_modalidade_inelegivel")
+
 
 if __name__ == "__main__":
     unittest.main()

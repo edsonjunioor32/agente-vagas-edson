@@ -667,6 +667,32 @@ def _extract_list_names(raw: Any) -> list[str]:
     return out
 
 
+_EXPLICIT_REMOTE_RE = re.compile(
+    r"\b(?:100%\s*remoto|trabalho\s+remoto|vaga\s+remota|remot[oa]|remote|home\s*-?\s*office|telecommute|anywhere)\b"
+)
+_GENERIC_BR_LOCATION_TOKENS = frozenset({"brasil", "brazil", "todo o brasil", "latam", "america latina", "global", "worldwide"})
+
+
+def _has_explicit_remote_signal(
+    *,
+    work_model: str,
+    location: str,
+    title: str,
+    description: str,
+    remote_flag: Any = None,
+) -> bool:
+    if remote_flag is True:
+        return True
+    model_norm = pipeline.norm(work_model)
+    if model_norm and _EXPLICIT_REMOTE_RE.search(model_norm):
+        return True
+    for raw_text in (location, title, description):
+        text_norm = pipeline.norm(raw_text)
+        if text_norm and _EXPLICIT_REMOTE_RE.search(text_norm):
+            return True
+    return False
+
+
 def _normalize_remotar_item(item: dict[str, Any], query: str) -> dict[str, Any] | None:
     if not isinstance(item, dict) or _is_closed_item(item):
         return None
@@ -709,6 +735,18 @@ def _normalize_remotar_item(item: dict[str, Any], query: str) -> dict[str, Any] 
     ):
         return None
 
+    loc_norm = pipeline.norm(location)
+    if _has_explicit_remote_signal(
+        work_model=work_model,
+        location=location,
+        title=title,
+        description=description,
+        remote_flag=remote_flag,
+    ) or (not work_model and (not loc_norm or loc_norm in _GENERIC_BR_LOCATION_TOKENS)):
+        resolved_work_model = "remote"
+    else:
+        resolved_work_model = work_model
+
     skills = _extract_list_names(item.get("tags") or item.get("skills"))
     categories = _extract_list_names(item.get("categories") or item.get("category"))
     contracts = _extract_list_names(item.get("contract_types") or item.get("contractTypes") or item.get("contractType"))
@@ -719,7 +757,7 @@ def _normalize_remotar_item(item: dict[str, Any], query: str) -> dict[str, Any] 
             "title": title,
             "company": company,
             "url": job_url,
-            "work_model": "remote",
+            "work_model": resolved_work_model,
             "city": location or "Brasil",
             "state": str(item.get("state") or "").strip(),
             "country": "BR",

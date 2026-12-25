@@ -51,11 +51,25 @@ _NON_PB_LOCATION_TOKENS = (
     "sao paulo", "sp", "rio de janeiro", "rj", "belo horizonte", "mg",
     "minas gerais", "curitiba", "pr", "parana", "porto alegre", "rs",
     "rio grande do sul", "florianopolis", "sc", "santa catarina", "campinas",
-    "barueri", "alphaville", "osasco", "recife", "pe", "pernambuco", "fortaleza",
-    "ce", "ceara", "salvador", "ba", "bahia", "brasilia", "df", "distrito federal",
-    "goiania", "go", "goias", "natal", "rn", "maceio", "al", "aracaju", "se",
-    "manaus", "am", "belem", "pa", "vitoria", "es", "cuiaba", "mt", "campo grande",
-    "ms", "sao luis", "ma", "teresina", "pi", "campina grande", "patos",
+    "barueri", "alphaville", "osasco", "recife", "pernambuco", "fortaleza",
+    "ceara", "salvador", "ba", "bahia", "brasilia", "df", "distrito federal",
+    "goiania", "goias", "natal", "maceio", "aracaju", "sergipe",
+    "manaus", "belem", "vitoria", "espirito santo", "cuiaba", "campo grande",
+    "sao luis", "maranhao", "teresina", "piaui", "rondonia", "acre",
+    "amapa", "roraima", "tocantins", "indaiatuba",
+    "campina grande", "patos",
+)
+_NON_PB_UF_CODES = (
+    "ac", "al", "am", "ap", "ba", "ce", "df", "es", "go", "ma", "mg", "ms", "mt",
+    "pa", "pe", "pi", "pr", "rj", "rn", "ro", "rr", "rs", "sc", "se", "sp", "to",
+)
+_NON_PB_UF_SUFFIX_FOLDED_RE = re.compile(
+    r"(?:[-,/]\s*|\(\s*)(?:" + "|".join(_NON_PB_UF_CODES) + r")"
+    r"(?=\s*(?:\)|$|[.\n;|,/\-]|brasil|brazil|regime|turno|modelo|escala|atuacao|remoto|hibrid|presencial|\d))"
+)
+_NON_PB_UF_UPPER_ORIGINAL_RE = re.compile(
+    r"(?:[-,/(\s])(?:" + "|".join(code.upper() for code in _NON_PB_UF_CODES) + r")"
+    r"(?=\s*(?:\)|$|[.\n;|,/\-]|Brasil|Brazil|Regime|Turno|Modelo|Escala|Atua|Remot|Hibrid|Híbrid|Presencial|\d))"
 )
 
 _FOREIGN_DESC_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -72,12 +86,24 @@ _FALSE_REMOTE_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"hibrid[oa](?:\s+(?:em|na|no|para)\s+[a-z0-9\s/\-]{2,40})?"
     ),
     re.compile(
+        r"\bmodalidade(?:\s+de\s+(?:atuacao|trabalho))?\s+(?:(?:e|eh)\s+)?hibrid[oa](?:\s+ou\s+remot[oa])?\b"
+    ),
+    re.compile(r"\bhibrid[oa]\s+ou\s+remot[oa]\b"),
+    re.compile(r"\b(?:presencial|remot[oa])\s+ou\s+hibrid[oa]\b"),
+    re.compile(
         r"\bhibrid[oa]\s+(?:em|na|no)\s+[a-z0-9\s/\-]{2,35}"
     ),
     re.compile(r"\bhibrid[oa]\s*[:(\-]\s*\d+\s*x\b"),
     re.compile(r"\b(?:modelo|regime|formato|trabalho|atuacao|vaga|100%)\s+presencial(?:\s+(?:em|na|no)\s+[a-z0-9\s/\-]{2,35})?"),
     re.compile(r"\bpresencial\s+(?:em|na|no)\s+[a-z0-9\s/\-]{2,35}"),
     re.compile(r"\b(?:atendimento|suporte)\s+presencial(?:\s+(?:em|na|no|aos?)\s+[a-z0-9\s/\-]{2,35})?"),
+    re.compile(
+        r"\b(?:modelo|regime|formato|modalidade)(?:\s+de\s+(?:trabalho|atuacao|contratacao))?\s*[:\-–—]?\s*"
+        r"(?:hibrid[oa]|hybrid|semi[\s-]?presencial|presencial)\b"
+    ),
+    re.compile(r"\bsemi[\s-]?presencial\b"),
+    re.compile(r"\bhybrid\b"),
+    re.compile(r"\b(?:escala|turno)\s+(?:\d+x\d+\s+)?presencial\b"),
     re.compile(r"\bflex\s*office\b"),
     re.compile(r"\b(?:[1-5]\s*x|uma\s+vez|duas\s+vezes|tres\s+vezes|quatro\s+vezes)\s+(?:por|na)\s+semana(?:\s+(?:no\s+escritorio|presencial\w*))?"),
     re.compile(r"\b\d+\s+dias?\s+(?:presenciais|no\s+escritorio|por\s+semana\s+no\s+escritorio)\b"),
@@ -91,13 +117,48 @@ _FALSE_REMOTE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bapenas\s+(?:para\s+)?residentes\s+(?:em|de|da|do)\s+[a-z0-9\s/\-]{2,35}"),
 )
 
-_HYBRID_TECH_FALSE_POSITIVE_RE = re.compile(
-    r"\b(?:nuvem|cloud|arquitetura|infraestrutura|ambiente|rede|sistema|banco|dados|solucao|modelo\s+de\s+dados)\s+hibrid[oa]\b"
+_COMPLEMENT_MODALITY_PATTERNS: tuple[re.Pattern[str], ...] = (
+    *_FALSE_REMOTE_PATTERNS,
+    re.compile(r"\b(?:hibrid[oa]|hybrid|presencial|on[\s_-]?site|onsite|in[\s_-]?office)\b"),
 )
-_NEGATED_ONSITE_RE = re.compile(
-    r"\b(?:nao\s+(?:e|eh|exige|exigimos|ha|sera|precisa)\s+(?:trabalho\s+|atuacao\s+|modelo\s+)?(?:presencial|hibrid[oa])|"
-    r"sem\s+(?:necessidade\s+de\s+)?(?:deslocamento\s+|ida\s+|comparecimento\s+)?(?:presencial|ao\s+escritorio)|"
-    r"100%\s+remot[oa]\s*\(\s*nao\s+(?:presencial|hibrid[oa])\s*\))"
+
+_NON_REMOTE_WM_TOKENS: tuple[str, ...] = (
+    "hibrid", "hybrid", "presencial", "on-site", "on_site", "onsite", "in-office", "in_office",
+)
+
+_HYBRID_TECH_FALSE_POSITIVE_RE = re.compile(
+    r"\b(?:(?:nuvem|cloud|arquitetura|infraestrutura|ambiente|rede|sistema|banco|dados|solucao|modelo\s+de\s+dados)\s+hibrid[oa]|"
+    r"hybrid[\s-]+(?:cloud|multi[\s-]?cloud|it|ai|identity|active\s+directory|exchange|integration|"
+    r"architecture|infrastructure|environment|network|data|solution|system|app|mobile)|"
+    r"(?:cloud|multi[\s-]?cloud|architecture|infrastructure|environment|network)[\s-]+hybrid)\b"
+)
+_MODALITY_HEAD_TOKEN_RE = re.compile(
+    r"\b(?:hibrid[oa]|hybrid|semi[\s-]?presencial|presencial|on[\s_-]?site|onsite|in[\s_-]?office)\b"
+)
+_NEGATION_SUBCLAUSE_BREAK_RE = re.compile(
+    r"(?:[\n.;!?|•,:()]|\s+(?:-|–|—|/)\s+|\b(?:mas|porem|entretanto|contudo|todavia|but|however|while|whereas|e|and)\b)"
+)
+_EN_NEGATED_PREFIX_RE = re.compile(
+    r"(?:\b(?:not(?:\s+(?:even\s+)?(?:a|an|in\s+a|really\s+a))?|never(?:\s+(?:a|an))?|no|without|neither|nor|isn't(?:\s+a)?|isnt(?:\s+a)?)\s+"
+    r"(?:(?:a|an|any|work|job|role|model|setup|format|arrangement)\s+)*|"
+    r"\bnon[\s-])$"
+)
+_PT_NEGATED_PREFIX_RE = re.compile(
+    r"\b(?:nao(?:\s+(?:e|eh|sera|seja|somos|atuamos|trabalhamos|exige|exigimos|ha|tem|possui|adotamos|seguimos))?"
+    r"(?:\s+(?:um|uma|o|a|de|em|no|na|como|nem))?|"
+    r"sem(?:\s+(?:exigencia\s+de|necessidade\s+de|atuacao))?|nem)\s+"
+    r"(?:(?:regime|modelo|formato|modalidade|trabalho|atuacao|vaga|oportunidade|deslocamento|ida|comparecimento|de|em|para)\s*[:\-–—]?\s*)*$"
+)
+_POSTPOSED_NEGATED_SUFFIX_RE = re.compile(
+    r"^\s*(?:nao\s+(?:e|eh|sera)\s+(?:exigid[oa]|obrigatori[oa]|necessari[oa])|nao\s+exigid[oa]|not\s+required)"
+    r"(?:\s+(?:para\s+(?:a|esta)\s+vaga|nesta\s+vaga))?(?=\s*(?:$|[.,;!?\n|)]))"
+)
+_WORKPLACE_LOCATION_LABEL_RE = re.compile(
+    r"\b(?:lugar|local|localidade|cidade|endereco)\s+(?:de\s+)?(?:trabalho|atuacao|da\s+vaga)\s*[:\-–—]\s*(?P<loc>[^\n;|]{2,75})"
+)
+_WORKPLACE_SENTENCE_SPLIT_RE = re.compile(r"(?<!\bav)(?<!\bdr)(?<!\bnr)(?<!\bsr)\.\s+")
+_WORKPLACE_REMOTE_OK_RE = re.compile(
+    r"\b(?:remot[eoa]|home\s*-?\s*office|anywhere|qualquer\s+(?:lugar|cidade|regiao)|todo\s+o\s+brasil)\b"
 )
 _ROUTING_TO_ONSITE_RE = re.compile(
     r"\b(?:"
@@ -473,6 +534,9 @@ class _PreparedJobContext:
     title: _FoldedText
     description: _FoldedText
     clauses: tuple[_PreparedClause, ...]
+    location_complement: _FoldedText = field(
+        default_factory=lambda: _FoldedText(original="", folded="", index_map=[])
+    )
 
 
 def _clean_html_text(value: Any) -> str:
@@ -604,9 +668,10 @@ def _clause_is_desirable(clause_folded: str, section_is_desirable: bool) -> bool
 
 
 def _prepare_job_context(job: dict[str, Any]) -> _PreparedJobContext:
-    """Pré-dobra título/descrição e pré-segmenta cláusulas uma única vez por vaga."""
+    """Pré-dobra título/descrição/complemento e pré-segmenta cláusulas uma única vez por vaga."""
     title_ft = _fold_text(_clean_html_text(job.get("title")))
     desc_ft = _fold_text(_clean_html_text(job.get("description")))
+    comp_ft = _fold_text(_clean_html_text(job.get("location_complement")))
     prepared_clauses: list[_PreparedClause] = []
     for segment in _split_mandatory_vs_desirable_folded(desc_ft):
         for clause in _split_clauses_literal(segment.text):
@@ -622,6 +687,7 @@ def _prepare_job_context(job: dict[str, Any]) -> _PreparedJobContext:
         title=title_ft,
         description=desc_ft,
         clauses=tuple(prepared_clauses),
+        location_complement=comp_ft,
     )
 
 
@@ -765,11 +831,23 @@ def _span_mentions_local_pb(span_folded: str, local_cities: tuple[str, ...]) -> 
     return False
 
 
-def _span_mentions_non_pb_location(span_folded: str) -> bool:
+def _span_mentions_non_pb_location(span_folded: str, original_span: str = "") -> bool:
     for loc in _NON_PB_LOCATION_TOKENS:
         if re.search(rf"\b{re.escape(loc)}\b", span_folded):
             return True
+    if _NON_PB_UF_SUFFIX_FOLDED_RE.search(span_folded):
+        return True
+    if original_span and _NON_PB_UF_UPPER_ORIGINAL_RE.search(original_span):
+        return True
     return False
+
+
+def _same_clause_window(folded: str, pos_start: int, pos_end: int, back: int = 40, fwd: int = 35) -> str:
+    prefix = _same_clause_prefix(folded, pos_start, max_lookback=back)
+    tail_raw = folded[pos_end:min(len(folded), pos_end + fwd)]
+    sep = re.search(r"[\n.;!?|•]", tail_raw)
+    suffix = tail_raw[:sep.start()] if sep else tail_raw
+    return f"{prefix}{folded[pos_start:pos_end]}{suffix}"
 
 
 def _same_clause_prefix(folded: str, pos: int, max_lookback: int = 240) -> str:
@@ -787,6 +865,25 @@ def _same_clause_prefix(folded: str, pos: int, max_lookback: int = 240) -> str:
     if last_sep != -1:
         chunk = chunk[last_sep + 1:]
     return chunk
+
+
+def _is_negated_modality_match(folded: str, match: re.Match[str]) -> bool:
+    """Verifica negação explícita apenas na mesma sub-cláusula que governa o match atual."""
+    left_start = max(0, match.start() - 80)
+    left_before = folded[left_start:match.start()]
+    last_break_end = 0
+    for br in _NEGATION_SUBCLAUSE_BREAK_RE.finditer(left_before):
+        last_break_end = br.end()
+    sub_before = left_before[last_break_end:]
+
+    matched_slice = folded[match.start():match.end()]
+    head = _MODALITY_HEAD_TOKEN_RE.search(matched_slice)
+    before_head = sub_before + (matched_slice[:head.start()] if head is not None else "")
+    if _EN_NEGATED_PREFIX_RE.search(before_head) or _PT_NEGATED_PREFIX_RE.search(before_head):
+        return True
+
+    tail_raw = folded[match.end():min(len(folded), match.end() + 45)]
+    return bool(_POSTPOSED_NEGATED_SUFFIX_RE.search(tail_raw))
 
 
 def _is_routed_onsite_mention(folded: str, match: re.Match[str]) -> bool:
@@ -846,7 +943,7 @@ def _check_modalidade_inelegivel(
             span=raw_city,
         )
 
-    for text_ft in (prepared.title, prepared.description):
+    for text_ft in (prepared.title, prepared.description, prepared.location_complement):
         foreign_desc_span = _find_literal_match_folded(text_ft, _FOREIGN_DESC_PATTERNS)
         if foreign_desc_span:
             return GateViolation(
@@ -877,22 +974,49 @@ def _check_modalidade_inelegivel(
         else:
             effective_section = "silent"
 
-    def _exclude_false_remote(folded: str, match: re.Match[str]) -> bool:
-        window_start = max(0, match.start() - 40)
-        window_end = min(len(folded), match.end() + 25)
-        window = folded[window_start:window_end]
-        if _HYBRID_TECH_FALSE_POSITIVE_RE.search(window):
+    raw_city_norm = norm(raw_city)
+
+    def _exclude_false_remote(folded: str, match: re.Match[str], original_text: str = "") -> bool:
+        clause_window = _same_clause_window(folded, match.start(), match.end(), back=40, fwd=45)
+        if _HYBRID_TECH_FALSE_POSITIVE_RE.search(clause_window):
             return True
-        if _NEGATED_ONSITE_RE.search(window):
+        if _is_negated_modality_match(folded, match):
             return True
         if _is_routed_onsite_mention(folded, match):
             return True
         matched_text = folded[match.start():match.end()]
+        # Menção explícita à Grande João Pessoa/PB (ou cidade do anúncio já na Grande JP sem conflito não-PB)
+        non_pb_in_clause = _span_mentions_non_pb_location(clause_window)
+        if _span_mentions_local_pb(clause_window, local_cities) and not non_pb_in_clause:
+            return True
+        if raw_city_norm and _span_mentions_local_pb(raw_city_norm, local_cities) and not non_pb_in_clause:
+            return True
         # "residir em ..." só bloqueia se não for Brasil/Paraíba/Grande João Pessoa
         if matched_text.startswith(("residir", "morar", "residencia", "disponibilidade", "apenas")):
             if _span_mentions_local_pb(matched_text, local_cities) or re.search(r"\b(?:brasil|brazil)\b", matched_text):
                 return True
         return False
+
+    def _find_workplace_location_conflict(text_ft: _FoldedText) -> str | None:
+        if not text_ft.original:
+            return None
+        for match in _WORKPLACE_LOCATION_LABEL_RE.finditer(text_ft.folded):
+            raw_loc_folded = _WORKPLACE_SENTENCE_SPLIT_RE.split(match.group("loc"), maxsplit=1)[0]
+            if not raw_loc_folded.strip():
+                continue
+            orig_span = _slice_original(
+                text_ft.original,
+                text_ft.index_map,
+                match.start(),
+                match.start("loc") + len(raw_loc_folded),
+            )
+            if _WORKPLACE_REMOTE_OK_RE.search(raw_loc_folded):
+                continue
+            if _span_mentions_local_pb(raw_loc_folded, local_cities):
+                continue
+            if _span_mentions_non_pb_location(raw_loc_folded, orig_span):
+                return orig_span
+        return None
 
     # 3. Seção secundária Grande João Pessoa/PB: presencial/híbrido na Grande JP é permitido
     if effective_section == "grande_joao_pessoa":
@@ -905,7 +1029,7 @@ def _check_modalidade_inelegivel(
                 and not _span_mentions_local_pb(matched_folded, local_cities)
             )
 
-        for text_ft in (prepared.title, prepared.description):
+        for text_ft in (prepared.title, prepared.description, prepared.location_complement):
             span = _find_literal_match_folded(
                 text_ft,
                 _FALSE_REMOTE_PATTERNS,
@@ -917,9 +1041,26 @@ def _check_modalidade_inelegivel(
                     reason="Descrição exige atuação presencial/híbrida ou residência fora da Grande João Pessoa/PB.",
                     span=span,
                 )
+            workplace_span = _find_workplace_location_conflict(text_ft)
+            if workplace_span:
+                return GateViolation(
+                    rule_id="hc_modalidade_inelegivel",
+                    reason="Vaga aponta localidade de trabalho fixa fora da Grande João Pessoa/PB sem qualificador remoto.",
+                    span=workplace_span,
+                )
         return None
 
-    # 4. Seção primária remoto_br (ou silêncio de metadados): detectar falso remoto no texto
+    # 4. Seção primária remoto_br (ou silêncio de metadados): detectar falso remoto no texto/complemento
+    if effective_section == "remoto_br" and raw_work_model:
+        wm_norm = norm(raw_work_model)
+        if any(tok in wm_norm for tok in _NON_REMOTE_WM_TOKENS):
+            span = f"{raw_work_model} / {raw_city}".strip(" /")
+            return GateViolation(
+                rule_id="hc_modalidade_inelegivel",
+                reason="Metadado de modalidade contradiz política 100% remota.",
+                span=span,
+            )
+
     for text_ft in (prepared.title, prepared.description):
         span = _find_literal_match_folded(text_ft, _FALSE_REMOTE_PATTERNS, exclude_predicate=_exclude_false_remote)
         if span:
@@ -928,15 +1069,25 @@ def _check_modalidade_inelegivel(
                 reason="Vaga anunciada como remota contém exigência presencial, híbrida ou de residência (falso remoto).",
                 span=span,
             )
-
-    if effective_section == "remoto_br" and raw_work_model and not is_remote(job):
-        wm_norm = norm(raw_work_model)
-        if any(tok in wm_norm for tok in ("hibrid", "hybrid", "presencial", "on-site", "onsite", "in-office")):
-            span = f"{raw_work_model} / {raw_city}".strip(" /")
+        workplace_span = _find_workplace_location_conflict(text_ft)
+        if workplace_span:
             return GateViolation(
                 rule_id="hc_modalidade_inelegivel",
-                reason="Metadado de modalidade contradiz política 100% remota.",
-                span=span,
+                reason="Vaga aponta localidade de trabalho fixa fora da Grande João Pessoa/PB sem qualificador remoto.",
+                span=workplace_span,
+            )
+
+    if prepared.location_complement.original:
+        comp_span = _find_literal_match_folded(
+            prepared.location_complement,
+            _COMPLEMENT_MODALITY_PATTERNS,
+            exclude_predicate=_exclude_false_remote,
+        )
+        if comp_span and not _span_mentions_local_pb(prepared.location_complement.folded, local_cities):
+            return GateViolation(
+                rule_id="hc_modalidade_inelegivel",
+                reason="Complemento de localização indica exigência presencial ou híbrida fora da Grande João Pessoa/PB.",
+                span=comp_span,
             )
 
     return None

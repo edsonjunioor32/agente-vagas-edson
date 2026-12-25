@@ -153,8 +153,10 @@ def _make_fetch_result(
     liveness_status: str = "alive",
     liveness_span: str = "",
     error: str = "",
+    location: str | None = None,
+    work_model: str | None = None,
 ) -> dict:
-    return {
+    payload = {
         "status": status,
         "method": method,
         "error": error,
@@ -165,6 +167,11 @@ def _make_fetch_result(
         "is_active": True if liveness_status == "alive" else (False if "dead" in liveness_status else None),
         "liveness_reason": liveness_span,
     }
+    if location is not None:
+        payload["location"] = location
+    if work_model is not None:
+        payload["work_model"] = work_model
+    return payload
 
 
 @dataclass
@@ -2544,6 +2551,597 @@ class PipelineV3E2ETests(unittest.TestCase):
             self.assertIn("defasado", payload_stale["snapshot_freshness"]["warning"])
             resumo_stale = (tmp / "out_stale" / "resumo.md").read_text(encoding="utf-8")
             self.assertIn("ALERTA — Snapshot defasado", resumo_stale)
+
+    def test_hybrid_solfacil_cielo_blocked_by_live_ats_before_gemini_while_jp_hybrid_and_remote_pass(self):
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        sol_url = (
+            "https://solfacil.inhire.app/vagas/f763bf41-9b28-408d-b20e-fe14d96bd95a/"
+            "coordenador-a-de-gestao-de-identidade-e-suporte-tecnico"
+        )
+        cielo_url = (
+            "https://cielo.inhire.app/tecnologia/vagas/2b0e5846-89c9-4d3d-b712-f4fca42d0c00/"
+            "analista-de-tef-senior"
+        )
+        jp_url = "https://empresajp.gupy.io/jobs/78001"
+        rem_url = "https://remoto.gupy.io/jobs/78002"
+
+        sol_summary = (
+            "A Solfácil busca Coordenador(a) de Gestão de Identidade e Suporte Técnico para "
+            "liderar operação de Service Desk N2/N3, autorização, ITIL v3 e gestão de incidentes. "
+        ) * 6  # >= 200 chars e alta cobertura, simulando resumo truncado do Remotar
+        cielo_summary = (
+            "A Cielo busca Analista de TEF Sênior para suporte técnico especializado N2/N3, "
+            "mensageria ISO 8583, APIs REST, homologações e gestão de incidentes. "
+        ) * 6
+
+        records = [
+            {
+                "title": "Coordenador(a) de Gestão de Identidade e Suporte Técnico",
+                "company": "Solfácil",
+                "url": sol_url,
+                "source": "remotar",
+                "work_model": "remote",
+                "city": "São Paulo",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "desc": sol_summary,
+                "skills": "Suporte Técnico N2/N3 · ITIL · Gestão de Incidentes · Liderança",
+            },
+            {
+                "title": "Analista de TEF Sênior",
+                "company": "Cielo",
+                "url": cielo_url,
+                "source": "remotar",
+                "work_model": "remote",
+                "city": "Barueri",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "desc": cielo_summary,
+                "skills": "TEF · ISO 8583 · APIs REST · Gestão de Incidentes",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "HybridJPCo",
+                "url": jp_url,
+                "source": "gupy_mcp",
+                "work_model": "hybrid",
+                "city": "João Pessoa",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "desc": STRONG_REMOTE_DESC.replace("Atuacao 100% remota no Brasil.", "Atuação híbrida 2x/semana em João Pessoa - PB."),
+                "skills": "SQL · Oracle · APIs REST · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "LegitRemoteCo",
+                "url": rem_url,
+                "source": "gupy_mcp",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "desc": STRONG_REMOTE_DESC,
+                "skills": "SQL · Oracle · APIs REST · ITIL",
+            },
+        ]
+        fetch_map = {
+            sol_url: {
+                **_make_fetch_result(sol_summary, method="inhire-api", liveness_status="alive", location="São Paulo, SP, BR"),
+                "work_model": "hybrid",
+                "location_complement": "3x por semana ao lado do metrô Faria Lima",
+            },
+            cielo_url: {
+                **_make_fetch_result(cielo_summary, method="inhire-api", liveness_status="alive", location="Barueri, SP, BR"),
+                "work_model": "hybrid",
+                "location_complement": "",
+            },
+            jp_url: _make_fetch_result(
+                STRONG_REMOTE_DESC.replace("Atuacao 100% remota no Brasil.", "Atuação híbrida 2x/semana em João Pessoa - PB."),
+                liveness_status="alive",
+                location="João Pessoa, PB",
+            ),
+            rem_url: _make_fetch_result(STRONG_REMOTE_DESC, liveness_status="alive", location="Brasil"),
+        }
+
+        client = _FakeGeminiClient({})
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch("enrichment.fetch_job_description", side_effect=lambda u, *a, **kw: dict(fetch_map[u])),
+        ):
+            tmp = Path(tmpdir)
+            payload = pipeline_v2.run_pipeline_v3(
+                snapshot=_make_v4_snapshot(records),
+                profile=profile,
+                output_dir=tmp / "out",
+                now=REF_NOW,
+                max_age_days=7,
+                min_score=70,
+                enable_enrichment=True,
+                enable_semantic=True,
+                semantic_limit=12,
+                gemini_client=client,
+                db_path=tmp / "radar.sqlite3",
+                persist_observations=True,
+            )
+
+            with dedup_store.RadarStore(tmp / "radar.sqlite3") as store:
+                by_co = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT company, decision FROM job_history").fetchall()
+                }
+
+        evaluated = {
+            co
+            for co in ("Solfácil", "Cielo", "HybridJPCo", "LegitRemoteCo")
+            if any(co in str(call.get("input") or "") for call in client.interactions.calls)
+        }
+        self.assertNotIn("Solfácil", evaluated)
+        self.assertNotIn("Cielo", evaluated)
+        self.assertEqual(evaluated, {"HybridJPCo", "LegitRemoteCo"})
+        self.assertEqual({j["company"] for j in payload["jobs"]}, {"HybridJPCo", "LegitRemoteCo"})
+        self.assertEqual(by_co["Solfácil"]["decision"], "gate_rejected")
+        self.assertEqual(by_co["Cielo"]["decision"], "gate_rejected")
+
+        # Caminho B: resumo >=200 chars e alta cobertura (pula Stage 1.5), barrado na verificação ao vivo pré-Gemini
+        future_url = "https://futurevagas.vagas.solides.com.br/vaga/821086"
+        future_extra = {
+            "title": "Coordenador(a) de Suporte N2/N3",
+            "company": "FUTURE TECHNOLOGIES",
+            "url": future_url,
+            "source": "remotar",
+            "work_model": "remote",
+            "city": "Petrópolis",
+            "published_date": "2026-12-06T12:00:00-03:00",
+            "description": STRONG_REMOTE_DESC.replace("Atuacao 100% remota no Brasil como ", ""),
+            "skills": ["SQL", "Oracle", "APIs REST", "ITIL"],
+        }
+        client_b = _FakeGeminiClient({})
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch(
+                "enrichment.fetch_job_description",
+                return_value=_make_fetch_result(
+                    STRONG_REMOTE_DESC.replace("Atuacao 100% remota no Brasil como ", ""),
+                    method="json-ld",
+                    liveness_status="alive",
+                    location="Petrópolis, RJ",
+                    work_model="hybrid",
+                ),
+            ),
+        ):
+            tmp_b = Path(tmpdir)
+            payload_b = pipeline_v2.run_pipeline_v3(
+                snapshot=_make_v4_snapshot([]),
+                extra_jobs=[future_extra],
+                profile=profile,
+                output_dir=tmp_b / "out",
+                now=REF_NOW,
+                max_age_days=7,
+                min_score=70,
+                enable_enrichment=True,
+                enable_semantic=True,
+                semantic_limit=12,
+                gemini_client=client_b,
+                db_path=tmp_b / "radar.sqlite3",
+                persist_observations=True,
+            )
+        self.assertEqual(len(client_b.interactions.calls), 0)
+        self.assertEqual(payload_b["jobs"], [])
+
+        # Caminho C: 20 vagas >=75 + 1 hibrida na faixa 55-69 (reserved_mid_slots) deve ser verificada ao vivo antes do Gemini
+        top_extras = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": f"TopRemote{i:02d}Co",
+                "url": f"https://topremote{i:02d}.gupy.io/jobs/{79000 + i}",
+                "source": "gupy_mcp",
+                "work_model": "remote",
+                "city": "Brasil",
+                "published_date": "2026-12-06T12:00:00-03:00",
+                "description": STRONG_REMOTE_DESC,
+                "skills": ["SQL", "Oracle", "APIs REST", "ITIL"],
+            }
+            for i in range(1, 21)
+        ]
+        mid_hybrid_url = "https://midhibrida.inhire.app/tecnologia/vagas/22222222-2222-2222-2222-222222222222/analista-funcional"
+        mid_hybrid_extra = {
+            "title": "Analista Funcional de Integracoes",
+            "company": "MidHibridaCo",
+            "url": mid_hybrid_url,
+            "source": "remotar",
+            "work_model": "remote",
+            "city": "São Paulo",
+            "published_date": "2026-12-06T12:00:00-03:00",
+            "description": (
+                "Atuacao em operacoes com SQL, Oracle, APIs REST, gestao de incidentes, ITIL e homologacao. "
+            ) * 4,
+            "skills": ["SQL", "Oracle", "APIs REST", "ITIL"],
+        }
+        client_c = _FakeGeminiClient({})
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch(
+                "enrichment.fetch_job_description",
+                side_effect=lambda u, *a, **kw: _make_fetch_result(
+                    mid_hybrid_extra["description"] if u == mid_hybrid_url else STRONG_REMOTE_DESC,
+                    method="inhire-api",
+                    liveness_status="alive",
+                    location="São Paulo, SP, BR" if u == mid_hybrid_url else "Brasil",
+                    work_model="hybrid" if u == mid_hybrid_url else "remote",
+                ),
+            ),
+        ):
+            tmp_c = Path(tmpdir)
+            payload_c = pipeline_v2.run_pipeline_v3(
+                snapshot=_make_v4_snapshot([]),
+                extra_jobs=[*top_extras, mid_hybrid_extra],
+                profile=profile,
+                output_dir=tmp_c / "out",
+                now=REF_NOW,
+                max_age_days=7,
+                min_score=70,
+                enable_enrichment=True,
+                enable_semantic=True,
+                semantic_limit=20,
+                semantic_reserved_mid_slots=2,
+                gemini_client=client_c,
+                db_path=tmp_c / "radar.sqlite3",
+                persist_observations=True,
+            )
+        self.assertFalse(
+            any("MidHibridaCo" in str(c.get("input") or "") for c in client_c.interactions.calls),
+            "Vaga hibrida na faixa 55-69 com reserved_mid_slots nao pode chegar ao Gemini sem verificacao ao vivo",
+        )
+        self.assertNotIn("MidHibridaCo", {j["company"] for j in payload_c["jobs"]})
+
+    def test_live_check_covers_deliverables_beyond_20_up_to_100_and_exposes_unverified_visibly(self):
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        long_remote_summary = STRONG_REMOTE_DESC
+        if len(long_remote_summary) < 1850:
+            long_remote_summary = long_remote_summary + (" Rotina N2/N3 documentada." * 80)
+
+        top_24 = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": f"Deliver{i:02d}Co",
+                "url": f"https://deliver{i:02d}.gupy.io/jobs/{85000 + i}",
+                "source": "gupy_mcp",
+                "work_model": "remote",
+                "city": "Brasil",
+                "published_date": "2026-12-06T12:00:00-03:00",
+                "description": long_remote_summary,
+                "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+            }
+            for i in range(1, 25)
+        ]
+        # 25a vaga >=70 fora de top max(semantic_limit=12, 20), pulando Stage 1.5 (enrich_limit=0 / snapshot rico),
+        # que na pagina live do ATS revela modalidade hibrida em Barueri/SP.
+        hidden_25_url = "https://hidden25.inhire.app/tecnologia/vagas/33333333-3333-3333-3333-333333333333/analista-suporte"
+        hidden_25 = {
+            "title": "Analista de Suporte N2 - Cartoes",
+            "company": "Hidden25HybridCo",
+            "url": hidden_25_url,
+            "source": "remotar",
+            "work_model": "remote",
+            "city": "Brasil",
+            "published_date": "2026-12-06T10:00:00-03:00",
+            "description": long_remote_summary,
+            "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+        }
+        fetch_calls: list[str] = []
+
+        def _fetch_top25(url, timeout=10, max_bytes=2500000):
+            fetch_calls.append(url)
+            if url == hidden_25_url:
+                return {
+                    **_make_fetch_result(
+                        long_remote_summary,
+                        method="inhire-api",
+                        liveness_status="alive",
+                        location="Barueri, SP, BR",
+                    ),
+                    "work_model": "hybrid",
+                }
+            return _make_fetch_result(long_remote_summary, liveness_status="alive", location="Brasil")
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch("enrichment.fetch_job_description", side_effect=_fetch_top25),
+        ):
+            tmp = Path(tmpdir)
+            payload = pipeline_v2.run_pipeline_v3(
+                snapshot=_make_v4_snapshot([]),
+                extra_jobs=[*top_24, hidden_25],
+                profile=profile,
+                output_dir=tmp / "out",
+                now=REF_NOW,
+                max_age_days=7,
+                min_score=70,
+                max_jobs=100,
+                enrich_limit=0,
+                enable_enrichment=True,
+                enable_semantic=True,
+                semantic_limit=12,
+                gemini_client=_FakeGeminiClient({}),
+                db_path=tmp / "radar_25.sqlite3",
+                persist_observations=True,
+            )
+
+        self.assertIn(hidden_25_url, fetch_calls)
+        self.assertNotIn("Hidden25HybridCo", {j["company"] for j in payload["jobs"]})
+        self.assertEqual(len(payload["jobs"]), 24)
+
+        # Falha na checagem ao vivo (HTTP 403) nao entrega silenciosamente: expoe em unverified_live_jobs + resumo.md + DB
+        ok_url = "https://liveok.gupy.io/jobs/86001"
+        fail_url = "https://livefail.gupy.io/jobs/86002"
+        live_extras = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "LiveOkCo",
+                "url": ok_url,
+                "source": "gupy_mcp",
+                "work_model": "remote",
+                "city": "Brasil",
+                "published_date": "2026-12-06T12:00:00-03:00",
+                "description": long_remote_summary,
+                "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "LiveFail403Co",
+                "url": fail_url,
+                "source": "remotar",
+                "work_model": "remote",
+                "city": "Brasil",
+                "published_date": "2026-12-06T11:50:00-03:00",
+                "description": long_remote_summary,
+                "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+            },
+        ]
+        fail_mode = {"fail": True}
+
+        def _fetch_fail_then_recover(url, timeout=10, max_bytes=2500000):
+            if url == fail_url and fail_mode["fail"]:
+                return _make_fetch_result(
+                    "",
+                    status="error",
+                    method="http-html",
+                    error="HTTPError: HTTP 403 Forbidden",
+                    http_status=403,
+                    liveness_status="unknown",
+                    liveness_span="",
+                )
+            return _make_fetch_result(long_remote_summary, liveness_status="alive", location="Brasil")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_f = Path(tmpdir)
+            db_fail = tmp_f / "radar_fail.sqlite3"
+            with mock.patch("enrichment.fetch_job_description", side_effect=_fetch_fail_then_recover):
+                out_dir_1 = tmp_f / "out1"
+                p1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([]),
+                    extra_jobs=live_extras,
+                    profile=profile,
+                    output_dir=out_dir_1,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=False,
+                    db_path=db_fail,
+                    persist_observations=True,
+                )
+
+            self.assertEqual([j["company"] for j in p1["jobs"]], ["LiveOkCo"])
+            unverified = p1.get("unverified_live_jobs") or []
+            self.assertEqual([j["company"] for j in unverified], ["LiveFail403Co"])
+            self.assertEqual(unverified[0]["http_status"], 403)
+            resumo_txt = (out_dir_1 / "resumo.md").read_text(encoding="utf-8")
+            self.assertIn("LiveFail403Co", resumo_txt)
+            self.assertIn("indeterminada", resumo_txt.lower())
+            with dedup_store.RadarStore(db_fail) as store:
+                row = store.conn.execute(
+                    "SELECT decision, liveness_status FROM job_history WHERE company = 'LiveFail403Co'"
+                ).fetchone()
+                self.assertEqual(dict(row)["decision"], "liveness_unverified")
+
+            # Na rodada seguinte, com URL respondendo 200/alive, LiveFail403Co reentra e passa
+            fail_mode["fail"] = False
+            with mock.patch("enrichment.fetch_job_description", side_effect=_fetch_fail_then_recover):
+                p2 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([]),
+                    extra_jobs=live_extras,
+                    profile=profile,
+                    output_dir=tmp_f / "out2",
+                    now=REF_NOW + timedelta(hours=2),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=False,
+                    db_path=db_fail,
+                    persist_observations=True,
+                )
+            self.assertEqual([j["company"] for j in p2["jobs"]], ["LiveFail403Co"])
+
+    def test_cached_job_timeout_is_retained_visibly_while_cached_alive_delivers_and_reentry_bounds(self):
+        import sqlite3
+
+        profile = profile_loader.load_profile(explicit_path=EXAMPLE_PROFILE_PATH)
+        long_remote_summary = STRONG_REMOTE_DESC
+        if len(long_remote_summary) < 1850:
+            long_remote_summary = long_remote_summary + (" Rotina N2/N3 documentada." * 80)
+
+        cached_timeout_url = "https://cachedtimeout.gupy.io/jobs/87001"
+        cached_ok_url = "https://cachedok.gupy.io/jobs/87002"
+        new_timeout_url = "https://newtimeout.gupy.io/jobs/87003"
+
+        records = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "CachedTimeoutCo",
+                "url": cached_timeout_url,
+                "source": "gupy_mcp",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T12:00:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "CachedAliveCo",
+                "url": cached_ok_url,
+                "source": "gupy_mcp",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T11:55:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "NewTimeoutCo",
+                "url": new_timeout_url,
+                "source": "remotar",
+                "work_model": "remote",
+                "city": "Brasil",
+                "pub": "2026-12-06T11:50:00-03:00",
+                "skills": "SQL · Oracle · APIs REST · Splunk · ITIL",
+            },
+        ]
+        new_timeout_extra = {
+            "title": "Analista de Suporte N2 - Cartoes",
+            "company": "NewTimeoutCo",
+            "url": new_timeout_url,
+            "source": "remotar",
+            "work_model": "remote",
+            "city": "Brasil",
+            "published_date": "2026-12-06T11:50:00-03:00",
+            "description": long_remote_summary,
+            "skills": ["SQL", "Oracle", "APIs REST", "Splunk", "ITIL"],
+        }
+
+        mode = {"cached_timeout_fails": True}
+
+        def _fetch(url, timeout=10, max_bytes=2500000):
+            if url == cached_timeout_url and mode["cached_timeout_fails"]:
+                raise TimeoutError("Read timed out")
+            if url == new_timeout_url:
+                raise TimeoutError("Read timed out")
+            return _make_fetch_result(long_remote_summary, liveness_status="alive", location="Brasil")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            desc_db = tmp / "desc.sqlite3"
+            radar_db = tmp / "radar.sqlite3"
+            conn = sqlite3.connect(str(desc_db))
+            try:
+                conn.executescript(
+                    """
+                    CREATE TABLE job_descriptions (
+                        job_uid TEXT PRIMARY KEY, source TEXT NOT NULL, native_id TEXT NOT NULL DEFAULT '',
+                        title TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '',
+                        url TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                        description_sha256 TEXT NOT NULL DEFAULT '', content_kind TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'fetched', http_status INTEGER DEFAULT 200,
+                        error TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 1,
+                        first_seen_at TEXT NOT NULL DEFAULT '', last_seen_at TEXT NOT NULL DEFAULT '',
+                        checked_at TEXT NOT NULL DEFAULT '', fetched_at TEXT NOT NULL DEFAULT '',
+                        next_attempt_at TEXT NOT NULL DEFAULT '', parser_version TEXT NOT NULL DEFAULT '1'
+                    );
+                    CREATE VIRTUAL TABLE job_descriptions_fts USING fts5(
+                        job_uid UNINDEXED, source, title, company, description, url UNINDEXED
+                    );
+                    """
+                )
+                for uid, comp, u in (
+                    ("gupy:87001", "CachedTimeoutCo", cached_timeout_url),
+                    ("gupy:87002", "CachedAliveCo", cached_ok_url),
+                ):
+                    conn.execute(
+                        "INSERT INTO job_descriptions (job_uid, source, native_id, title, company, url, description, status) "
+                        "VALUES (?, 'gupy', ?, 'Analista de Suporte N2 - Cartoes', ?, ?, ?, 'fetched')",
+                        (uid, uid.split(":")[1], comp, u, long_remote_summary),
+                    )
+                conn.commit()
+            finally:
+                conn.close()
+
+            with mock.patch("enrichment.fetch_job_description", side_effect=_fetch):
+                out1 = tmp / "out1"
+                p1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot(records[:2]),
+                    extra_jobs=[new_timeout_extra],
+                    profile=profile,
+                    output_dir=out1,
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=False,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            self.assertEqual([j["company"] for j in p1["jobs"]], ["CachedAliveCo"])
+            held_cos = {j["company"] for j in (p1.get("unverified_live_jobs") or [])}
+            self.assertEqual(held_cos, {"CachedTimeoutCo", "NewTimeoutCo"})
+            resumo_1 = (out1 / "resumo.md").read_text(encoding="utf-8")
+            self.assertIn("CachedTimeoutCo", resumo_1)
+            self.assertIn("NewTimeoutCo", resumo_1)
+            with dedup_store.RadarStore(radar_db) as store:
+                decs = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute("SELECT company, decision, reentry_attempts FROM job_history").fetchall()
+                }
+            self.assertEqual(decs["CachedAliveCo"]["decision"], "recommended")
+            self.assertEqual(decs["CachedTimeoutCo"]["decision"], "liveness_unverified")
+            self.assertEqual(decs["NewTimeoutCo"]["decision"], "liveness_unverified")
+
+            # Reentradas com timeout repetido respeitam o teto MAX_AWAITING_AI_ATTEMPTS=3 e nunca entregam sem fetch vivo
+            for h in (2, 4, 6, 8):
+                with mock.patch("enrichment.fetch_job_description", side_effect=_fetch):
+                    p_retry = pipeline_v2.run_pipeline_v3(
+                        snapshot=_make_v4_snapshot(records[:2]),
+                        extra_jobs=[new_timeout_extra],
+                        profile=profile,
+                        output_dir=tmp / f"out_{h}",
+                        now=REF_NOW + timedelta(hours=h),
+                        max_age_days=7,
+                        min_score=70,
+                        enable_enrichment=True,
+                        enable_semantic=False,
+                        db_path=radar_db,
+                        descriptions_db=desc_db,
+                        persist_observations=True,
+                    )
+                self.assertEqual(p_retry["jobs"], [])
+
+            with dedup_store.RadarStore(radar_db) as store:
+                row_ct = store.conn.execute(
+                    "SELECT reentry_attempts, decision FROM job_history WHERE company = 'CachedTimeoutCo'"
+                ).fetchone()
+                self.assertEqual(row_ct["decision"], "liveness_unverified")
+                self.assertEqual(row_ct["reentry_attempts"], dedup_store.MAX_AWAITING_AI_ATTEMPTS)
+
+            # Cenario extra: reentrada antes do teto quando o ATS volta a responder 200/alive -> entrega normalmente
+            mode["cached_timeout_fails"] = False
+            with dedup_store.RadarStore(radar_db) as store:
+                store.conn.execute(
+                    "UPDATE job_history SET reentry_attempts = 1 WHERE company = 'CachedTimeoutCo'"
+                )
+                store.conn.commit()
+            with mock.patch("enrichment.fetch_job_description", side_effect=_fetch):
+                p_rec = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot(records[:2]),
+                    extra_jobs=[],
+                    profile=profile,
+                    output_dir=tmp / "out_rec",
+                    now=REF_NOW + timedelta(hours=10),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=False,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+            self.assertEqual([j["company"] for j in p_rec["jobs"]], ["CachedTimeoutCo"])
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import inspect
+import io
 import json
 import os
 import secrets
@@ -40,6 +41,7 @@ SCHEMA_VERSION = "3.0"
 DEFAULT_MAX_AGE_DAYS = 7
 DEFAULT_MIN_SCORE = 70
 DEFAULT_MAX_JOBS = 100
+MAX_LIVENESS_FINALISTS_LIMIT = 100
 DEFAULT_ENRICH_LIMIT = 40
 DEFAULT_ENRICH_SECOND_LIMIT = 60
 DEFAULT_ENRICH_WORKERS = 6
@@ -221,6 +223,107 @@ def _accumulate_liveness_stats(
         total[key] = int(total.get(key) or 0) + int(delta.get(key) or 0)
 
 
+def _is_finalist_liveness_candidate(
+    job: dict[str, Any],
+    *,
+    min_score: int = 70,
+    semantic_min_det_score: int = 55,
+    enable_semantic: bool = True,
+    throttled_ids: set[int] | None = None,
+) -> bool:
+    if not isinstance(job, dict) or not job.get("url"):
+        return False
+    if throttled_ids and id(job) in throttled_ids:
+        return False
+    score_val = int(job.get("score") or 0)
+    liveness = str(job.get("liveness_status") or "unknown").strip().lower()
+    if liveness == "cached":
+        return score_val >= min_score or bool(enable_semantic and score_val >= semantic_min_det_score)
+    if int(job.get("enrichment_attempts") or 0) != 0 or liveness not in {"unknown", ""}:
+        return False
+    if score_val >= min_score:
+        return True
+    return bool(enable_semantic and score_val >= semantic_min_det_score)
+
+
+def _metadata_signature(job: dict[str, Any]) -> tuple[str, str, str]:
+    return (
+        str(job.get("work_model") or "").strip(),
+        str(job.get("city") or "").strip(),
+        str(job.get("location_complement") or "").strip(),
+    )
+
+
+def _reclassify_after_metadata_update(
+    job: dict[str, Any],
+    local_cities: tuple[str, ...],
+) -> None:
+    new_sec = pipeline.classify_section(job, local_cities=local_cities)
+    job["section"] = new_sec
+
+
+def is_verified_live_job(job: dict[str, Any]) -> bool:
+    return str(job.get("liveness_status") or "").strip().lower() == "alive"
+
+
+def _select_liveness_targets_batch(
+    liveness_candidates: list[dict[str, Any]],
+    *,
+    finalist_liveness_limit: int,
+    enable_semantic: bool,
+    semantic_limit: int,
+    semantic_min_det_score: int,
+    min_score: int,
+    reserved_mid_slots: int | None,
+) -> list[dict[str, Any]]:
+    if finalist_liveness_limit <= 0 or not liveness_candidates:
+        return []
+    deliverable_floor = min(int(min_score), int(scoring_v3.DEFAULT_MIN_SCORE))
+    mid_quota = 0
+    mid_band: list[dict[str, Any]] = []
+    primary_band: list[dict[str, Any]] = [
+        job for job in liveness_candidates if int(job.get("score") or 0) >= deliverable_floor
+    ]
+    if enable_semantic and semantic_limit > 0:
+        mid_floor = max(semantic_min_det_score, semantic_evaluator.RESERVED_MID_BAND_MIN_SCORE)
+        mid_max = min(semantic_evaluator.RESERVED_MID_BAND_MAX_SCORE, max(mid_floor, deliverable_floor - 1))
+        mid_band = sorted(
+            [
+                job
+                for job in liveness_candidates
+                if mid_floor <= int(job.get("score") or 0) <= mid_max
+            ],
+            key=_sort_key_job,
+            reverse=True,
+        )
+        if primary_band and mid_band:
+            mid_quota = min(
+                len(mid_band),
+                semantic_evaluator._resolve_reserved_mid_slots(semantic_limit, reserved_mid_slots),
+            )
+    elif not primary_band:
+        # Apenas quando enable_semantic=False e não há primários >= deliverable_floor
+        primary_band = [
+            job for job in liveness_candidates if int(job.get("score") or 0) >= semantic_min_det_score
+        ] or list(liveness_candidates)
+
+    selected = _select_enrichment_batch(primary_band, finalist_liveness_limit)
+    selected_ids = {id(job) for job in selected}
+    for job in mid_band[:mid_quota]:
+        if id(job) not in selected_ids:
+            selected.append(job)
+            selected_ids.add(id(job))
+
+    if enable_semantic and semantic_limit > 0 and len(selected) < semantic_limit:
+        mid_needed = min(finalist_liveness_limit, semantic_limit) - len(selected)
+        if mid_needed > 0:
+            leftover = [
+                job for job in [*primary_band, *mid_band[mid_quota:]] if id(job) not in selected_ids
+            ]
+            selected.extend(_select_enrichment_batch(leftover, mid_needed))
+    return selected
+
+
 def _select_replenish_cached_finalists(
     gate_passed: list[dict[str, Any]],
     checked_ids: set[int],
@@ -228,27 +331,29 @@ def _select_replenish_cached_finalists(
     semantic_window: int,
     finalist_liveness_limit: int,
     replenish_limit: int,
+    candidate_predicate=None,
 ) -> list[dict[str, Any]]:
     if replenish_limit <= 0 or not gate_passed:
         return []
     local_pb_quota = max(2, min(10, finalist_liveness_limit // 4))
     urgent: list[dict[str, Any]] = []
     seen_urgent: set[int] = set()
+    pred = candidate_predicate or _is_finalist_liveness_candidate
 
-    def _add_if_unchecked_cached(job: dict[str, Any]) -> None:
+    def _add_if_unchecked_target(job: dict[str, Any]) -> None:
         jid = id(job)
         if jid in seen_urgent or jid in checked_ids:
             return
-        if job.get("liveness_status") == "cached" and job.get("url"):
+        if pred(job):
             seen_urgent.add(jid)
             urgent.append(job)
 
     for job in gate_passed[:semantic_window]:
-        _add_if_unchecked_cached(job)
+        _add_if_unchecked_target(job)
 
     local_jobs = [job for job in gate_passed if job.get("section") == "grande_joao_pessoa"]
     for job in local_jobs[:local_pb_quota]:
-        _add_if_unchecked_cached(job)
+        _add_if_unchecked_target(job)
 
     if not urgent:
         return []
@@ -450,18 +555,33 @@ def write_outputs(
     description_cache_stats: dict[str, Any] | None = None,
     snapshot_freshness: dict[str, Any] | None = None,
     elapsed_seconds: float | None = None,
+    require_live_verification: bool = False,
 ) -> dict[str, Any]:
     out_dir = _resolve_output_dir(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    filtered = [
+    eligible_high = [
         _normalize_output_job(job)
         for job in jobs
         if int(job.get("score") or 0) >= min_score
         and not semantic_evaluator.is_unverified_api_fallback(job)
     ]
-    filtered.sort(key=_sort_key_job, reverse=True)
-    filtered = filtered[:max_jobs]
+    eligible_high.sort(key=_sort_key_job, reverse=True)
+    if require_live_verification:
+        live_gate_floor = max(int(min_score), int(scoring_v3.DEFAULT_MIN_SCORE))
+        filtered = [
+            job
+            for job in eligible_high
+            if int(job.get("score") or 0) < live_gate_floor or is_verified_live_job(job)
+        ][:max_jobs]
+        unverified_live_jobs = [
+            job
+            for job in eligible_high
+            if int(job.get("score") or 0) >= live_gate_floor and not is_verified_live_job(job)
+        ]
+    else:
+        filtered = eligible_high[:max_jobs]
+        unverified_live_jobs = []
 
     remoto_jobs = [job for job in filtered if job.get("section") == "remoto_br"]
     local_jobs = [job for job in filtered if job.get("section") == "grande_joao_pessoa"]
@@ -490,6 +610,8 @@ def write_outputs(
         "enrichment": enrichment_stats,
         "hard_gate": resolved_hard_gate,
         "jobs": filtered,
+        "unverified_live_count": len(unverified_live_jobs),
+        "unverified_live_jobs": unverified_live_jobs,
     }
     if rounded_elapsed is not None:
         payload["elapsed_seconds"] = rounded_elapsed
@@ -505,16 +627,17 @@ def write_outputs(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
     )
 
-    with (out_dir / "vagas_ranqueadas.csv").open("w", encoding="utf-8-sig", newline="") as fp:
-        writer = csv.DictWriter(fp, fieldnames=CSV_COLUMNS, extrasaction="ignore", lineterminator="\n")
-        writer.writeheader()
-        for job in filtered:
-            row = dict(job)
-            row["matched_evidence"] = " | ".join(str(x) for x in (job.get("matched_evidence") or []))
-            row["gaps"] = " | ".join(str(x) for x in (job.get("gaps") or []))
-            row["reasons"] = " | ".join(str(x) for x in (job.get("reasons") or []))
-            safe_row = {col: _csv_safe(row.get(col, "")) for col in CSV_COLUMNS}
-            writer.writerow(safe_row)
+    csv_buf = io.StringIO()
+    writer = csv.DictWriter(csv_buf, fieldnames=CSV_COLUMNS, extrasaction="ignore", lineterminator="\n")
+    writer.writeheader()
+    for job in filtered:
+        row = dict(job)
+        row["matched_evidence"] = " | ".join(str(x) for x in (job.get("matched_evidence") or []))
+        row["gaps"] = " | ".join(str(x) for x in (job.get("gaps") or []))
+        row["reasons"] = " | ".join(str(x) for x in (job.get("reasons") or []))
+        safe_row = {col: _csv_safe(row.get(col, "")) for col in CSV_COLUMNS}
+        writer.writerow(safe_row)
+    _atomic_write_text(out_dir / "vagas_ranqueadas.csv", "\ufeff" + csv_buf.getvalue())
 
     methods = ", ".join(
         f"{k}: {v}" for k, v in sorted((enrichment_stats.get("methods") or {}).items())
@@ -584,7 +707,29 @@ def write_outputs(
     else:
         lines.extend(["Nenhuma vaga elegível na Grande João Pessoa/PB atingiu o piso conservador nesta janela.", ""])
 
-    (out_dir / "resumo.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    if unverified_live_jobs:
+        live_floor_label = max(int(min_score), int(scoring_v3.DEFAULT_MIN_SCORE))
+        lines.extend([
+            f"## Seção 3 — Checagem ao vivo indeterminada (>= {live_floor_label}%, não entregues)",
+            "",
+            (
+                f"Foram retidas **{len(unverified_live_jobs)}** vaga(s) >= {live_floor_label}% cujo status/modalidade ao vivo "
+                "não pôde ser confirmado nesta execução (sem entrega silenciosa no ranking principal)."
+            ),
+            "",
+        ])
+        for idx, job in enumerate(unverified_live_jobs[:30], 1):
+            http_info = f"HTTP {job.get('http_status')}" if job.get("http_status") is not None else "sem HTTP"
+            raw_reason = job.get("enrichment_error") or job.get("liveness_reason") or job.get("liveness_status") or "indeterminada"
+            reason = " ".join(str(raw_reason).split())
+            lines.extend([
+                f"### {idx}. {job.get('title') or ''} — {job.get('company') or ''} ({job.get('score') or 0}%)",
+                f"- Checagem ao vivo: **indeterminada** (`{job.get('liveness_status') or 'unknown'}` · {http_info} · {reason})",
+                f"- Link: {job.get('url') or ''}",
+                "",
+            ])
+
+    _atomic_write_text(out_dir / "resumo.md", "\n".join(lines))
     cache_suffix = (
         f"; description_cache hydrated={description_cache_stats.get('hydrated', 0)}, "
         f"rescued={description_cache_stats.get('rescued_total', 0)}, "
@@ -1058,7 +1203,8 @@ def run_pipeline_v3(
                     cand.setdefault("enrichment_status", "enriched")
                     cand.setdefault("enrichment_method", "local-db")
                     cand.setdefault("enrichment_error", "")
-                    cand.setdefault("liveness_status", "cached")
+                    # Reentrada de rodada anterior deve sempre revalidar liveness ao vivo neste ciclo
+                    cand["liveness_status"] = "cached"
                     cand.setdefault("liveness_span", "")
                     cand.setdefault("is_repost", False)
                     cand["description_length"] = len(str(cand.get("description") or ""))
@@ -1070,6 +1216,7 @@ def run_pipeline_v3(
         # Enriquecimento seletivo com cota justa para Grande Joao Pessoa/PB
         # Vagas que ja falham no Hard Gate por titulo/metadados nao desperdicam cota HTTP,
         # mas continuam sendo avaliadas e contabilizadas no Estagio 2 abaixo.
+        throttled_pending_ai_ids: set[int] = set()
         if enable_enrichment and resolved_enrich_limit > 0 and deduped:
             enrichable = [
                 job
@@ -1091,9 +1238,10 @@ def run_pipeline_v3(
             ]
             ai_slots = resolved_semantic_limit if resolved_enable_semantic else 0
             kept_ids = {id(job) for job in _select_enrichment_batch(pending_with_desc, ai_slots)}
-            dropped_ids = {id(job) for job in pending_with_desc} - kept_ids
-            enrichable = [job for job in enrichable if id(job) not in dropped_ids]
+            throttled_pending_ai_ids = {id(job) for job in pending_with_desc} - kept_ids
+            enrichable = [job for job in enrichable if id(job) not in throttled_pending_ai_ids]
 
+            pre_enrich_meta = {id(job): _metadata_signature(job) for job in enrichable}
             batch_1 = _select_enrichment_batch(enrichable, resolved_enrich_limit)
             if batch_1:
                 enrichment.enrich_jobs(
@@ -1120,6 +1268,10 @@ def run_pipeline_v3(
                         max_attempts=2,
                         profile=resolved_profile,
                     )
+
+            for job in enrichable:
+                if pre_enrich_meta.get(id(job)) != _metadata_signature(job):
+                    _reclassify_after_metadata_update(job, local_cities)
 
         enrichment_stats = enrichment.summarize_enrichment(deduped)
 
@@ -1166,8 +1318,23 @@ def run_pipeline_v3(
         hard_gate_stats = hard_gate.summarize_hard_gate(gate_results)
         gate_passed.sort(key=_sort_key_job, reverse=True)
 
-        if enable_enrichment and resolved_descriptions_db and gate_passed:
-            finalist_liveness_limit = max(resolved_semantic_limit, 20)
+        semantic_min_det_score = max(0, resolved_min_score - semantic_evaluator.MAX_SCORE_LIFT)
+
+        def _is_liveness_target(job: dict[str, Any]) -> bool:
+            return _is_finalist_liveness_candidate(
+                job,
+                min_score=resolved_min_score,
+                semantic_min_det_score=semantic_min_det_score,
+                enable_semantic=bool(resolved_enable_semantic and resolved_semantic_limit > 0),
+                throttled_ids=throttled_pending_ai_ids,
+            )
+
+        has_liveness_targets = any(_is_liveness_target(job) for job in gate_passed)
+        if enable_enrichment and gate_passed and (resolved_descriptions_db or has_liveness_targets):
+            finalist_liveness_limit = max(
+                resolved_semantic_limit,
+                min(resolved_max_jobs, MAX_LIVENESS_FINALISTS_LIMIT),
+            )
             semantic_window = (
                 resolved_semantic_limit if resolved_semantic_limit > 0 else finalist_liveness_limit
             )
@@ -1177,6 +1344,7 @@ def run_pipeline_v3(
                 "dead_404": 0,
                 "dead_soft_404": 0,
                 "unchanged_cached": 0,
+                "unverified_held": 0,
             }
             checked_ids: set[int] = set()
             any_recheck_needed = False
@@ -1189,17 +1357,26 @@ def run_pipeline_v3(
                     id(job): len(str(job.get("description") or ""))
                     for job in batch
                 }
+                prev_meta = {
+                    id(job): _metadata_signature(job)
+                    for job in batch
+                }
                 for job in batch:
                     checked_ids.add(id(job))
 
+                verify_kwargs: dict[str, Any] = {
+                    "score_fn": None,
+                    "limit": len(batch),
+                    "workers": resolved_enrich_workers,
+                    "timeout": resolved_enrich_timeout,
+                    "max_bytes": resolved_max_html_bytes,
+                    "profile": resolved_profile,
+                }
+                if _supports_kwarg(enrichment.verify_cached_finalists_liveness, "include_unverified"):
+                    verify_kwargs["include_unverified"] = True
                 pass_stats = enrichment.verify_cached_finalists_liveness(
                     batch,
-                    score_fn=None,
-                    limit=len(batch),
-                    workers=resolved_enrich_workers,
-                    timeout=resolved_enrich_timeout,
-                    max_bytes=resolved_max_html_bytes,
-                    profile=resolved_profile,
+                    **verify_kwargs,
                 )
                 _accumulate_liveness_stats(liveness_check_stats, pass_stats)
 
@@ -1211,7 +1388,13 @@ def run_pipeline_v3(
                         id(job) in prev_desc_lens
                         and len(str(job.get("description") or "")) > prev_desc_lens[id(job)]
                     )
-                    if is_dead or desc_grew:
+                    meta_changed = (
+                        id(job) in prev_meta
+                        and prev_meta[id(job)] != _metadata_signature(job)
+                    )
+                    if meta_changed:
+                        _reclassify_after_metadata_update(job, local_cities)
+                    if is_dead or desc_grew or meta_changed:
                         any_recheck_needed = True
                         re_gate = hard_gate.evaluate_hard_gate(
                             job,
@@ -1244,7 +1427,7 @@ def run_pipeline_v3(
                                 )
                             dropped_in_pass += 1
                             continue
-                        if desc_grew:
+                        if desc_grew or meta_changed:
                             scoring_v3.score_deterministic_v3(job, resolved_profile)
                     surviving_finalists.append(job)
 
@@ -1252,32 +1435,74 @@ def run_pipeline_v3(
                 gate_passed.sort(key=_sort_key_job, reverse=True)
                 return dropped_in_pass
 
-            cached_candidates = [
+            liveness_candidates = [
                 job
                 for job in gate_passed
-                if job.get("liveness_status") == "cached" and job.get("url")
+                if _is_liveness_target(job)
             ]
-            pass1_batch = _select_enrichment_batch(cached_candidates, finalist_liveness_limit)
+            pass1_batch = _select_liveness_targets_batch(
+                liveness_candidates,
+                finalist_liveness_limit=finalist_liveness_limit,
+                enable_semantic=bool(resolved_enable_semantic),
+                semantic_limit=resolved_semantic_limit,
+                semantic_min_det_score=semantic_min_det_score,
+                min_score=resolved_min_score,
+                reserved_mid_slots=semantic_reserved_mid_slots,
+            )
             dropped_pass1 = _execute_liveness_pass(pass1_batch)
 
-            if dropped_pass1 > 0 and gate_passed:
-                replenish_limit = min(dropped_pass1 + 4, finalist_liveness_limit)
-                pass2_batch = _select_replenish_cached_finalists(
-                    gate_passed,
-                    checked_ids,
-                    semantic_window=semantic_window,
-                    finalist_liveness_limit=finalist_liveness_limit,
-                    replenish_limit=replenish_limit,
+            for _replenish_round in range(2):
+                if dropped_pass1 <= 0 or not gate_passed:
+                    break
+                remaining_liveness_cap = finalist_liveness_limit - sum(
+                    1 for job in gate_passed if id(job) in checked_ids
                 )
-                if pass2_batch:
-                    _execute_liveness_pass(pass2_batch)
+                if remaining_liveness_cap <= 0:
+                    break
+                unchecked_targets = [
+                    job
+                    for job in gate_passed
+                    if id(job) not in checked_ids and _is_liveness_target(job)
+                ]
+                pass2_batch = _select_liveness_targets_batch(
+                    unchecked_targets,
+                    finalist_liveness_limit=remaining_liveness_cap,
+                    enable_semantic=bool(resolved_enable_semantic),
+                    semantic_limit=max(0, semantic_window - sum(1 for job in gate_passed if id(job) in checked_ids)),
+                    semantic_min_det_score=semantic_min_det_score,
+                    min_score=resolved_min_score,
+                    reserved_mid_slots=semantic_reserved_mid_slots,
+                )
+                if not pass2_batch:
+                    break
+                dropped_pass1 = _execute_liveness_pass(pass2_batch)
 
             if any_recheck_needed:
                 hard_gate_stats = hard_gate.summarize_hard_gate(gate_results)
             enrichment_stats = enrichment.summarize_enrichment(deduped)
 
         # Estagio 3: Avaliador semantico multi-CV (google-genai) + verify_cv_facts + fallback seguro
-        semantic_min_det_score = max(0, resolved_min_score - semantic_evaluator.MAX_SCORE_LIFT)
+        require_live_verification = bool(enable_enrichment)
+        live_gate_floor = max(resolved_min_score, scoring_v3.DEFAULT_MIN_SCORE)
+        if require_live_verification:
+            # Somente vagas >= 70 sem checagem ao vivo ficam retidas antes do Gemini;
+            # faixa 55-69 continua entrando no avaliador para receber o marcador awaiting_ai quando aplicavel.
+            semantic_candidates = [
+                job
+                for job in gate_passed
+                if int(job.get("score") or 0) < live_gate_floor or is_verified_live_job(job)
+            ]
+            unverified_live_pool = [
+                job
+                for job in gate_passed
+                if int(job.get("score") or 0) >= live_gate_floor and not is_verified_live_job(job)
+            ]
+            if liveness_check_stats is not None:
+                liveness_check_stats["unverified_held"] = len(unverified_live_pool)
+        else:
+            semantic_candidates = list(gate_passed)
+            unverified_live_pool = []
+
         semantic_kwargs: dict[str, Any] = {
             "limit": resolved_semantic_limit,
             "model": gemini_model,
@@ -1293,11 +1518,13 @@ def run_pipeline_v3(
             and _supports_kwarg(semantic_evaluator.evaluate_finalists_gemini, "reserved_mid_slots")
         ):
             semantic_kwargs["reserved_mid_slots"] = semantic_reserved_mid_slots
-        evaluated_jobs = semantic_evaluator.evaluate_finalists_gemini(
-            gate_passed,
+        evaluated_verified = semantic_evaluator.evaluate_finalists_gemini(
+            semantic_candidates,
             resolved_profile,
             **semantic_kwargs,
         )
+        evaluated_jobs = [*evaluated_verified, *unverified_live_pool]
+        evaluated_jobs.sort(key=_sort_key_job, reverse=True)
 
         # Persistencia opcional no RadarStore local (gitignored)
         if active_store is not None and active_store.enabled and persist_observations:
@@ -1305,6 +1532,8 @@ def run_pipeline_v3(
                 score_val = int(job.get("score") or 0)
                 if resolved_enable_semantic and semantic_evaluator.is_unverified_api_fallback(job):
                     decision = "semantic_api_fallback"
+                elif require_live_verification and not is_verified_live_job(job) and score_val >= live_gate_floor:
+                    decision = "liveness_unverified"
                 elif (
                     semantic_evaluator.is_pending_ai_evaluation(job)
                     and semantic_min_det_score <= score_val < resolved_min_score
@@ -1374,6 +1603,7 @@ def run_pipeline_v3(
                 "finalists_dead_404": int(lv_stats.get("dead_404") or 0),
                 "finalists_dead_soft_404": int(lv_stats.get("dead_soft_404") or 0),
                 "finalists_unchanged_cached": int(lv_stats.get("unchanged_cached") or 0),
+                "finalists_unverified_held": int(lv_stats.get("unverified_held") or 0),
                 "elapsed_seconds": round(
                     float(h_stats.get("elapsed_seconds") or 0.0)
                     + float(b_stats.get("elapsed_seconds") or 0.0)
@@ -1397,6 +1627,7 @@ def run_pipeline_v3(
             description_cache_stats=description_cache_stats,
             snapshot_freshness=snapshot_freshness,
             elapsed_seconds=elapsed_seconds,
+            require_live_verification=require_live_verification,
         )
     finally:
         if owns_store and active_store is not None:

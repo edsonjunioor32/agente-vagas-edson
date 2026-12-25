@@ -1727,6 +1727,28 @@ class RemotarCollectorTests(unittest.TestCase):
         self.assertEqual(summary["connectors_failed"], 0)
         self.assertTrue(summary["by_connector"]["remotar"]["ok"])
 
+    def test_remotar_does_not_forge_remote_without_explicit_remote_signal_on_city(self):
+        api_payload = {
+            "data": [
+                {
+                    "id": "rm-ambig-sp",
+                    "title": "Analista de Suporte N2",
+                    "company": {"name": "Empresa SP"},
+                    "externalLink": "https://empresasp.inhire.app/vagas/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/suporte-n2",
+                    "description": "<p>Suporte N2, SQL, APIs REST e gestão de incidentes.</p>",
+                    "createdAt": "2026-12-23T12:00:00Z",
+                    "location": "São Paulo",
+                }
+            ]
+        }
+        result = remotar.fetch_remotar_jobs(
+            queries=[""],
+            limit=10,
+            opener=lambda req, timeout=12: _FakeHTTPResponse(api_payload),
+        )
+        self.assertEqual(len(result.jobs), 1)
+        self.assertNotEqual(result.jobs[0]["work_model"], "remote")
+
 
 if __name__ == "__main__":
     unittest.main()
