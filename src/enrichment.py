@@ -1290,6 +1290,15 @@ def _apply_enrichment_metadata(job, result):
         job["work_model"] = norm_wm
         changed = True
 
+    method_norm = str(result.get("method") or "").strip().lower()
+    if norm_wm == "remote" and method_norm in {"inhire-api", "json-ld", "json", "gupy-api", "greenhouse-api"}:
+        if not job.get("modality_confirmed_by_source"):
+            job["modality_confirmed_by_source"] = True
+            changed = True
+    elif norm_wm in {"hybrid", "onsite"} and job.get("modality_confirmed_by_source"):
+        job["modality_confirmed_by_source"] = False
+        changed = True
+
     return changed
 
 

@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import enrichment
 
 MIN_DESCRIPTION_CHARS = enrichment.MIN_DESCRIPTION_CHARS
-CURRENT_SCORING_VERSION = "2026-12-25-r2-modality"
+CURRENT_SCORING_VERSION = "2026-12-25-r3-linkedin-modality"
 LEGACY_SCORING_VERSION = "legacy_pre_20261223"
 MAX_AWAITING_AI_ATTEMPTS = 3
 MAX_AWAITING_AI_AGE_DAYS = 14
@@ -609,6 +609,8 @@ _JOB_HISTORY_COLUMNS = (
     "score_method",
     "track_winner",
     "liveness_status",
+    "enrichment_method",
+    "modality_confirmed",
     "scoring_version",
     "reentry_attempts",
 )
@@ -657,6 +659,9 @@ def _extract_observation_payload(
         "reasons": _flatten_reasons(job.get("reasons")),
         "decision": decision,
         "liveness_status": str(job.get("liveness_status") or "unknown").strip() or "unknown",
+        "enrichment_method": str(job.get("enrichment_method") or "").strip(),
+        "modality_confirmed": 1 if bool(job.get("modality_confirmed_by_source") or job.get("modality_confirmed")) else 0,
+        "modality_confirmed_explicit": ("modality_confirmed_by_source" in job) or ("modality_confirmed" in job),
         "score_method": str(job.get("score_method") or "").strip(),
         "track_winner": str(track_winner or job.get("track_winner") or "").strip(),
         "score": resolved_score,
@@ -713,6 +718,8 @@ def _merge_history_record(
             "score_method": payload["score_method"],
             "track_winner": payload["track_winner"],
             "liveness_status": payload["liveness_status"],
+            "enrichment_method": payload["enrichment_method"],
+            "modality_confirmed": payload["modality_confirmed"],
             "scoring_version": payload["scoring_version"] or CURRENT_SCORING_VERSION,
             "reentry_attempts": 0,
         }
@@ -890,6 +897,12 @@ def _merge_history_record(
         "score_method": final_score_method,
         "track_winner": final_track_winner,
         "liveness_status": final_liveness,
+        "enrichment_method": payload["enrichment_method"] or str(prev.get("enrichment_method") or ""),
+        "modality_confirmed": (
+            0
+            if str(payload["work_model"] or "").strip().lower() in {"hybrid", "hibrido", "híbrido", "onsite", "on-site", "presencial"}
+            else (payload["modality_confirmed"] if payload["modality_confirmed_explicit"] else int(prev.get("modality_confirmed") or 0))
+        ),
         "scoring_version": final_scoring_version,
         "reentry_attempts": final_reentry_attempts,
     }
@@ -1208,6 +1221,8 @@ CREATE TABLE IF NOT EXISTS job_history (
     score_method TEXT DEFAULT '',
     track_winner TEXT DEFAULT '',
     liveness_status TEXT DEFAULT 'unknown',
+    enrichment_method TEXT NOT NULL DEFAULT '',
+    modality_confirmed INTEGER NOT NULL DEFAULT 0,
     scoring_version TEXT NOT NULL DEFAULT 'legacy_pre_20261223',
     reentry_attempts INTEGER NOT NULL DEFAULT 0
 );
@@ -1302,6 +1317,14 @@ class RadarStore:
                 if "reentry_attempts" not in cols:
                     self.conn.execute(
                         "ALTER TABLE job_history ADD COLUMN reentry_attempts INTEGER NOT NULL DEFAULT 0"
+                    )
+                if "enrichment_method" not in cols:
+                    self.conn.execute(
+                        "ALTER TABLE job_history ADD COLUMN enrichment_method TEXT NOT NULL DEFAULT ''"
+                    )
+                if "modality_confirmed" not in cols:
+                    self.conn.execute(
+                        "ALTER TABLE job_history ADD COLUMN modality_confirmed INTEGER NOT NULL DEFAULT 0"
                     )
                 # Cria VIEW de compatibilidade seen_keys somente se não existir tabela legada com mesmo nome
                 existing_seen_keys = self.conn.execute(
@@ -1631,7 +1654,8 @@ class RadarStore:
                     "liveness_status": str(row["liveness_status"] or "unknown").strip() or "unknown",
                     "enrichment_attempts": 0,
                     "enrichment_status": "not_attempted",
-                    "enrichment_method": "",
+                    "enrichment_method": str(row["enrichment_method"] or "").strip(),
+                    "modality_confirmed_by_source": bool(row["modality_confirmed"]),
                     "enrichment_error": "",
                     "liveness_span": "",
                     "is_repost": bool(row["is_repost"]),
@@ -1994,7 +2018,7 @@ class RadarStore:
                 """
                 SELECT a.job_key, a.status, a.track_used, a.note, a.updated_at,
                        j.title, j.company, j.url_norm, j.raw_url, j.section, j.last_score, j.track_winner,
-                       j.work_model, j.city, j.source, j.description, j.liveness_status
+                       j.work_model, j.city, j.source, j.description, j.liveness_status, j.enrichment_method, j.modality_confirmed
                 FROM applications a
                 JOIN job_history j ON j.job_key = a.job_key
                 WHERE a.status = ?
@@ -2008,7 +2032,7 @@ class RadarStore:
                 """
                 SELECT a.job_key, a.status, a.track_used, a.note, a.updated_at,
                        j.title, j.company, j.url_norm, j.raw_url, j.section, j.last_score, j.track_winner,
-                       j.work_model, j.city, j.source, j.description, j.liveness_status
+                       j.work_model, j.city, j.source, j.description, j.liveness_status, j.enrichment_method, j.modality_confirmed
                 FROM applications a
                 JOIN job_history j ON j.job_key = a.job_key
                 ORDER BY a.updated_at DESC

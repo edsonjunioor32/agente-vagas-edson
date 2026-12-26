@@ -1112,6 +1112,140 @@ class HardGatePart2Tests(unittest.TestCase):
             self.assertFalse(res.passed, f"Híbrido afirmado com negação em outra cláusula deve bloquear: {desc}")
             self.assertEqual(res.violations[0].rule_id, "hc_modalidade_inelegivel")
 
+    def test_blocks_linkedin_non_pb_city_without_remote_confirmation_and_allows_verified_cases(self):
+        import hard_gate
+
+        abc_desc = (
+            "ESPECIALISTA DE SRE - SUSTENTAÇÃO Banco ABC Brasil São Paulo, SP. "
+            "Buscamos um(a) Especialista em Sustentação de Infraestrutura para atuar com AWS, "
+            "Linux, observabilidade e incidentes N1/N2. "
+            "Benefícios: Vale Refeição; Auxílio Home Office; Auxílio Infraestrutura para Home Office; "
+            "TotalPass; Day Off anual. "
+            + ("Experiência em operação crítica de serviços financeiros. " * 10)
+        )
+        abc_job = _base_remote_job(
+            title="ESPECIALISTA DE SRE - SUSTENTAÇÃO",
+            company="Banco ABC Brasil",
+            url="https://www.linkedin.com/jobs/view/4475733232",
+            source="linkedin",
+            work_model="remote",
+            city="São Paulo, São Paulo, Brazil",
+            description=abc_desc,
+            enrichment_method="html-text",
+        )
+        res_abc = hard_gate.evaluate_hard_gate(
+            abc_job, self.profile, section="remoto_br", reference_date=self.ref_date
+        )
+        self.assertFalse(res_abc.passed, f"Banco ABC LinkedIn SP sem confirmação remota deveria bloquear: {res_abc}")
+        self.assertEqual(res_abc.violations[0].rule_id, "hc_modalidade_inelegivel")
+
+        # 1. LinkedIn SP com texto remoto inequívoco -> PASSA
+        li_unequiv = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Fintech SP",
+            url="https://www.linkedin.com/jobs/view/9990001112",
+            source="linkedin",
+            work_model="remote",
+            city="São Paulo, São Paulo, Brazil",
+            description="Vaga 100% remota no Brasil. " + abc_desc,
+            enrichment_method="html-text",
+        )
+        self.assertTrue(
+            hard_gate.evaluate_hard_gate(li_unequiv, self.profile, section="remoto_br", reference_date=self.ref_date).passed
+        )
+
+        # 2. LinkedIn SP com confirmação json-ld TELECOMMUTE -> PASSA
+        li_jsonld = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Fintech SP",
+            url="https://www.linkedin.com/jobs/view/9990001113",
+            source="linkedin",
+            work_model="remote",
+            city="São Paulo, São Paulo, Brazil",
+            description=abc_desc,
+            enrichment_method="json-ld",
+            modality_confirmed_by_source=True,
+        )
+        self.assertTrue(
+            hard_gate.evaluate_hard_gate(li_jsonld, self.profile, section="remoto_br", reference_date=self.ref_date).passed
+        )
+
+        # 2b. LinkedIn SP com json-ld SEM TELECOMMUTE (modality_confirmed_by_source=False) -> BLOQUEIA
+        li_jsonld_unconfirmed = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Fintech SP",
+            url="https://www.linkedin.com/jobs/view/9990001116",
+            source="jobspy_linkedin",
+            work_model="remote",
+            city="São Paulo, São Paulo, Brazil",
+            description=abc_desc,
+            enrichment_method="json-ld",
+            modality_confirmed_by_source=False,
+        )
+        self.assertFalse(
+            hard_gate.evaluate_hard_gate(li_jsonld_unconfirmed, self.profile, section="remoto_br", reference_date=self.ref_date).passed
+        )
+
+        # 2c. Cidade com negacao explícita ("São Paulo, SP (não remoto)") não é genérica/remota
+        li_neg_city = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Fintech SP",
+            url="https://www.linkedin.com/jobs/view/9990001117",
+            source="linkedin",
+            work_model="remote",
+            city="São Paulo, SP (não remoto)",
+            description=abc_desc,
+            enrichment_method="html-text",
+        )
+        self.assertFalse(
+            hard_gate.evaluate_hard_gate(li_neg_city, self.profile, section="remoto_br", reference_date=self.ref_date).passed
+        )
+
+        # 2d. Rótulo explícito "Modalidade: Remoto." -> PASSA
+        li_label = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Fintech SP",
+            url="https://www.linkedin.com/jobs/view/9990001118",
+            source="linkedin",
+            work_model="remote",
+            city="São Paulo, São Paulo, Brazil",
+            description="Modalidade: Remoto. " + abc_desc,
+            enrichment_method="html-text",
+        )
+        self.assertTrue(
+            hard_gate.evaluate_hard_gate(li_label, self.profile, section="remoto_br", reference_date=self.ref_date).passed
+        )
+
+        # 3. LinkedIn na Grande João Pessoa/PB -> PASSA
+        li_jp = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Tech JP",
+            url="https://www.linkedin.com/jobs/view/9990001114",
+            source="linkedin",
+            work_model="hybrid",
+            city="João Pessoa, PB",
+            description=abc_desc,
+            enrichment_method="html-text",
+        )
+        self.assertTrue(
+            hard_gate.evaluate_hard_gate(li_jp, self.profile, section="grande_joao_pessoa", reference_date=self.ref_date).passed
+        )
+
+        # 4. LinkedIn pré-enriquecimento com descrição curta (< 400 chars) -> PASSA para não matar antes do fetch
+        li_short = _base_remote_job(
+            title="Analista de Suporte N2",
+            company="Fintech SP",
+            url="https://www.linkedin.com/jobs/view/9990001115",
+            source="linkedin",
+            work_model="remote",
+            city="São Paulo, São Paulo, Brazil",
+            description="Sustentação de sistemas N2 e SQL.",
+            enrichment_method="",
+        )
+        self.assertTrue(
+            hard_gate.evaluate_hard_gate(li_short, self.profile, section="remoto_br", reference_date=self.ref_date).passed
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

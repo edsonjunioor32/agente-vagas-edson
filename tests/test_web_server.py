@@ -1763,6 +1763,142 @@ class WebServerIntegrationTests(unittest.TestCase):
         self.assertEqual(incerta_fts[0]["section"], "unknown")
         self.assertFalse(incerta_fts[0]["modality_verified"])
 
+    def test_blocks_linkedin_banco_abc_and_preserves_verified_jsonld_and_marks_unverified_unknown(self) -> None:
+        cookie, _ = self._login()
+        abc_desc = (
+            "ESPECIALISTA DE SRE - SUSTENTAÇÃO Banco ABC Brasil São Paulo, SP. "
+            "Buscamos Especialista em Sustentação de Infraestrutura AWS e Linux. "
+            "Benefícios: Auxílio Home Office; Auxílio Infraestrutura para Home Office; TotalPass. "
+            + ("Atuação técnica em ambientes financeiros críticos N1/N2. " * 10)
+        )
+        with dedup_store.RadarStore(self.db_path) as store:
+            store.record_job_observation(
+                {
+                    "title": "ESPECIALISTA DE SRE - SUSTENTAÇÃO",
+                    "company": "Banco ABC Brasil",
+                    "url": "https://www.linkedin.com/jobs/view/4475733232",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "São Paulo, São Paulo, Brazil",
+                    "source": "linkedin",
+                    "description": abc_desc,
+                    "published_at": "2026-12-15T10:00:00-03:00",
+                    "liveness_status": "alive",
+                    "enrichment_method": "html-text",
+                },
+                decision="recommended",
+                score=73,
+                track_winner="B",
+                seen_at="2026-12-15T12:00:00-03:00",
+            )
+            store.record_job_observation(
+                {
+                    "title": "Analista de ITSM Sênior",
+                    "company": "Beyond Verified",
+                    "url": "https://jobs.quickin.io/imaginebeyond/jobs/6b20100a8792a700133d36b4",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "São Paulo, São Paulo, BR",
+                    "source": "imaginebeyond",
+                    "description": "Atendimento ITSM Jira Service Management. " * 10,
+                    "published_at": "2026-12-20T10:00:00-03:00",
+                    "liveness_status": "alive",
+                    "enrichment_method": "json-ld",
+                    "modality_confirmed_by_source": True,
+                },
+                decision="below_min_score",
+                score=60,
+                track_winner="B",
+                seen_at="2026-12-20T12:00:00-03:00",
+            )
+            store.record_job_observation(
+                {
+                    "title": "Analista de Suporte NOC",
+                    "company": "Confidencial Nerdin",
+                    "url": "https://www.nerdin.com.br/vaga_emprego/vaga-analista-de-suporte-noc-12x36-101234.php",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "Home Office, HO, BR",
+                    "source": "nerdin",
+                    "description": "Monitoramento NOC 12x36 e sustentação de redes. " * 10,
+                    "published_at": "2026-12-20T10:00:00-03:00",
+                    "liveness_status": "alive",
+                    "enrichment_method": "json-ld",
+                },
+                decision="below_min_score",
+                score=65,
+                track_winner="B",
+                seen_at="2026-12-20T12:00:00-03:00",
+            )
+            store.record_job_observation(
+                {
+                    "title": "Analista de Infraestrutura e Suporte",
+                    "company": "Avantti Unknown",
+                    "url": "https://jobs.quickin.io/avanttibr/jobs/6b12f814c583de00131e1857",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "PINHAIS",
+                    "source": "avanttibr",
+                    "description": "Suporte e sustentação de ambientes de TI. " * 10,
+                    "published_at": "2026-12-20T10:00:00-03:00",
+                    "liveness_status": "unknown",
+                    "enrichment_method": "",
+                },
+                decision="below_min_score",
+                score=65,
+                track_winner="B",
+                seen_at="2026-12-20T12:00:00-03:00",
+            )
+            store.record_job_observation(
+                {
+                    "title": "Analista de Sustentação de Sistemas ITSM",
+                    "company": "ACS Pro Unknown",
+                    "url": "https://br.indeed.com/viewjob?jk=404e84c15641eb23",
+                    "section": "remoto_br",
+                    "work_model": "remote",
+                    "city": "",
+                    "source": "indeed_zohorecruit_live",
+                    "description": "Sustentação e evolução ManageEngine ServiceDesk Plus (ITSM): catálogos, templates, roteamento, SLA/OLA, APIs/webhooks.",
+                    "published_at": "2026-12-18T10:00:00-03:00",
+                    "liveness_status": "unknown",
+                    "enrichment_method": "",
+                },
+                decision="presented_approved_14d_alias",
+                score=75,
+                track_winner="A",
+                seen_at="2026-12-18T12:00:00-03:00",
+            )
+
+        st, _, raw = _http_request(self.port, "GET", "/api/jobs?limit=200", headers={"Cookie": cookie})
+        self.assertEqual(st, 200)
+        by_company = {j["company"]: j for j in json.loads(raw.decode("utf-8"))["jobs"]}
+
+        self.assertNotIn("Banco ABC Brasil", by_company)
+        self.assertEqual(by_company["Beyond Verified"]["section"], "remoto_br")
+        self.assertTrue(by_company["Beyond Verified"]["modality_verified"])
+        self.assertEqual(by_company["Confidencial Nerdin"]["section"], "remoto_br")
+        self.assertTrue(by_company["Confidencial Nerdin"]["modality_verified"])
+        self.assertEqual(by_company["Avantti Unknown"]["section"], "unknown")
+        self.assertFalse(by_company["Avantti Unknown"]["modality_verified"])
+        self.assertEqual(by_company["ACS Pro Unknown"]["section"], "unknown")
+        self.assertFalse(by_company["ACS Pro Unknown"]["modality_verified"])
+
+        st_ov, _, raw_ov = _http_request(self.port, "GET", "/api/overview", headers={"Cookie": cookie})
+        self.assertEqual(st_ov, 200)
+        ov_counts = json.loads(raw_ov.decode("utf-8"))["counts"]
+        self.assertEqual(ov_counts["approved_70"], 3)  # Dock (86), Stone (78), ACS Pro (75, unknown)
+        self.assertEqual(ov_counts["remoto_br"], 5)  # Dock, Stone, Celcoin, Beyond, Confidencial
+        self.assertEqual(ov_counts["unknown_modality"], 2)  # Avantti, ACS Pro
+
+        # Backfill preserva enrichment_method e modality_confirmed_by_source
+        with dedup_store.RadarStore(self.db_path) as store:
+            backfill = store.list_backfill_candidates(
+                current_scoring_version="future-version",
+            )
+            by_comp_bf = {c["company"]: c for c in backfill}
+            self.assertEqual(by_comp_bf["Beyond Verified"]["enrichment_method"], "json-ld")
+            self.assertTrue(by_comp_bf["Beyond Verified"]["modality_confirmed_by_source"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,10 +68,10 @@ def _passes_display_modality_gate(item: dict[str, Any]) -> bool:
         effective_sec = None
 
     # Fast-path seguro: vagas abaixo de 55 já validadas na versão vigente checam metadados;
-    # >= 55, JSON latest, ou versões antigas passam pelo Hard Gate completo.
+    # >= 55, LinkedIn, JSON latest, ou versões antigas passam pelo Hard Gate completo.
     score_val = int(item.get("score") or 0)
     sv = str(item.get("scoring_version") or "").strip()
-    if sv == dedup_store.CURRENT_SCORING_VERSION and score_val < 55:
+    if sv == dedup_store.CURRENT_SCORING_VERSION and score_val < 55 and not pipeline.is_linkedin_job(item):
         wm_norm = pipeline.norm(item.get("work_model") or "")
         if wm_norm and pipeline._HYBRID_ONSITE_RE.search(wm_norm) and effective_sec != "grande_joao_pessoa":
             return False
@@ -1259,12 +1259,13 @@ class RadarWebApp:
         if store is not None and store.enabled and store.conn is not None:
             try:
                 r1 = store.conn.execute(
-                    "SELECT COUNT(*), COALESCE(MAX(last_seen_at),''), COALESCE(MAX(decision),'') FROM job_history"
+                    "SELECT COUNT(*), COALESCE(MAX(last_seen_at),''), COALESCE(MAX(decision),''), "
+                    "COALESCE(MAX(enrichment_method),''), COALESCE(MAX(modality_confirmed),0) FROM job_history"
                 ).fetchone()
                 r2 = store.conn.execute(
                     "SELECT COUNT(*), COALESCE(MAX(updated_at),'') FROM applications"
                 ).fetchone()
-                db_sig = (int(r1[0]), str(r1[1]), str(r1[2]), int(r2[0]), str(r2[1]))
+                db_sig = (int(r1[0]), str(r1[1]), str(r1[2]), str(r1[3]), int(r1[4]), int(r2[0]), str(r2[1]))
             except sqlite3.Error:
                 db_sig = _stat_sig(self.db_path)
         else:
@@ -1419,6 +1420,8 @@ class RadarWebApp:
                     "is_repost": bool(r.get("is_repost", 0)),
                     "repost_count": int(r.get("repost_count") or 1),
                     "liveness_status": str(r.get("liveness_status") or ljob.get("liveness_status") or "unknown"),
+                    "enrichment_method": str(r.get("enrichment_method") or ljob.get("enrichment_method") or ""),
+                    "modality_confirmed_by_source": bool(r.get("modality_confirmed") or ljob.get("modality_confirmed_by_source")),
                     "status": app_status,
                     "application_status": app_status,
                     "track_used": str(r.get("app_track_used") or ""),
@@ -1492,6 +1495,8 @@ class RadarWebApp:
                 "is_repost": bool(ljob.get("is_repost", False)),
                 "repost_count": 1,
                 "liveness_status": str(ljob.get("liveness_status") or "unknown"),
+                "enrichment_method": str(ljob.get("enrichment_method") or ""),
+                "modality_confirmed_by_source": bool(ljob.get("modality_confirmed_by_source") or ljob.get("modality_confirmed")),
                 "status": "nova",
                 "application_status": "nova",
                 "track_used": "",

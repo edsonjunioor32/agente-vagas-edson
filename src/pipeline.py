@@ -434,6 +434,56 @@ _GENERIC_REMOTE_CITY_TOKENS = frozenset({
     "remote", "remoto", "remoto br", "remoto brasil", "home office",
     "home-office", "nao informada", "localizacao nao informada", "100%",
 })
+_NEGATED_CITY_REMOTE_RE = re.compile(
+    r"\b(?:nao\s+(?:e\s+)?remot[ao]|non[\s-]?remote|not\s+remote|sem\s+remoto)\b"
+)
+_GENERIC_OR_REMOTE_CITY_SUBSTRINGS = (
+    "home office",
+    "home-office",
+    "remoto",
+    "remote",
+    "anywhere",
+    "localizacao nao informada",
+    "nao informada",
+)
+_AUTHORITATIVE_REMOTE_METHODS = frozenset({
+    "inhire-api",
+    "json-ld",
+    "json",
+    "gupy-api",
+    "greenhouse-api",
+})
+
+
+def is_linkedin_job(job):
+    """Identifica vagas do LinkedIn por fonte ou hostname/path canônicos."""
+    if not isinstance(job, dict):
+        return False
+    src_norm = norm(job.get("source") or "")
+    if src_norm in {"linkedin", "jobspy_linkedin"}:
+        return True
+    raw_url = str(job.get("url") or job.get("raw_url") or "").strip()
+    if not raw_url:
+        return False
+    try:
+        parsed = urlparse(raw_url)
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").lower()
+    if host == "linkedin.com" or host.endswith(".linkedin.com"):
+        return "/jobs/" in (parsed.path or "").lower()
+    return False
+
+
+def _is_generic_or_remote_city(city_norm):
+    val = norm(city_norm)
+    if _NEGATED_CITY_REMOTE_RE.search(val):
+        return False
+    if val in _GENERIC_REMOTE_CITY_TOKENS:
+        return True
+    return any(tok in val for tok in _GENERIC_OR_REMOTE_CITY_SUBSTRINGS)
+
+
 _REMOTE_BENEFIT_PHRASE_RE = re.compile(
     r"\b(?:auxilio|ajuda\s+de\s+custo|beneficio(?:s)?|vale)(?:\s+[a-z0-9]+){0,2}\s+(?:para\s+|de\s+)?(?:trabalho\s+remoto|home\s*-?\s*office|remoto)\b"
 )
@@ -451,6 +501,7 @@ _UNEQUIVOCAL_REMOTE_CLAIM_RE = re.compile(
     r"modelo\s+(?:de\s+trabalho\s+)?(?:100%\s*)?remot[ao]|regime\s+(?:de\s+trabalho\s+)?(?:100%\s*)?remot[ao]|"
     r"atuacao\s+(?:100%\s*)?remot[ao]|trabalho\s+(?:100%\s*)?remot[ao]|vaga\s+(?:100%\s*)?remot[ao]|"
     r"remoto\s+(?:br|brasil|brazil)|remote\s*[-–—|/]\s*(?:br|brazil|latam|not\s+hybrid)|"
+    r"modalidade\s*:\s*remot[ao]|formato\s+(?:100%\s*)?remot[ao]|local\s*:\s*home\s*-?\s*office|"
     r"liberdade\s+do\s+trabalho\s+remoto)\b|"
     r"\(\s*100%\s*remot[ao]\s*\)|\(\s*remot[ao]\s*\)|\|\s*remot[ao]\b"
 )
@@ -502,21 +553,30 @@ def has_verified_remote_modality(job):
 
     desc_len = len(str(job.get("description") or "").strip())
     source_norm = norm(job.get("source") or "")
+    confirmed_flag = bool(job.get("modality_confirmed_by_source"))
+    is_generic_city = _is_generic_or_remote_city(city_norm)
+    is_linkedin = is_linkedin_job(job)
+
+    if not is_generic_city:
+        if liveness not in {"alive", "active", "ativa"}:
+            return False
+        if not confirmed_flag:
+            return False
+        if source_norm == "remotar":
+            return False
+        return True
+
     if desc_len == 0 and (liveness not in {"alive", "active", "ativa"} or source_norm in {"remotar", "himalayas"}):
         return False
 
     if liveness in {"alive", "active", "ativa"}:
-        if source_norm == "remotar" and city_norm not in _GENERIC_REMOTE_CITY_TOKENS:
-            return False
-        if city_norm not in _GENERIC_REMOTE_CITY_TOKENS and desc_len < 120:
-            return False
         return True
 
     if desc_len < 120:
         return False
-    if source_norm in {"remotar", "himalayas"}:
+    if is_linkedin or source_norm in {"remotar", "himalayas", "indeed_zohorecruit_live"}:
         return False
-    return city_norm in _GENERIC_REMOTE_CITY_TOKENS
+    return True
 
 
 def resolve_display_section(job, local_cities=GRANDE_JOAO_PESSOA_CITIES):

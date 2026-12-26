@@ -14,7 +14,10 @@ from enrichment import CLOSED_JOB_STATUSES, DEAD_HTTP_CODES, DEAD_LIVENESS_STATU
 from pipeline import (
     BR_TZ,
     GRANDE_JOAO_PESSOA_CITIES,
+    _has_unequivocal_remote_text,
+    _is_generic_or_remote_city,
     classify_section,
+    is_linkedin_job,
     is_remote,
     norm,
     parse_date,
@@ -1090,6 +1093,23 @@ def _check_modalidade_inelegivel(
                 reason="Complemento de localização indica exigência presencial ou híbrida fora da Grande João Pessoa/PB.",
                 span=comp_span,
             )
+
+    if (
+        is_linkedin_job(job)
+        and effective_section == "remoto_br"
+        and len(str(job.get("description") or "").strip()) >= 400
+        and raw_city_norm
+        and not _is_generic_or_remote_city(raw_city_norm)
+        and _span_mentions_non_pb_location(raw_city_norm, raw_city)
+        and not _span_mentions_local_pb(raw_city_norm, local_cities)
+        and not _has_unequivocal_remote_text(job.get("title") or "", job.get("description") or "")
+        and not bool(job.get("modality_confirmed_by_source"))
+    ):
+        return GateViolation(
+            rule_id="hc_modalidade_inelegivel",
+            reason="Vaga do LinkedIn com localidade fora da Grande João Pessoa/PB sem confirmação remota na página ou descrição.",
+            span=f"linkedin:{raw_city}",
+        )
 
     return None
 
