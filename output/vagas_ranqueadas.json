@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-28T18:23:11.193986-03:00",
+  "generated_at": "2026-12-29T15:34:57.525444-03:00",
   "count": 100,
   "enrichment": {
     "attempted": 75,
-    "enriched": 47,
-    "failed": 28,
+    "enriched": 49,
+    "failed": 26,
     "methods": {
-      "html-text": 16,
-      "json-ld": 22,
-      "inhire-api": 9
+      "html-text": 17,
+      "inhire-api": 10,
+      "json-ld": 22
     }
   },
   "jobs": [
@@ -53,6 +53,50 @@
       "enrichment_method": "html-text",
       "enrichment_error": "",
       "description_length": 4688
+    },
+    {
+      "id": "",
+      "title": "Analista de Suporte | Fiscal",
+      "company": "Outsera",
+      "url": "https://outsera.inhire.app/vagas/714f4aff-1c4b-4f72-a1aa-cafb6b1ba627/analista-de-suporte-fiscal",
+      "source": "inhire",
+      "work_model": "remote",
+      "city": "BR",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-28T20:02:12+00:00",
+      "description": "Descrição da Vaga Buscamos um(a) Analista de Suporte Fiscal para atuar no atendimento técnico e funcional a clientes usuários de uma solução de gestão de documentos fiscais eletrônicos, garantindo a resolução de incidentes, a correta utilização da ferramenta e a conformidade com a legislação fiscal vigente. Projeto Atuação em projeto de suporte e sustentação de uma solução de gestão de documentos fiscais eletrônicos. Atendimento a clientes que utilizam NF-e, CT-e, MDF-e e NFS-e, assegurando a estabilidade e o bom funcionamento da solução. Responsabilidades Realizar atendimento de suporte N2 a clientes. Diagnosticar e solucionar incidentes técnicos e funcionais relacionados à emissão, recepção, transmissão e gestão de documentos fiscais eletrônicos. Analisar rejeições e erros de validação junto às SEFAZ e prefeituras, orientando os clientes quanto às causas e correções. Investigar falhas sistêmicas, analisar logs e identificar problemas de integração entre ERP e sistemas fiscais. Apoiar clientes em processos de parametrização e configuração da solução. Escalonar casos de maior complexidade para os times de produto e desenvolvimento (N3). Garantir o cumprimento dos SLAs, documentar atendimentos e contribuir com a melhoria contínua dos processos de suporte. Requisitos obrigatórios Experiência prévia com suporte técnico ou funcional a sistemas fiscais e tributários. Experiência de 2 a 5 anos em suporte a sistemas fiscais. Conhecimento em documentos fiscais eletrônicos: NF-e, CT-e, MDF-e e NFS-e. Conhecimento em legislação fiscal brasileira, incluindo ICMS, ISS e obrigações fiscais. Noções de integração de sistemas, APIs, WebServices e XML. Experiência com análise de logs e troubleshooting técnico. Conhecimento básico a intermediário em banco de dados SQL. Capacidade de atuar com autonomia na resolução de incidentes de média e alta complexidade. Diferenciais Experiência com soluções fiscais e tributárias. Conhecimento e experiência com a Reforma Tributária. Conhecimento em mensageria fiscal. Vivência em ambientes de suporte SaaS. Familiaridade com ERPs como SAP, Oracle e TOTVS. Inglês técnico. Formação superior completa ou em andamento em Sistemas de Informação, Ciência da Computação, Administração, Ciências Contábeis ou áreas correlatas. Informações Adicionais Local de Trabalho: 100% Remoto.",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "PJ",
+        "CLT"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-28T17:02:12-03:00",
+      "coverage": 90,
+      "observed_fit": 99,
+      "fit_points": 89,
+      "covered_points": 90,
+      "score_method": "observed_evidence_v3",
+      "score": 97,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 39/40 (N2/L2, APIs e integrações, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL)",
+        "segmento: 15/15 (financeiro/pagamentos)",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 99% com ajuste de incerteza",
+        "cobertura da análise: 90%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "inhire-api",
+      "enrichment_error": "",
+      "description_length": 2328
     },
     {
       "id": "",
@@ -359,7 +403,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "",
       "skills": [],
       "categories": [
@@ -367,7 +411,7 @@
       ],
       "contract_types": [],
       "seniority": "Sênior/Especialista",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 45,
       "observed_fit": 98,
       "fit_points": 44,
@@ -723,7 +767,7 @@
         "fit observado: 100% com ajuste de incerteza",
         "cobertura da análise: 35%"
       ],
-      "enrichment_attempts": 2,
+      "enrichment_attempts": 1,
       "enrichment_status": "error",
       "enrichment_method": "",
       "enrichment_error": "HTTPError: HTTP Error 410: Gone",
@@ -766,7 +810,7 @@
         "fit observado: 100% com ajuste de incerteza",
         "cobertura da análise: 35%"
       ],
-      "enrichment_attempts": 2,
+      "enrichment_attempts": 1,
       "enrichment_status": "error",
       "enrichment_method": "",
       "enrichment_error": "HTTPError: HTTP Error 410: Gone",
@@ -783,7 +827,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Júnior - Cloud | Datasul - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Júnior - Cloud | Datasul [Suporte] Analista de Suporte Técnico Júnior - Cloud | Datasul TOTVS | São Paulo - SP | Remoto Realizar o atendimento de suporte à infraestrutura dos ambientes dos clientes, conduzindo rotinas e chamados com autonomia e contribuindo para a estabilidade dos serviços e a satisfação dos clientes atendidos pela operação Cloud. Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Realizar o atendimento e o diagnóstico dos ambientes dos clientes por meio dos canais TOTVS, resolvendo de forma autônoma demandas de baixa e média complexidade referentes à infraestrutura e escalonando casos de alta complexidade quando necessário; Elaborar e atualizar relatórios técnicos e procedimentos operacionais voltados ao acompanhamento dos ambientes, seguindo os padrões e melhores práticas estabelecidos por Cloud; Fornecer status das demandas em andamento (quando solicitado pelo cliente e/ou equipes internas) por meio dos canais de atendimento (telefone, e-mail, chat e sistema); Contribuir para o cumprimento dos indicadores individuais (produtividade, SLA e pesquisa de satisfação) e das metas da área, executando as demandas conforme os procedimentos padrões definidos em Cloud; Identificar e alertar a coordenação e a liderança sobre potenciais riscos ou incidentes críticos nos clientes, registrando tickets e apoiando nas ações de contenção conforme procedimento interno da área; Manter atualizados FAQs e a base de conhecimento com as soluções definidas e repassadas aos clientes, registrando soluções KCS de nível 1 e 2 para demandas recorrentes do dia a dia; Identificar oportunidades de melhoria em processos e rotinas operacionais, propondo soluções práticas para otimizar o atendimento; Instalar, configurar e suportar tecnologias TOTVS e/ou de mercado, seguindo os procedimentos preestabelecidos por Cloud e descritos no manual de melhores práticas da área; Planejar e executar mudanças de baixo a médio impacto nos ambientes, avaliando riscos básicos e seguindo os padrões de Cloud; Garantir o funcionamento adequado dos ambientes Cloud por meio de parametrizações, configurações, monitoramento e atualizações de rotina; Atuar com autonomia em demandas envolvendo soluções de acesso remoto e publicação de aplicações (como GO-Global e tecnologias correlatas), seguindo a documentação técnica; Operar a console de atualização Datasul, conduzindo atualizações de rotina e realizando verificações básicas e ajustes simples quando necessário. Formação superior concluída ou em andamento em Tecnologia da Informação ou áreas afins. Vivência em suporte técnico, infraestrutura de TI ou atendimento ao cliente (N1/N2). Conhecimento básico a intermediário em administração de ambientes TOTVS Datasul. Conhecimento básico em administração de banco de dados Progress (TOTVS Datasul). Noções básicas de infraestrutura, datacenter e nuvens públicas. Noções básicas em soluções de acesso remoto (GO-Global ou similares). O que valorizamos no seu perfil Comunicação clara e cordial: boa expressão verbal e escrita para atender clientes com eficiência por telefone, chat e demais canais. Colaboração e foco em resultados: facilidade para trabalhar em equipe, com comprometimento com as entregas e metas da área. Organização e comprometimento: disciplina e pontualidade com a jornada de trabalho e os horários de atendimento. Ferramentas de automação. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Júnior - Cloud | Datasul TOTVS | São Paulo - SP | Remoto Descrição da vaga Realizar o atendimento de suporte à infraestrutura dos ambientes dos clientes, conduzindo rotinas e chamados com autonomia e contribuindo para a estabilidade dos serviços e a satisfação dos clientes atendidos pela operação Cloud. Responsabilidades e atribuições Realizar o atendimento e o diagnóstico dos ambientes dos clientes por meio dos canais TOTVS, resolvendo de forma autônoma demandas de baixa e média complexidade referentes à infraestrutura e escalonando casos de alta complexidade quando necessário; Elaborar e atualizar relatórios técnicos e procedimentos operacionais voltados ao acompanhamento dos ambientes, seguindo os padrões e melhores práticas estabelecidos por Cloud; Fornecer status das demandas em andamento (quando solicitado pelo cliente e/ou equipes internas) por meio dos canais de atendimento (telefone, e-mail, chat e sistema); Contribuir para o cumprimento dos indicadores individuais (produtividade, SLA e pesquisa de satisfação) e das metas da área, executando as demandas conforme os procedimentos padrões definidos em Cloud; Identificar e alertar a coordenação e a liderança sobre potenciais riscos ou incidentes críticos nos clientes, registrando tickets e apoiando nas ações de contenção conforme procedimento interno da área; Manter atualizados FAQs e a base de conhecimento com as soluções definidas e repassadas aos clientes, registrando soluções KCS de nível 1 e 2 para demandas recorrentes do dia a dia; Identificar oportunidades de melhoria em processos e rotinas operacionais, propondo soluções práticas para otimizar o atendimento; Instalar, configurar e suportar tecnologias TOTVS e/ou de mercado, seguindo os procedimentos preestabelecidos por Cloud e descritos no manual de melhores práticas da área; Planejar e executar mudanças de baixo a médio impacto nos ambientes, avaliando riscos básicos e seguindo os padrões de Cloud; Garantir o funcionamento adequado dos ambientes Cloud por meio de parametrizações, configurações, monitoramento e atualizações de rotina; Atuar com autonomia em demandas envolvendo soluções de acesso remoto e publicação de aplicações (como GO-Global e tecnologias correlatas), seguindo a documentação técnica; Operar a console de atualização Datasul, conduzindo atualizações de rotina e realizando verificações básicas e ajustes simples quando necessário. Requisitos e qualificações Formação superior concluída ou em andamento em Tecnologia da Informação ou áreas afins. Vivência em suporte técnico, infraestrutura de TI ou atendimento ao cliente (N1/N2). Conhecimento básico a intermediário em administração de ambientes TOTVS Datasul. Conhecimento básico em administração de banco de dados Progress (TOTVS Datasul). Noções básicas de infraestrutura, datacenter e nuvens públicas. Noções básicas em soluções de acesso remoto (GO-Global ou similares). O que valorizamos no seu perfil Comunicação clara e cordial: boa expressão verbal e escrita para atender clientes com eficiência por telefone, chat e demais canais. Colaboração e foco em resultados: facilidade para trabalhar em equipe, com comprometimento com as entregas e metas da área. Organização e comprometimento: disciplina e pontualidade com a jornada de trabalho e os horários de atendimento. Requisitos desejáveis Ferramentas de automação. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -793,7 +837,7 @@
         "CLT"
       ],
       "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 83,
       "fit_points": 83,
@@ -866,7 +910,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Pleno - Framework | RM - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Pleno - Framework | RM [Suporte] Analista de Suporte Técnico Pleno - Framework | RM TOTVS | Remoto Garantir a resolução eficiente de incidentes e solicitações técnicas dos clientes, prestando atendimento de qualidade via telefone, chat e portal, com foco em agilidade, precisão no diagnóstico e satisfação do cliente. Atuar como ponto de referência técnica no time, contribuindo para a melhoria contínua dos processos de suporte e para a redução do tempo de resolução dos chamados Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. O QUE VOCÊ VAI FAZER: Suporte técnico ao cliente via telefone; Atendimento ao cliente via portal de atendimento; Execução de testes funcionais sistêmicos; Documentação/Apontamento das atividades executadas; Apoio interno aos analistas de produto O QUE ESPERAMOS DE VOCÊ: Ambiente N Camadas; Integrações (Formula, Conceitos, WebService, Api); SmartView; Banco de Dados SQL; Infraestrutura de Rede e Servidores Windows SERIA LEGAL SE TIVESSE: Banco de Dados Oracle; Objetos Gerenciais (Relatórios, Gerador de Saidas, Cubos); TAE; SmartLink Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Pleno - Framework | RM TOTVS | Remoto Descrição da vaga Garantir a resolução eficiente de incidentes e solicitações técnicas dos clientes, prestando atendimento de qualidade via telefone, chat e portal, com foco em agilidade, precisão no diagnóstico e satisfação do cliente. Atuar como ponto de referência técnica no time, contribuindo para a melhoria contínua dos processos de suporte e para a redução do tempo de resolução dos chamados Responsabilidades e atribuições O QUE VOCÊ VAI FAZER: Suporte técnico ao cliente via telefone; Atendimento ao cliente via portal de atendimento; Execução de testes funcionais sistêmicos; Documentação/Apontamento das atividades executadas; Apoio interno aos analistas de produto Requisitos e qualificações O QUE ESPERAMOS DE VOCÊ: Ambiente N Camadas; Integrações (Formula, Conceitos, WebService, Api); SmartView; Banco de Dados SQL; Infraestrutura de Rede e Servidores Windows Requisitos desejáveis SERIA LEGAL SE TIVESSE: Banco de Dados Oracle; Objetos Gerenciais (Relatórios, Gerador de Saidas, Cubos); TAE; SmartLink Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -876,7 +920,7 @@
         "CLT"
       ],
       "seniority": "Pleno",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 81,
       "fit_points": 81,
@@ -908,7 +952,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) TOTVS | Joinville - SC | Remoto O(a) Analista Prime tem como principal missão oferecer um atendimento de excelência aos clientes Prime Datasul, atuando de forma ágil, proativa e inovadora. Este profissional atuará diretamente nos módulos do ERP Datasul principalmente em Materiais, Manufatura, entre outros, garantindo conformidade com as novas exigências legais e eficiência nas entregas. Atua como a voz do cliente dentro da organização, sugerindo melhorias e influenciando positivamente a evolução dos produtos e serviços TOTVS. Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Realizar o atendimento aos clientes pelos canais oficiais TOTVS, esclarecendo dúvidas técnicas e funcionais de alta complexidade. Diagnosticar e resolver problemas relacionados aos sistemas TOTVS, assegurando a entrega com qualidade e dentro dos prazos. Prestar atendimento por meio de abertura de tickets, conforme os processos estabelecidos, garantindo aderência às metas da área. Fornecer atualizações periódicas ao cliente sobre o status de suas demandas, com clareza e precisão. Alertar a liderança/coordenação sobre incidentes críticos ou estagnados, após esgotadas as tentativas de solução. Apoiar e orientar analistas de níveis inferiores no diagnóstico e resolução de chamados complexos. Analisar causas raízes de incidentes recorrentes e propor ações corretivas e preventivas. Ser referência na negociação com o cliente em situações críticas ou delicadas. Manter relacionamento estreito com áreas internas como Produto, Desenvolvimento e Consultoria para resoluções definitivas. Participar ativamente de projetos de melhoria contínua, propondo soluções para otimização de processos. Elaborar, revisar e manter atualizada a documentação técnica e a base de conhecimento (FAQs, soluções). Contribuir para os indicadores da área (produtividade, satisfação do cliente, qualidade de atendimento). Atuar preventivamente em potenciais riscos ou crises junto a clientes estratégicos. Realizar consultorias de suporte ou técnicas conforme necessidade do cliente ou da TOTVS.Elaborar e revisar documentações técnicas e base de conhecimento interna. Participar de projetos de melhoria contínua, propondo soluções para aumentar a eficiência do suporte. Garantir alto nível de satisfação do cliente, prezando pela qualidade e empatia no atendimento. Ensino superior completo ou cursando em: Tecnologia da Informação, Sistemas de Informação ou áreas correlatas. Experiência funcional com ERP TOTVS Datasul, com foco nos módulos do ERP Datasul (Materiais, Manufatura, entre outros ) Capacidade de realizar parametrizações, análise de processos, sugestões de melhorias e suporte funcional sistêmico. Experiência anterior com atendimento ao cliente técnico e funcional, preferencialmente em ambiente de suporte ou consultoria. Conhecimento em SQL (básico/intermediário) Familiaridade com TOTVS SmartClient Noções de lógica de programação Conhecimento em linguagens de desenvolvimento (HTML, mobile, Progress) Experiência em projetos de implantação ou migração de ERP Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Pleno - Prime | Datasul (Remoto) TOTVS | Joinville - SC | Remoto Descrição da vaga O(a) Analista Prime tem como principal missão oferecer um atendimento de excelência aos clientes Prime Datasul, atuando de forma ágil, proativa e inovadora. Este profissional atuará diretamente nos módulos do ERP Datasul principalmente em Materiais, Manufatura, entre outros, garantindo conformidade com as novas exigências legais e eficiência nas entregas. Atua como a voz do cliente dentro da organização, sugerindo melhorias e influenciando positivamente a evolução dos produtos e serviços TOTVS. Responsabilidades e atribuições Realizar o atendimento aos clientes pelos canais oficiais TOTVS, esclarecendo dúvidas técnicas e funcionais de alta complexidade. Diagnosticar e resolver problemas relacionados aos sistemas TOTVS, assegurando a entrega com qualidade e dentro dos prazos. Prestar atendimento por meio de abertura de tickets, conforme os processos estabelecidos, garantindo aderência às metas da área. Fornecer atualizações periódicas ao cliente sobre o status de suas demandas, com clareza e precisão. Alertar a liderança/coordenação sobre incidentes críticos ou estagnados, após esgotadas as tentativas de solução. Apoiar e orientar analistas de níveis inferiores no diagnóstico e resolução de chamados complexos. Analisar causas raízes de incidentes recorrentes e propor ações corretivas e preventivas. Ser referência na negociação com o cliente em situações críticas ou delicadas. Manter relacionamento estreito com áreas internas como Produto, Desenvolvimento e Consultoria para resoluções definitivas. Participar ativamente de projetos de melhoria contínua, propondo soluções para otimização de processos. Elaborar, revisar e manter atualizada a documentação técnica e a base de conhecimento (FAQs, soluções). Contribuir para os indicadores da área (produtividade, satisfação do cliente, qualidade de atendimento). Atuar preventivamente em potenciais riscos ou crises junto a clientes estratégicos. Realizar consultorias de suporte ou técnicas conforme necessidade do cliente ou da TOTVS.Elaborar e revisar documentações técnicas e base de conhecimento interna. Participar de projetos de melhoria contínua, propondo soluções para aumentar a eficiência do suporte. Garantir alto nível de satisfação do cliente, prezando pela qualidade e empatia no atendimento. Requisitos e qualificações Ensino superior completo ou cursando em: Tecnologia da Informação, Sistemas de Informação ou áreas correlatas. Experiência funcional com ERP TOTVS Datasul, com foco nos módulos do ERP Datasul (Materiais, Manufatura, entre outros ) Capacidade de realizar parametrizações, análise de processos, sugestões de melhorias e suporte funcional sistêmico. Experiência anterior com atendimento ao cliente técnico e funcional, preferencialmente em ambiente de suporte ou consultoria. Requisitos desejáveis Conhecimento em SQL (básico/intermediário) Familiaridade com TOTVS SmartClient Noções de lógica de programação Conhecimento em linguagens de desenvolvimento (HTML, mobile, Progress) Experiência em projetos de implantação ou migração de ERP Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -918,7 +962,7 @@
         "CLT"
       ],
       "seniority": "Pleno",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 81,
       "fit_points": 81,
@@ -950,7 +994,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Sênior - Prime | Datasul (Remoto) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Sênior - Prime | Datasul (Remoto) [Suporte] Analista de Suporte Técnico Sênior - Prime | Datasul (Remoto) TOTVS | Remoto O(a) Analista Prime tem como principal missão oferecer um atendimento de excelência aos clientes Prime Datasul, atuando de forma consultiva, ágil e inovadora. Este profissional atuará diretamente nos módulos do ERP Datasul impactados pela Reforma Tributária (Faturamento, Fiscal, Financeiro, Contábil, Materiais, entre outros ) além de apoiar as áreas integradas a esses processos, garantindo conformidade com as novas exigências legais e eficiência nas entregas. Atua como a voz do cliente dentro da organização, sugerindo melhorias e influenciando positivamente a evolução dos produtos e serviços TOTVS. Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Realizar o atendimento aos clientes pelos canais oficiais TOTVS, esclarecendo dúvidas técnicas e funcionais de alta complexidade. Realizar consultorias auxiliando o cliente nas implementações e adequações necessárias do sistema. Diagnosticar e resolver problemas relacionados aos sistemas TOTVS, assegurando a entrega com qualidade e dentro dos prazos. Prestar atendimento por meio de abertura de tickets, conforme os processos estabelecidos, garantindo aderência às metas da área. Fornecer atualizações periódicas ao cliente sobre o status de suas demandas, com clareza e precisão. Alertar a liderança/coordenação sobre incidentes críticos ou estagnados, após esgotadas as tentativas de solução. Apoiar e orientar analistas de níveis inferiores no diagnóstico e resolução de chamados complexos. Analisar causas raízes de incidentes recorrentes e propor ações corretivas e preventivas. Ser referência na negociação com o cliente em situações críticas ou delicadas. Manter relacionamento estreito com áreas internas como Produto, Desenvolvimento e Consultoria para resoluções definitivas. Participar ativamente de projetos de melhoria contínua, propondo soluções para otimização de processos. Elaborar, revisar e manter atualizada a documentação técnica e a base de conhecimento (FAQs, soluções). Contribuir para os indicadores da área (produtividade, satisfação do cliente, qualidade de atendimento). Atuar preventivamente em potenciais riscos ou crises junto a clientes estratégicos. Realizar consultorias de suporte ou técnicas conforme necessidade do cliente ou da TOTVS.Elaborar e revisar documentações técnicas e base de conhecimento interna. Participar de projetos de melhoria contínua, propondo soluções para aumentar a eficiência do suporte. Garantir alto nível de satisfação do cliente, prezando pela qualidade e empatia no atendimento. Ensino superior completo ou cursando em: Tecnologia da Informação, Sistemas de Informação ou áreas correlatas. Experiência funcional com ERP TOTVS Datasul, com foco nos módulos do ERP Datasul impactados pela Reforma Tributária (Faturamento, Fiscal, Financeiro, Contábil, Materiais, entre outros ) - Obrigatório conhecer Datasul. Conhecimento em regras de negócio dos processos de Faturamento, Fiscal, Financeiro, Contábil, Materiais, entre outros. Capacidade de realizar parametrizações, análise de processos, sugestões de melhorias e suporte funcional sistêmico. Experiência anterior com atendimento ao cliente técnico e funcional, preferencialmente em ambiente de suporte ou consultoria. Conhecimento em SQL (básico/intermediário) Familiaridade com TOTVS SmartClient Noções de lógica de programação Conhecimento em linguagens de desenvolvimento (HTML, mobile, Progress) Experiência em projetos de implantação ou migração de ERP Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Sênior - Prime | Datasul (Remoto) TOTVS | Remoto Descrição da vaga O(a) Analista Prime tem como principal missão oferecer um atendimento de excelência aos clientes Prime Datasul, atuando de forma consultiva, ágil e inovadora. Este profissional atuará diretamente nos módulos do ERP Datasul impactados pela Reforma Tributária (Faturamento, Fiscal, Financeiro, Contábil, Materiais, entre outros ) além de apoiar as áreas integradas a esses processos, garantindo conformidade com as novas exigências legais e eficiência nas entregas. Atua como a voz do cliente dentro da organização, sugerindo melhorias e influenciando positivamente a evolução dos produtos e serviços TOTVS. Responsabilidades e atribuições Realizar o atendimento aos clientes pelos canais oficiais TOTVS, esclarecendo dúvidas técnicas e funcionais de alta complexidade. Realizar consultorias auxiliando o cliente nas implementações e adequações necessárias do sistema. Diagnosticar e resolver problemas relacionados aos sistemas TOTVS, assegurando a entrega com qualidade e dentro dos prazos. Prestar atendimento por meio de abertura de tickets, conforme os processos estabelecidos, garantindo aderência às metas da área. Fornecer atualizações periódicas ao cliente sobre o status de suas demandas, com clareza e precisão. Alertar a liderança/coordenação sobre incidentes críticos ou estagnados, após esgotadas as tentativas de solução. Apoiar e orientar analistas de níveis inferiores no diagnóstico e resolução de chamados complexos. Analisar causas raízes de incidentes recorrentes e propor ações corretivas e preventivas. Ser referência na negociação com o cliente em situações críticas ou delicadas. Manter relacionamento estreito com áreas internas como Produto, Desenvolvimento e Consultoria para resoluções definitivas. Participar ativamente de projetos de melhoria contínua, propondo soluções para otimização de processos. Elaborar, revisar e manter atualizada a documentação técnica e a base de conhecimento (FAQs, soluções). Contribuir para os indicadores da área (produtividade, satisfação do cliente, qualidade de atendimento). Atuar preventivamente em potenciais riscos ou crises junto a clientes estratégicos. Realizar consultorias de suporte ou técnicas conforme necessidade do cliente ou da TOTVS.Elaborar e revisar documentações técnicas e base de conhecimento interna. Participar de projetos de melhoria contínua, propondo soluções para aumentar a eficiência do suporte. Garantir alto nível de satisfação do cliente, prezando pela qualidade e empatia no atendimento. Requisitos e qualificações Ensino superior completo ou cursando em: Tecnologia da Informação, Sistemas de Informação ou áreas correlatas. Experiência funcional com ERP TOTVS Datasul, com foco nos módulos do ERP Datasul impactados pela Reforma Tributária (Faturamento, Fiscal, Financeiro, Contábil, Materiais, entre outros ) - Obrigatório conhecer Datasul. Conhecimento em regras de negócio dos processos de Faturamento, Fiscal, Financeiro, Contábil, Materiais, entre outros. Capacidade de realizar parametrizações, análise de processos, sugestões de melhorias e suporte funcional sistêmico. Experiência anterior com atendimento ao cliente técnico e funcional, preferencialmente em ambiente de suporte ou consultoria. Requisitos desejáveis Conhecimento em SQL (básico/intermediário) Familiaridade com TOTVS SmartClient Noções de lógica de programação Conhecimento em linguagens de desenvolvimento (HTML, mobile, Progress) Experiência em projetos de implantação ou migração de ERP Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -960,7 +1004,7 @@
         "CLT"
       ],
       "seniority": "Sênior/Especialista",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 80,
       "fit_points": 80,
@@ -980,6 +1024,46 @@
       "enrichment_method": "html-text",
       "enrichment_error": "",
       "description_length": 10921
+    },
+    {
+      "id": "",
+      "title": "Analista de Suporte de Banco de Dados Mainframe - Sênior",
+      "company": "Jobgether",
+      "url": "https://jobs.lever.co/jobgether/842a0002-bcee-4fe6-9eba-912c0c693cf9",
+      "source": "jobgether",
+      "work_model": "remote",
+      "city": "Brazil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-29T07:13:22+00:00",
+      "description": "This position is listed on behalf of a partner company, who manages all applications and next steps. Our partner is looking for a Senior Mainframe Database Support Analyst based in Brazil. In this role, you will be responsible for supporting and maintaining critical mainframe database environments, ensuring their availability, security, and performance. You will work extensively with Software AG technologies, including Adabas, Natural, Natural Security, and Predict. The position involves managing database infrastructure, monitoring system performance, troubleshooting technical issues, and ensuring reliable data operations. You will also contribute to backup and recovery strategies, system updates, and operational documentation. Working remotely, you will collaborate with technical teams to support database architecture, application integration, and continuous improvements. This is an opportunity to apply your specialized mainframe expertise in a collaborative technology environment. \\n Accountabilities: Install, configure, parameterize, and administer Adabas, Natural, Natural Security, and Predict environments. Monitor database availability and performance, identify potential issues, diagnose failures, and implement appropriate solutions. Execute database recovery procedures and manage batch processing operations to maintain system reliability. Administer database objects, user accounts, access permissions, logical security, and usage policies. Plan and manage backups, contingency procedures, system updates, patches, and database maintenance activities. Maintain accurate technical documentation covering database configurations, operational procedures, and infrastructure changes. Support data model reviews, analyze Natural programs, and assist with integration requirements involving business applications. Contribute to continuous improvements in database performance, security, and operational efficiency. Requirements: Proven experience in mainframe database administration and technical support, particularly within Software AG environments. Strong technical knowledge of Software AG Adabas, Natural, Natural Security, and Predict. Experience working with NaturalONE and mainframe batch processing, including JCL. Familiarity with TSO, ISPF, and SDSF for mainframe environment administration and troubleshooting. Knowledge of CA-COMPLETE and database backup and recovery procedures. Understanding of logical security, user administration, access controls, and database protection practices. Ability to monitor system performance, investigate complex technical issues, and implement reliable solutions. Strong analytical and problem-solving skills, attention to detail, and the ability to work independently in a remote environment. Good communication and collaboration skills to work effectively with technical stakeholders. Benefits: Remote work model, offering flexibility and convenience. Comprehensive health insurance plan. Dental insurance coverage. Life insurance. Transportation allowance. Meal or food allowance. Wellhub (formerly Gympass) membership for fitness and wellness activities. Access to an employee benefits and discounts club. Full-time employment contract. Opportunity to contribute to a collaborative environment focused on professional development and technological innovation. \\n How Jobgether works: We use an AI-powered matching process to ensure your application is reviewed quickly, objectively, and fairly against the role's core requirements. Our system identifies the top-fitting candidates, and this shortlist is then shared directly with the hiring company. The final decision and next steps (interviews, assessments) are managed by their internal team. We appreciate your interest and wish you the best! Why Apply Through Jobgether? Data Privacy Notice: By submitting your application, you acknowledge that Jobgether will process your personal data to evaluate your candidacy and share relevant information with the hiring employer. This processing is based on legitimate interest and pre-contractual measures under applicable data protection laws (including GDPR). You may exercise your rights (access, rectification, erasure, objection) at any time. #LI-CL1",
+      "skills": [],
+      "categories": [
+        "Dados, BI e IA"
+      ],
+      "contract_types": [],
+      "seniority": "Sênior/Especialista",
+      "published_at_br": "2026-12-29T04:13:22-03:00",
+      "coverage": 100,
+      "observed_fit": 80,
+      "fit_points": 80,
+      "covered_points": 100,
+      "score_method": "observed_evidence_v3",
+      "score": 80,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 21/40 (APIs e integrações, SQL e banco de dados, Incidentes/RCA/ITIL)",
+        "segmento: 15/15 (financeiro/pagamentos)",
+        "senioridade: 9/10 (senioridade sênior/especialista)",
+        "remoto: 5/5",
+        "cobertura da análise: 100%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 4227
     },
     {
       "id": "",
@@ -1161,7 +1245,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) [Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) TOTVS | São Paulo - SP | Remoto Vaga afirmativa PcD Prestar serviços de sustentação aos nossos clientes, provendo soluções com empatia e pro atividade segundo nossa metodologia de processos. Garantir a satisfação dos clientes com os produtos e serviços TOTVS. Faixa salarial A combinar Regime de contratação CLT Benefícios Universidade em Rede TOTVS, uma universidade Corporativa com conteúdos e certificações gratuitos para cada pessoa colaboradora; Programa +Saudáveis, que cuida de cada TOTVER com assessoria e ações voltadas para o bem estar em corpo, mente e finanças pessoais; Programa +Vantagens, a maior rede de descontos da América Latina, exclusivos para nossas pessoas colaboradoras; Programa + Cuidado, programa de apoio pessoal para pessoas colaboradoras e familiares, com orientações em diversas especialidades como: psicologia, serviço social, pet consultoria... Einstein Conecta, benefício de orientação médica online pelos médicos do Hospital Israelita Albert Einstein, totalmente gratuito; Plano de saúde e odontológico; Vale refeição e / ou alimentação; Vale transporte e fretados em algumas estações do metrô; Licença maternidade e paternidade estendida; Espaço de lactário; Bicicletário; Vestiário; Seguro de vida; Auxílio creche; Previdência privada; Escritório que estimula a criatividade e produtividade com ambientes para lanches, salas de jogos, mesas de bilhar e poltronas para relaxar; Gympass. Realizar atividades de alta complexidade em quaisquer etapas da prestação do serviço de Suporte; Conduzir tecnicamente os serviços de sustentação. Garantir a viabilidade técnica da solução e identificar os riscos durante a execução do serviço; Conduzir tecnicamente os atendimentos em que atua, garantindo a viabilidade técnica da solução e identificando os riscos durante a execução do serviço; Multiplicar o conhecimento técnico necessário para os demais Assistentes/Técnicos e Analistas da equipe em reuniões, treinamentos, capacitações e outros; Analisar e identificar problemas (tickets, projeto, produto, processo, capacitação etc.) de maior complexidade e direcionar plano de ação para as áreas responsáveis e/ou para sua Coordenação; Realizar o atendimento aos clientes por meio dos canais TOTVS, esclarecendo dúvidas sobre assuntos de alta complexidade referentes ao sistema. Registrar sugestões e incidentes; Prestar o atendimento por meio de canais de abertura de tickets, de acordo com o processo definido procurando sanar questões e cumprir metas estabelecidas; Registrar a solicitação do cliente no sistema, com todas as evidências (tickets abertos) de detalhamento necessárias para todos os impactados; Posicionar a liderança sobre as solicitações ou incidentes que não forem evoluídos após o esgotamento das possibilidades de solução dentro do tempo estimado pela Coordenação da área; Contribuir tanto para o cumprimento dos indicadores individuais (produtividade, pesquisa de satisfação e outros), quanto para o resultado e as metas da área; Diagnosticar as necessidades da área para identificar e sugerir melhorias e/ou inovações nos processos/metodologias; Analisar as necessidades do cliente para identificar oportunidades e oferecer novos serviços da área; Participar de comunidades, fóruns técnicos e canais de comunicação do segmento. Acompanhar as documentações e apoiar nos retornos e soluções para clientes internos e externos; Contribuir de forma efetiva para a melhoria dos processos, sendo referência para o time; Apontar diariamente as ordens de serviço nos projetos em que atuou; Registrar todas as interações realizadas durante o atendimento das demandas em sistemas de chamado, e-mails, documentações específicas e demais canais utilizados no atendimento. Área: Tecnologia da Informação / Sistema Protheus Foco: Backoffice (Materiais, Custos, Faturamento) e Desenvolvimento ADVPL Conhecimentos específicos: Prestar suporte técnico de nível avançado aos usuários dos módulos de Backoffice, Materiais Conhecimento intermediário ou avançado em Controladoria. Conhecimento intermediário ou avançado em lógica de programação, ADVPL e instruções de SQL. Domínio das regras de negócio de acordo com a área de atuação; Mapear processos de negócio e propor melhorias tecnológicas para redução de chamados e automação de tarefas. Documentar processos técnicos e apoiar na mentoria de analistas de níveis inferiores Disponibilidade para atuar em horário NOTURNO, de segunda a sexta (20h até as 06h) Certificação Desejável: Nos módulos/produtos de atuação e em Metodologia ITIL, Scrum, Kanban etc. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Júnior | Protheus (afirmativa para pessoas com deficiência) TOTVS | São Paulo - SP | Remoto Vaga afirmativa PcD Descrição da vaga Prestar serviços de sustentação aos nossos clientes, provendo soluções com empatia e pro atividade segundo nossa metodologia de processos. Garantir a satisfação dos clientes com os produtos e serviços TOTVS. Responsabilidades e atribuições Realizar atividades de alta complexidade em quaisquer etapas da prestação do serviço de Suporte; Conduzir tecnicamente os serviços de sustentação. Garantir a viabilidade técnica da solução e identificar os riscos durante a execução do serviço; Conduzir tecnicamente os atendimentos em que atua, garantindo a viabilidade técnica da solução e identificando os riscos durante a execução do serviço; Multiplicar o conhecimento técnico necessário para os demais Assistentes/Técnicos e Analistas da equipe em reuniões, treinamentos, capacitações e outros; Analisar e identificar problemas (tickets, projeto, produto, processo, capacitação etc.) de maior complexidade e direcionar plano de ação para as áreas responsáveis e/ou para sua Coordenação; Realizar o atendimento aos clientes por meio dos canais TOTVS, esclarecendo dúvidas sobre assuntos de alta complexidade referentes ao sistema. Registrar sugestões e incidentes; Prestar o atendimento por meio de canais de abertura de tickets, de acordo com o processo definido procurando sanar questões e cumprir metas estabelecidas; Registrar a solicitação do cliente no sistema, com todas as evidências (tickets abertos) de detalhamento necessárias para todos os impactados; Posicionar a liderança sobre as solicitações ou incidentes que não forem evoluídos após o esgotamento das possibilidades de solução dentro do tempo estimado pela Coordenação da área; Contribuir tanto para o cumprimento dos indicadores individuais (produtividade, pesquisa de satisfação e outros), quanto para o resultado e as metas da área; Diagnosticar as necessidades da área para identificar e sugerir melhorias e/ou inovações nos processos/metodologias; Analisar as necessidades do cliente para identificar oportunidades e oferecer novos serviços da área; Participar de comunidades, fóruns técnicos e canais de comunicação do segmento. Acompanhar as documentações e apoiar nos retornos e soluções para clientes internos e externos; Contribuir de forma efetiva para a melhoria dos processos, sendo referência para o time; Apontar diariamente as ordens de serviço nos projetos em que atuou; Registrar todas as interações realizadas durante o atendimento das demandas em sistemas de chamado, e-mails, documentações específicas e demais canais utilizados no atendimento. Requisitos e qualificações Área: Tecnologia da Informação / Sistema Protheus Foco: Backoffice (Materiais, Custos, Faturamento) e Desenvolvimento ADVPL Conhecimentos específicos: Prestar suporte técnico de nível avançado aos usuários dos módulos de Backoffice, Materiais Conhecimento intermediário ou avançado em Controladoria. Conhecimento intermediário ou avançado em lógica de programação, ADVPL e instruções de SQL. Domínio das regras de negócio de acordo com a área de atuação; Mapear processos de negócio e propor melhorias tecnológicas para redução de chamados e automação de tarefas. Documentar processos técnicos e apoiar na mentoria de analistas de níveis inferiores Disponibilidade para atuar em horário NOTURNO, de segunda a sexta (20h até as 06h) Requisitos desejáveis Certificação Desejável: Nos módulos/produtos de atuação e em Metodologia ITIL, Scrum, Kanban etc. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Universidade em Rede TOTVS, uma universidade Corporativa com conteúdos e certificações gratuitos para cada pessoa colaboradora; Programa +Saudáveis, que cuida de cada TOTVER com assessoria e ações voltadas para o bem estar em corpo, mente e finanças pessoais; Programa +Vantagens, a maior rede de descontos da América Latina, exclusivos para nossas pessoas colaboradoras; Programa + Cuidado, programa de apoio pessoal para pessoas colaboradoras e familiares, com orientações em diversas especialidades como: psicologia, serviço social, pet consultoria... Einstein Conecta, benefício de orientação médica online pelos médicos do Hospital Israelita Albert Einstein, totalmente gratuito; Plano de saúde e odontológico; Vale refeição e / ou alimentação; Vale transporte e fretados em algumas estações do metrô; Licença maternidade e paternidade estendida; Espaço de lactário; Bicicletário; Vestiário; Seguro de vida; Auxílio creche; Previdência privada; Escritório que estimula a criatividade e produtividade com ambientes para lanches, salas de jogos, mesas de bilhar e poltronas para relaxar; Gympass. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -1171,7 +1255,7 @@
         "CLT"
       ],
       "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 77,
       "fit_points": 77,
@@ -1203,7 +1287,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Pleno | Logística Recintos Aduaneiros (Remoto) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Pleno | Logística Recintos Aduaneiros (Remoto) [Suporte] Analista de Suporte Técnico Pleno | Logística Recintos Aduaneiros (Remoto) TOTVS | Remoto Buscamos um(a) Analista de Sistemas para atuar com foco em Suporte e Consultoria no TOTVS Logística Recintos Aduaneiros – TLRA. Nesta função, você será responsável pelo atendimento a clientes estratégicos, conduzindo análises funcionais e técnicas, parametrizações e acompanhamento de integrações. Seu papel envolve apoiar diretamente os usuários e garantir que as operações estejam sempre em total aderência às normas aduaneiras vigentes e às necessidades do negócio. Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Atuar no suporte consultivo e no atendimento especializado a clientes estratégicos no sistema TOTVS Logística Recintos Aduaneiros – TLRA. Realizar análises técnicas e funcionais para diagnóstico ágil e resolução de incidentes e dúvidas de negócio. Executar parametrizações no sistema e acompanhar integrações, incluindo a comunicação com sistemas governamentais (Siscomex e Receita Federal). Apoiar tecnicamente processos de homologações, implantações e migrações do sistema junto aos clientes. Prestar orientação aos usuários finais, assegurando o uso adequado da solução e a conformidade das operações com a legislação aduaneira e normas da Receita Federal. Ensino superior completo em Sistemas de Informação, Análise e Desenvolvimento de Sistemas, Logística, Comércio Exterior ou áreas correlatas. Experiência com o sistema TOTVS Logística Recintos Aduaneiros – TLRA. Vivência em homologações, implantações e migrações. Conhecimento dos processos de Recintos Alfandegados e Aduaneiros, bem como da legislação aduaneira e normas da Receita Federal. Conhecimento em integrações com sistemas governamentais (Siscomex e RFB). Conhecimento em lógica de programação e bancos de dados (SQL intermediário, Oracle e MySQL). Avaliar e implementar iniciativas de Inteligência Artificial aplicadas ao desenvolvimento e à sustentação de soluções, identificando oportunidades de automação, otimização de código, análise de causas raízes, melhoria de performance e aumento de produtividade, sempre observando as diretrizes de segurança e governança da TOTVS. Competências comportamentais Capacidade analítica e senso crítico para diagnóstico técnico e funcional de cenários complexos. Comunicação clara e postura consultiva para relacionamento direto com clientes. Equilíbrio e agilidade para atuar sob pressão e na gestão de demandas críticas. Organização, atenção aos detalhes, proatividade e autonomia na condução das entregas. Facilidade para trabalhar em equipe e manter um bom relacionamento interpessoal. Experiência operacional em Recintos Alfandegados, EADIs, Portos Secos ou Terminais. Vivência anterior em suporte especializado de alta criticidade ou Consultoria TOTVS. Conhecimento em Delphi. Cursos ou certificações em Comércio Exterior ou Aduana. Conhecimento em outros módulos ou sistemas do ecossistema TOTVS. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Pleno | Logística Recintos Aduaneiros (Remoto) TOTVS | Remoto Descrição da vaga Buscamos um(a) Analista de Sistemas para atuar com foco em Suporte e Consultoria no TOTVS Logística Recintos Aduaneiros – TLRA. Nesta função, você será responsável pelo atendimento a clientes estratégicos, conduzindo análises funcionais e técnicas, parametrizações e acompanhamento de integrações. Seu papel envolve apoiar diretamente os usuários e garantir que as operações estejam sempre em total aderência às normas aduaneiras vigentes e às necessidades do negócio. Responsabilidades e atribuições Atuar no suporte consultivo e no atendimento especializado a clientes estratégicos no sistema TOTVS Logística Recintos Aduaneiros – TLRA. Realizar análises técnicas e funcionais para diagnóstico ágil e resolução de incidentes e dúvidas de negócio. Executar parametrizações no sistema e acompanhar integrações, incluindo a comunicação com sistemas governamentais (Siscomex e Receita Federal). Apoiar tecnicamente processos de homologações, implantações e migrações do sistema junto aos clientes. Prestar orientação aos usuários finais, assegurando o uso adequado da solução e a conformidade das operações com a legislação aduaneira e normas da Receita Federal. Requisitos e qualificações Ensino superior completo em Sistemas de Informação, Análise e Desenvolvimento de Sistemas, Logística, Comércio Exterior ou áreas correlatas. Experiência com o sistema TOTVS Logística Recintos Aduaneiros – TLRA. Vivência em homologações, implantações e migrações. Conhecimento dos processos de Recintos Alfandegados e Aduaneiros, bem como da legislação aduaneira e normas da Receita Federal. Conhecimento em integrações com sistemas governamentais (Siscomex e RFB). Conhecimento em lógica de programação e bancos de dados (SQL intermediário, Oracle e MySQL). Avaliar e implementar iniciativas de Inteligência Artificial aplicadas ao desenvolvimento e à sustentação de soluções, identificando oportunidades de automação, otimização de código, análise de causas raízes, melhoria de performance e aumento de produtividade, sempre observando as diretrizes de segurança e governança da TOTVS. Competências comportamentais Capacidade analítica e senso crítico para diagnóstico técnico e funcional de cenários complexos. Comunicação clara e postura consultiva para relacionamento direto com clientes. Equilíbrio e agilidade para atuar sob pressão e na gestão de demandas críticas. Organização, atenção aos detalhes, proatividade e autonomia na condução das entregas. Facilidade para trabalhar em equipe e manter um bom relacionamento interpessoal. Requisitos desejáveis Experiência operacional em Recintos Alfandegados, EADIs, Portos Secos ou Terminais. Vivência anterior em suporte especializado de alta criticidade ou Consultoria TOTVS. Conhecimento em Delphi. Cursos ou certificações em Comércio Exterior ou Aduana. Conhecimento em outros módulos ou sistemas do ecossistema TOTVS. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -1213,7 +1297,7 @@
         "CLT"
       ],
       "seniority": "Pleno",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 77,
       "fit_points": 77,
@@ -1545,7 +1629,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "",
       "skills": [],
       "categories": [
@@ -1553,7 +1637,7 @@
       ],
       "contract_types": [],
       "seniority": "Não informado",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 35,
       "observed_fit": 77,
       "fit_points": 27,
@@ -1586,7 +1670,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "",
       "skills": [],
       "categories": [
@@ -1594,7 +1678,7 @@
       ],
       "contract_types": [],
       "seniority": "Não informado",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 35,
       "observed_fit": 77,
       "fit_points": 27,
@@ -1867,12 +1951,45 @@
         "remoto: 5/5",
         "fit observado: 77% com ajuste de incerteza",
         "cobertura da análise: 35%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "(English C1) Customer Support Consultant (LATAM, remote)",
+      "company": "SupportYourApp",
+      "url": "https://jobs.workable.com/view/kfhxZWjMSRz4Z3z8TZ8zqT/(english-c1)-customer-support-consultant-(latam%2C-remote)-in-s%C3%A3o-paulo-at-supportyourapp",
+      "source": "workable_brazil",
+      "work_model": "remote",
+      "city": "São Paulo",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-01T09:29:47+00:00",
+      "description": "",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
       ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "error",
-      "enrichment_method": "",
-      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
-      "description_length": 0
+      "contract_types": [
+        "Contract"
+      ],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-01T06:29:47-03:00",
+      "coverage": 35,
+      "observed_fit": 77,
+      "fit_points": 27,
+      "covered_points": 35,
+      "score_method": "observed_evidence_v3",
+      "score": 76,
+      "reasons": [
+        "função: 22/30",
+        "competências técnicas sem dados suficientes — não penalizadas",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 77% com ajuste de incerteza",
+        "cobertura da análise: 35%"
+      ]
     },
     {
       "id": "",
@@ -1910,12 +2027,7 @@
         "remoto: 5/5",
         "fit observado: 77% com ajuste de incerteza",
         "cobertura da análise: 35%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "error",
-      "enrichment_method": "",
-      "enrichment_error": "HTTPError: HTTP Error 410: Gone",
-      "description_length": 0
+      ]
     },
     {
       "id": "",
@@ -2375,6 +2487,46 @@
     },
     {
       "id": "",
+      "title": "Analista de Suporte de Banco de Dados Mainframe - Sênior",
+      "company": "Montreal | Tecnologia e Inovação",
+      "url": "https://montreal.gupy.io/job/eyJqb2JJZCI6MTMwODA2NDIsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate",
+      "source": "gupy",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-28T21:01:12+00:00",
+      "description": "Página da Vaga | Analista de Suporte de Banco de Dados Mainframe - Sênior Pular para o conteúdo principal Ir para a página da empresa Candidatar-se Analista de Suporte de Banco de Dados Mainframe - Sênior Copiar link Compartilhar vaga Ir para candidatura Descrição da vaga Como Analista de Suporte de Banco de Dados Mainframe - Sênior na Montreal, você fará parte de uma das melhores empresas de tecnologia do Brasil. Nossa trajetória iniciou há mais de trinta anos com uma pequena equipe de engenharia apaixonada por inovação. Em 1986, pessoas visionárias fizeram um compromisso com a tecnologia e sua capacidade de transformar o mundo. Aquele, seria apenas o começo de uma trajetória que nos tornou referência sólida no mercado e uma das melhores empresas para se trabalhar. Responsabilidades e atribuições Instalar, configurar, parametrizar e administrar Adabas, Natural, Natural Security e Predict; Monitorar disponibilidade e desempenho, diagnosticar falhas e executar recuperação de bases e processos batch; Administrar objetos, usuários, permissões, segurança lógica e políticas de utilização; Planejar backups, contingência, atualizações, correções e documentação dos ambientes; Apoiar revisão de modelos de dados, análise de programas Natural e demandas de integração com aplicações. Requisitos e qualificações Conhecimentos técnicos: Software AG Adabas; Natural; Natural Security; Predict; NaturalONE; JCL e batch; TSO/ISPF/SDSF; CA-COMPLETE; backup e recuperação; segurança lógica. Informações adicionais Plano de Saúde; Plano Odontológico; Seguro de Vida; Vale-transporte; Vale-refeição ou alimentação; Wellhub (Gympass); Clube de Vantagens. Etapas do processo Etapa 1: Cadastro Cadastro Etapa 2: Entrevista com RH Entrevista com RH Etapa 3: Entrevista com o Gestor Entrevista com o Gestor Etapa 4: Envio de Carta Oferta Envio de Carta Oferta Etapa 5: Contratação Contratação Somos uma das melhores empresas para se trabalhar! Em uma construção contínua, promovemos um ambiente de colaboração, respeito e facilidade. Investimos no desenvolvimento de talentos e na implementação de práticas que otimizam e conectam diferentes aspectos tecnológicos e inovadores. Compartilhar vaga Conecte-se com a gente! Website LinkedIn Facebook Instagram Candidatar-se Copiar link Candidatar-se Powered by Gupy 2026. Todos os direitos reservados.",
+      "skills": [],
+      "categories": [
+        "Dados, BI e IA"
+      ],
+      "contract_types": [],
+      "seniority": "Sênior/Especialista",
+      "published_at_br": "2026-12-28T18:01:12-03:00",
+      "coverage": 100,
+      "observed_fit": 74,
+      "fit_points": 74,
+      "covered_points": 100,
+      "score_method": "observed_evidence_v3",
+      "score": 74,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 15/40 (APIs e integrações, SQL e banco de dados)",
+        "segmento: 15/15 (financeiro/pagamentos)",
+        "senioridade: 9/10 (senioridade sênior/especialista)",
+        "remoto: 5/5",
+        "cobertura da análise: 100%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "html-text",
+      "enrichment_error": "",
+      "description_length": 2342
+    },
+    {
+      "id": "",
       "title": "ANALISTA DE SUPORTE PL - FOLHA DIGITAL",
       "company": "Sólides Tecnologia",
       "url": "https://vagas.solides.com.br/vaga/965033/analista-de-suporte-pl-folha-digital",
@@ -2541,6 +2693,42 @@
     },
     {
       "id": "",
+      "title": "Integrations Support Engineer [Remote | EMEA]",
+      "company": "MoneyHash",
+      "url": "https://himalayas.app/companies/moneyhash/jobs/integrations-support-engineer-remote-emea?utm_source=api",
+      "source": "himalayas",
+      "work_model": "remote",
+      "city": "",
+      "state": "",
+      "country": "Afghanistan, Albania, Algeria, Andorra, Angola, Antarctica, Armenia, Austria, Azerbaijan, Bahrain, Belarus, Belgium, Benin, Bosnia and Herzegovina, Botswana, Bouvet Island, Bulgaria, Burkina Faso, Burundi, Cabo Verde, Cameroon, Central African Republic, Chad, Comoros, Congo, Congo, The Democratic Republic of the, Cook Islands, Croatia, Curaçao, Cyprus, Czechia, Côte d'Ivoire, Denmark, Djibouti, Egypt, Equatorial Guinea, Eritrea, Estonia, Eswatini, Ethiopia, Faroe Islands, Finland, France, French Guiana, French Southern Territories, Gabon, Gambia, Georgia, Germany, Ghana, Gibraltar, Greece, Greenland, Guadeloupe, Guernsey, Guinea, Guinea-Bissau, Heard Island and McDonald Islands, Holy See (Vatican City State), Hungary, Iceland, Iran, Iraq, Ireland, Isle of Man, Israel, Italy, Jersey, Jordan, Kazakhstan, Kenya, Kosovo, Kuwait, Kyrgyzstan, Latvia, Lebanon, Lesotho, Liberia, Libya, Liechtenstein, Lithuania, Luxembourg, Madagascar, Malawi, Mali, Malta, Martinique, Mauritania, Mauritius, Mayotte, Moldova, Monaco, Montenegro, Morocco, Mozambique, Namibia, Netherlands, Niger, Nigeria, North Macedonia, Norway, Oman, Palestine, State of, Poland, Portugal, Qatar, Romania, Rwanda, Réunion, Saint Barthélemy, Saint Helena, Ascension and Tristan da Cunha, Saint Martin (French part), Saint Pierre and Miquelon, San Marino, Sao Tome and Principe, Saudi Arabia, Senegal, Serbia, Seychelles, Sierra Leone, Sint Maarten (Dutch part), Slovakia, Slovenia, Somalia, South Africa, South Sudan, Spain, Sudan, Svalbard and Jan Mayen, Sweden, Switzerland, Syrian Arab Republic, Tajikistan, Tanzania, Togo, Tunisia, Turkey, Turkmenistan, Uganda, Ukraine, United Arab Emirates, United Kingdom, Uzbekistan, Western Sahara, Yemen, Zambia, Zimbabwe, Åland Islands",
+      "market": "Global remote",
+      "published_date": "2026-12-28T22:17:06+00:00",
+      "description": "",
+      "skills": "Integration-Support-Engineer · Payments · Technical-Support-Engineer · Integration-Engineer · API-Support-Specialist · Integration-Support-Analyst · Support-Engineer",
+      "categories": [
+        "Outros"
+      ],
+      "contract_types": [],
+      "seniority": "Não informado",
+      "published_at_br": "2026-12-28T19:17:06-03:00",
+      "coverage": 90,
+      "observed_fit": 73,
+      "fit_points": 66,
+      "covered_points": 90,
+      "score_method": "observed_evidence_v3",
+      "score": 73,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 16/40 (APIs e integrações, Pagamentos e cartões)",
+        "segmento: 15/15 (financeiro/pagamentos)",
+        "senioridade não informada — não penalizada",
+        "remoto: 5/5",
+        "fit observado: 73% com ajuste de incerteza",
+        "cobertura da análise: 90%"
+      ]
+    },
+    {
+      "id": "",
       "title": "(Fluent English) L2 Technical Support Consultant (LATAM, Global)",
       "company": "SupportYourApp",
       "url": "https://jobs.workable.com/view/oXxGKBvX6kJvSSefwXTQke/remote-(fluent-english)-l2-technical-support-consultant-(latam%2C-global)-in-bras%C3%ADlia-at-supportyourapp",
@@ -2620,6 +2808,84 @@
         "-10: posição N1",
         "cobertura da análise: 60%"
       ]
+    },
+    {
+      "id": "",
+      "title": "Customer Support Team Lead (Spanish - Night Shift)",
+      "company": "Wise",
+      "url": "https://jobs.smartrecruiters.com/Wise/744000169161139-customer-support-team-lead-spanish-night-shift",
+      "source": "smartrecruiters_brazil",
+      "work_model": "remote",
+      "city": "São Paulo",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-28T18:53:46+00:00",
+      "description": "",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [
+        "Full-time"
+      ],
+      "seniority": "Liderança",
+      "published_at_br": "2026-12-28T15:53:46-03:00",
+      "coverage": 45,
+      "observed_fit": 69,
+      "fit_points": 31,
+      "covered_points": 45,
+      "score_method": "observed_evidence_v3",
+      "score": 72,
+      "reasons": [
+        "função: 22/30",
+        "competências técnicas sem dados suficientes — não penalizadas",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade: 4/10 (liderança/gestão)",
+        "remoto: 5/5",
+        "fit observado: 69% com ajuste de incerteza",
+        "cobertura da análise: 45%"
+      ]
+    },
+    {
+      "id": "",
+      "title": "Technical Support Engineer II",
+      "company": "Jobgether",
+      "url": "https://jobs.lever.co/jobgether/ea90d282-0f42-42fa-8546-8a108fa1a4e6",
+      "source": "jobgether",
+      "work_model": "remote",
+      "city": "Brazil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-23T09:08:05+00:00",
+      "description": "This position is listed on behalf of a partner company, who manages all applications and next steps. Our partner is looking for a Technical Support Engineer II based in São Paulo, Brazil. Join a world-class technical support team helping leading global enterprises protect their critical applications and digital infrastructure against advanced cyber threats. As a Technical Support Engineer II, you will combine strong technical expertise with a customer-focused approach to diagnose and resolve complex product, platform, and network security issues. You will support enterprise customers worldwide, ensuring reliable service and a consistently high-quality customer experience. Working with experienced cybersecurity and data center specialists, you will deepen your knowledge of network security while contributing to the protection of essential online services. This remote role is based in São Paulo, with occasional visits to the local office and potential customer-site travel when required. \\n Accountabilities: You will provide technical support to enterprise customers, using your troubleshooting skills and knowledge of network technologies to investigate incidents and deliver effective solutions. You will collaborate with technical teams to resolve customer issues, maintain service quality, and ensure customers receive reliable assistance throughout their support experience. Investigate, troubleshoot, and resolve customer support cases involving network security products, platforms, and services. Support global enterprise customers experiencing technical issues with their critical applications and infrastructure. Apply and continuously develop in-depth knowledge of network security to diagnose complex technical problems. Use technical tools, established processes, and internal expertise to identify root causes and implement appropriate resolutions. Maintain high customer satisfaction through clear communication, responsiveness, and effective case management. Work remotely while remaining available for occasional customer-site visits and office attendance in São Paulo. Participate in on-call rotations, which may include weekends and selected holidays. Collaborate with cybersecurity, networking, and data center specialists to share knowledge and improve support outcomes. Requirements: The ideal candidate combines hands-on technical support experience with strong Linux expertise and a solid understanding of networking and cybersecurity concepts. You should be comfortable troubleshooting complex technical environments, communicating with enterprise customers in English, and working independently while collaborating with a global technical team. At least 5 years of experience in a technical support engineering or similar technical role. Bachelor's degree or high school diploma. Strong practical expertise in Linux environments. Solid understanding of Internet protocols and networking technologies, including DNS, HTTP, TCP/IP, and SSL. Knowledge of operating systems, particularly Linux and Windows. Familiarity with networking and virtualization technologies. Previous experience working with cybersecurity or firewall vendors. Strong troubleshooting, analytical, and problem-solving skills. Excellent written and spoken English. Based in São Paulo, Brazil, with the ability to attend occasional meetings at the Morumbi office. Availability to participate in on-call rotations, including occasional weekends and selected holidays. Willingness to travel to customer locations when required. Benefits Flexible working arrangements through a hybrid work model, with the option to work remotely, from the office, or through a combination of both, depending on role requirements. Benefits designed to support employees' health, well-being, financial security, and personal life. Opportunities to work with advanced cloud, edge, content delivery, and cybersecurity technologies. Collaboration with experienced technical specialists and opportunities to develop expertise in network security. A supportive environment that encourages employees to choose working arrangements that help them perform at their best. \\n How Jobgether works: We use an AI-powered matching process to ensure your application is reviewed quickly, objectively, and fairly against the role's core requirements. Our system identifies the top-fitting candidates, and this shortlist is then shared directly with the hiring company. The final decision and next steps (interviews, assessments) are managed by their internal team. We appreciate your interest and wish you the best! Why Apply Through Jobgether? Data Privacy Notice: By submitting your application, you acknowledge that Jobgether will process your personal data to evaluate your candidacy and share relevant information with the hiring employer. This processing is based on legitimate interest and pre-contractual measures under applicable data protection laws (including GDPR). You may exercise your rights (access, rectification, erasure, objection) at any time. #LI-CL1",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [],
+      "seniority": "Pleno",
+      "published_at_br": "2026-12-23T06:08:05-03:00",
+      "coverage": 100,
+      "observed_fit": 69,
+      "fit_points": 69,
+      "covered_points": 100,
+      "score_method": "observed_evidence_v3",
+      "score": 69,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 9/40 (Incidentes/RCA/ITIL, B2B)",
+        "segmento: 15/15 (financeiro/pagamentos)",
+        "senioridade: 10/10 (senioridade pleno)",
+        "remoto: 5/5",
+        "cobertura da análise: 100%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 5041
     },
     {
       "id": "",
@@ -2788,7 +3054,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "Analista de Suporte .net Senior - PERFORMA_IT Vagas disponíveis PERFORMA_IT Instagram Facebook Glassdoor Mais LinkedIn Vagas disponíveis PERFORMA_IT Instagram Facebook Glassdoor LinkedIn Vagas Analista de Suporte .net Senior Analista de Suporte .net Senior PERFORMA_IT | Campinas - SP | Remoto Estamos em busca de um(a) Analista de Suporte .net para atuar em um projeto focado em suporte e sustentação de sistemas Faixa salarial A combinar Regime de contratação Cooperado Benefícios Para te apoiar nessa jornada com a gente: 💻 Jornada de Trabalho: 40h semanais 🫀 Convênio médico 💵 Ajuda de Custo 🏋️‍♀️ Gympass 🦷 Plano Odontológico 🌎 Parceria com escolas de Inglês e espanhol 🥳 Day Off de Aniversário 💻 /💰 Subsídio da máquina (notebook, computador) 🏖️ Descanso Remunerado 🎁 Bônus Anual Aqui você... Vivenciará uma Cultura Horizontal e Mindset Ágil através de um ambiente de colaboração e melhoria contínua, estamos sempre buscando melhorar e aprender. Com o propósito de desenvolver pessoas para construir o futuro! Trabalhamos com autonomia junto com responsabilidade e comprometimento para atingir ótimos resultados. Trabalhamos com tecnologias de ponta, modernas e rentáveis, nós aceleramos jornadas digitais através da parceria com nossos clientes e hoje atendemos a diversos projetos nacionais e internacionais dos mais variados setores do mercado. Atuar em suporte e sustentação de aplicações desenvolvidas em .NET. Realizar análise e correção de incidentes e problemas técnicos. Experiência comprovada em Suporte .NET Experiência comprovada em desenvolvimento React/ReactNative Ter disponibilidade em atuar em escalas de horários. Experiência com front-end (Angular ou React); Familiaridade com metodologias ágeis; Noções de boas práticas de versionamento (Git). Somos especialistas em Transformação Digital , trabalhamos como parceiros de nossos clientes, atuando desde a identificação do problema, compreendendo quais suas reais necessidade... Ver página da empresa Candidatura simplificada Analista de Suporte .net Senior PERFORMA_IT | Campinas - SP | Remoto Descrição da vaga Estamos em busca de um(a) Analista de Suporte .net para atuar em um projeto focado em suporte e sustentação de sistemas Responsabilidades e atribuições Atuar em suporte e sustentação de aplicações desenvolvidas em .NET. Realizar análise e correção de incidentes e problemas técnicos. Requisitos e qualificações Experiência comprovada em Suporte .NET Experiência comprovada em desenvolvimento React/ReactNative Ter disponibilidade em atuar em escalas de horários. Requisitos desejáveis Experiência com front-end (Angular ou React); Familiaridade com metodologias ágeis; Noções de boas práticas de versionamento (Git). Candidatura simplificada Candidatura simplificada Faixa salarial A combinar Regime de contratação Cooperado Benefícios Para te apoiar nessa jornada com a gente: 💻 Jornada de Trabalho: 40h semanais 🫀 Convênio médico 💵 Ajuda de Custo 🏋️‍♀️ Gympass 🦷 Plano Odontológico 🌎 Parceria com escolas de Inglês e espanhol 🥳 Day Off de Aniversário 💻 /💰 Subsídio da máquina (notebook, computador) 🏖️ Descanso Remunerado 🎁 Bônus Anual Aqui você... Vivenciará uma Cultura Horizontal e Mindset Ágil através de um ambiente de colaboração e melhoria contínua, estamos sempre buscando melhorar e aprender. Com o propósito de desenvolver pessoas para construir o futuro! Trabalhamos com autonomia junto com responsabilidade e comprometimento para atingir ótimos resultados. Trabalhamos com tecnologias de ponta, modernas e rentáveis, nós aceleramos jornadas digitais através da parceria com nossos clientes e hoje atendemos a diversos projetos nacionais e internacionais dos mais variados setores do mercado. Sobre a empresa Somos especialistas em Transformação Digital , trabalhamos como parceiros de nossos clientes, atuando desde a identificação do problema, compreendendo quais suas reais necessidade... Ver página da empresa",
       "skills": [],
       "categories": [
@@ -2798,7 +3064,7 @@
         "Cooperado"
       ],
       "seniority": "Sênior/Especialista",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 65,
       "fit_points": 65,
@@ -2907,47 +3173,6 @@
     },
     {
       "id": "",
-      "title": "Analista de Suporte Protheus",
-      "company": "Junte-se a Nós! Seja um Logithinker :)",
-      "url": "https://logothink.gupy.io/job/eyJqb2JJZCI6MTI4MTM5NzYsInNvdXJjZSI6Im1jcF9jYW5kaWRhdGUifQ==?jobBoardSource=mcp_candidate",
-      "source": "gupy",
-      "work_model": "remote",
-      "city": "",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-10-30T17:47:25+00:00",
-      "description": "Descrição da vaga Estamos em busca de uma pessoa Analista de Suporte Protheus para atuar na equipe de AMS da Logithink, com foco na análise e resolução de chamados relacionados ao ERP TOTVS Protheus. Essa pessoa será responsável por investigar ocorrências, compreender os processos envolvidos e buscar soluções funcionais para demandas relacionadas aos módulos de Contabilidade, Fiscal e Financeiro. Buscamos alguém com experiência prática nesses módulos, capacidade analítica e facilidade para trabalhar em equipe. O conhecimento funcional do Protheus é essencial para atuar nas demandas com autonomia e contribuir para a qualidade e a continuidade dos atendimentos. Responsabilidades e atribuições Receber, analisar e tratar chamados relacionados aos módulos de Contabilidade, Fiscal e Financeiro do TOTVS Protheus. Investigar ocorrências, identificar possíveis causas e avaliar o comportamento das rotinas envolvidas. Realizar análises funcionais para identificar inconsistências em processos, cadastros, parametrizações ou operações do sistema, conforme a natureza do chamado. Buscar soluções adequadas para as solicitações, considerando sua complexidade e o impacto nos processos do cliente. Acompanhar os chamados até a resolução ou o encaminhamento necessário. Manter os chamados atualizados, com registros claros das análises realizadas e das soluções aplicadas. Requisitos e qualificações Experiência prática com o ERP TOTVS Protheus. Conhecimento funcional dos módulos de Contabilidade, Fiscal e Financeiro. Experiência com análise e resolução de chamados relacionados ao sistema. Capacidade de investigar problemas e compreender os processos envolvidos nas solicitações. Organização para acompanhar demandas simultâneas e manter os registros dos atendimentos. Comunicação clara e facilidade para trabalhar de forma colaborativa. Diferenciais Noções de Ativo Fixo no TOTVS Protheus. Experiência com diferentes níveis de complexidade de chamados em operações de suporte ou AMS. Vivência na análise de processos que envolvam integração entre os módulos de backoffice.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Não informado",
-      "published_at_br": "2026-10-30T14:47:25-03:00",
-      "coverage": 90,
-      "observed_fit": 64,
-      "fit_points": 58,
-      "covered_points": 90,
-      "score_method": "observed_evidence_v3",
-      "score": 65,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 8/40 (APIs e integrações)",
-        "segmento: 15/15 (financeiro/pagamentos)",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 64% com ajuste de incerteza",
-        "cobertura da análise: 90%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 2075
-    },
-    {
-      "id": "",
       "title": "Junior Support Analyst | Customer Service",
       "company": "TownSq",
       "url": "https://townsq.inhire.app/vagas/a61d4120-3465-4c9c-a6ef-486fca3543af/junior-support-analyst-customer-service",
@@ -3029,6 +3254,47 @@
       "enrichment_method": "inhire-api",
       "enrichment_error": "",
       "description_length": 2316
+    },
+    {
+      "id": "",
+      "title": "Senior Technical Support Engineer",
+      "company": "Jobgether",
+      "url": "https://jobs.lever.co/jobgether/0acc3f53-f5b8-49d2-ad9e-2ca77cf859b5",
+      "source": "jobgether",
+      "work_model": "remote",
+      "city": "Brazil",
+      "state": "",
+      "country": "BR",
+      "market": "BR",
+      "published_date": "2026-12-23T08:46:24+00:00",
+      "description": "This position is listed on behalf of a partner company, who manages all applications and next steps. Our partner is looking for a Senior Technical Support Engineer based in Brazil. We are seeking an experienced Senior Technical Support Engineer to support advanced cybersecurity operations and enterprise customers across Brazil. In this role, you will take ownership of complex technical escalations, troubleshoot critical incidents, and ensure the reliability and performance of a leading SIEM and cybersecurity platform. You will work with sophisticated security technologies, including network security, endpoint protection, and cloud telemetry, helping organisations respond effectively to evolving cyber threats. Collaborating closely with Engineering, Product, DevOps, and Security Operations teams, you will contribute to product improvements and operational excellence. This position requires strong technical expertise, hands-on problem-solving capabilities, and confidence in managing high-severity customer incidents. You will join an international, collaborative environment at the forefront of AI-driven cybersecurity innovation. \\n Accountabilities: You will lead advanced technical support activities, manage critical customer escalations, and ensure timely resolution of complex cybersecurity and platform-related issues. Your responsibilities will include: Serve as the primary escalation point for critical and high-impact customer issues, taking ownership of complex technical incidents. Lead hands-on troubleshooting and resolution of advanced break-fix scenarios involving SIEM pipelines, log ingestion, parsing, and normalization. Investigate issues related to network security, IDS/IPS, endpoint protection, cloud telemetry, platform performance, scalability, and data integrity. Participate in support ticket rotations, including on-call responsibilities and weekend coverage. Conduct root cause analysis (RCA) and coordinate the implementation of corrective and preventive actions. Engage directly with customers during Severity 1 and other business-critical incidents, providing technical leadership throughout the resolution process. Communicate effectively with security teams, system architects, and senior stakeholders, delivering clear updates and managing expectations. Lead incident resolution calls and translate complex technical findings into practical recommendations and actionable customer guidance. Collaborate with Engineering, Product, DevOps, and Security Operations Center (SOC) teams to resolve technical challenges and improve service delivery. Advocate for product supportability and operational readiness during new releases and feature development. Share customer feedback and recurring technical issues to help drive product enhancements and improve platform reliability. Support release validation, platform upgrades, and complex customer deployments. Requirements: The ideal candidate will bring extensive experience in technical support, cybersecurity, or systems engineering, combined with strong troubleshooting capabilities and a deep understanding of SIEM architectures. The ability to manage critical incidents, communicate with technical and executive stakeholders, and operate effectively in a global support environment is essential. At least five years of experience in technical support, systems engineering, or security operations. Strong professional background in SIEM technologies, cybersecurity solutions, or large-scale observability platforms. Deep understanding of SIEM architectures, log pipelines, and data ingestion processes. Strong knowledge of network protocols, including TCP/IP, DNS, HTTP, and Syslog. Advanced knowledge of Linux systems, including troubleshooting, system administration, and performance tuning. Hands-on experience with log parsing and normalization techniques, including regular expressions (regex), JSON, CEF, and LEEF. Practical experience with cloud platforms such as AWS, Microsoft Azure, or Google Cloud Platform (GCP). Familiarity with security technologies, including firewalls, IDS/IPS, Endpoint Detection and Response (EDR), and Identity and Access Management (IAM). Strong troubleshooting skills across distributed systems and complex technical environments. Fluency in Portuguese is mandatory. Excellent written and verbal communication skills, with the ability to explain complex technical concepts to diverse audiences. Ability to remain composed and effective when managing high-severity incidents and time-sensitive customer escalations. Preferred Qualifications: Experience supporting enterprise customers or Managed Security Service Providers (MSSPs). Background in Security Operations Center (SOC) environments or incident response. Familiarity with Elasticsearch, Kafka, Kubernetes, or comparable distributed technologies. Experience working in 24/7 global technical support environments. Experience coordinating technical escalations and incident resolution across geographically distributed teams. Benefits: Fully remote working arrangement within Brazil. Full-time employment opportunity. Opportunity to work with advanced cybersecurity, SIEM, AI, and automation technologies. Exposure to complex security environments supporting large enterprises, government organisations, and leading MSSPs. Collaboration with international teams across Engineering, Product, DevOps, and Security Operations. Opportunity to influence product development through direct customer feedback and technical expertise. Professional growth within a fast-growing global cybersecurity environment. Inclusive and collaborative workplace culture that encourages innovation, openness, and diversity. \\n How Jobgether works: We use an AI-powered matching process to ensure your application is reviewed quickly, objectively, and fairly against the role's core requirements. Our system identifies the top-fitting candidates, and this shortlist is then shared directly with the hiring company. The final decision and next steps (interviews, assessments) are managed by their internal team. We appreciate your interest and wish you the best! Why Apply Through Jobgether? Data Privacy Notice: By submitting your application, you acknowledge that Jobgether will process your personal data to evaluate your candidacy and share relevant information with the hiring employer. This processing is based on legitimate interest and pre-contractual measures under applicable data protection laws (including GDPR). You may exercise your rights (access, rectification, erasure, objection) at any time. #LI-CL1",
+      "skills": [],
+      "categories": [
+        "Suporte, Atendimento e CS"
+      ],
+      "contract_types": [],
+      "seniority": "Sênior/Especialista",
+      "published_at_br": "2026-12-23T05:46:24-03:00",
+      "coverage": 85,
+      "observed_fit": 62,
+      "fit_points": 53,
+      "covered_points": 85,
+      "score_method": "observed_evidence_v3",
+      "score": 64,
+      "reasons": [
+        "função: 30/30",
+        "competências observadas: 9/40 (Incidentes/RCA/ITIL, B2B)",
+        "segmento sem evidência suficiente — não penalizado",
+        "senioridade: 9/10 (senioridade sênior/especialista)",
+        "remoto: 5/5",
+        "fit observado: 62% com ajuste de incerteza",
+        "cobertura da análise: 85%"
+      ],
+      "enrichment_attempts": 1,
+      "enrichment_status": "enriched",
+      "enrichment_method": "json-ld",
+      "enrichment_error": "",
+      "description_length": 6586
     },
     {
       "id": "",
@@ -3120,7 +3386,7 @@
       "state": "",
       "country": "BR",
       "market": "BR",
-      "published_date": "2026-12-28",
+      "published_date": "2026-12-29",
       "description": "[Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) - TOTVS Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas disponíveis TOTVS Instagram Glassdoor LinkedIn Vagas [Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) [Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) TOTVS | Remoto Vaga afirmativa PcD Buscamos um(a) profissional para integrar nosso time de suporte e atendimento ao cliente, atuando diretamente na resolução de dúvidas e incidentes operacionais do sistema Totvs Moda , com foco específico nos processos e regras do Módulo Financeiro Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Prestar suporte consultivo e técnico aos clientes nos canais de atendimento (Zendesk, WhatsApp e Telefone); Atuar no diagnóstico e resolução de dúvidas operacionais e mensagens de erro do Totvs Moda (Módulo Financeiro); Realizar testes, validações e simulações em ambiente de homologação/treinamento para reproduzir cenários reportados pelos usuários; Elaborar e atualizar artigos para a base de conhecimento (FAQ/manuais) com instruções de passo a passo; Acompanhar chamados até a validação final da solução pelo cliente. Ensino Superior completo ou em andamento em Administração, Ciências Contábeis, Sistemas de Informação, Gestão Financeira ou áreas afins; Conhecimento prévio em rotinas e regras de negócio financeiras; Boa afinidade com tecnologia, sistemas de gestão e facilidade para aprender novos softwares; Excelente comunicação escrita e verbal, além de postura empática no relacionamento com o cliente. Diferencial conhecimento no Totvs Moda (Virtual Age) ou atuação na área Financeira. Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa Enviar candidatura [Suporte] Analista de Suporte Técnico Júnior | Moda (afirmativa para pessoas com deficiência) TOTVS | Remoto Vaga afirmativa PcD Descrição da vaga Buscamos um(a) profissional para integrar nosso time de suporte e atendimento ao cliente, atuando diretamente na resolução de dúvidas e incidentes operacionais do sistema Totvs Moda , com foco específico nos processos e regras do Módulo Financeiro Responsabilidades e atribuições Prestar suporte consultivo e técnico aos clientes nos canais de atendimento (Zendesk, WhatsApp e Telefone); Atuar no diagnóstico e resolução de dúvidas operacionais e mensagens de erro do Totvs Moda (Módulo Financeiro); Realizar testes, validações e simulações em ambiente de homologação/treinamento para reproduzir cenários reportados pelos usuários; Elaborar e atualizar artigos para a base de conhecimento (FAQ/manuais) com instruções de passo a passo; Acompanhar chamados até a validação final da solução pelo cliente. Requisitos e qualificações Ensino Superior completo ou em andamento em Administração, Ciências Contábeis, Sistemas de Informação, Gestão Financeira ou áreas afins; Conhecimento prévio em rotinas e regras de negócio financeiras; Boa afinidade com tecnologia, sistemas de gestão e facilidade para aprender novos softwares; Excelente comunicação escrita e verbal, além de postura empática no relacionamento com o cliente. Requisitos desejáveis Diferencial conhecimento no Totvs Moda (Virtual Age) ou atuação na área Financeira. Enviar candidatura Enviar candidatura Faixa salarial A combinar Regime de contratação CLT Benefícios Saúde & Bem-Estar: Plano médico e odontológico; Atendimento médico online 24/7; 1 dia off por ano (Reset Day); Parceria com academias e apps de saúde (Wellhub); Programa de apoio psicológico, financeiro e jurídico. Alimentação e Mobilidade: Vale-refeição e alimentação; Vale-transporte e fretado em estações do metrô de SP (Santana e Barra Funda); Bicicletário e vestiário no escritório de SP. Desenvolvimento e capacitação contínua: Programas e trilhas internas de aprendizagem; Universidade Corporativa; Ciclos de avaliação de desenvolvimento e performance. Família: Extensão de parte dos benefícios para dependentes legais (plano médico, plano odontológico e Wellhub); Parceria com plano de saúde pet; Licença parental expandida; Auxílio creche mensal; Programa interno de orientação e grupos de apoio; Seguro de vida e apoio à família. Finanças: Participação nos Lucros e Resultados (PLR); Previdência privada TOTVS; Taxas diferenciadas em empréstimo e financiamento (Itaú); Descontos exclusivos em empresas parceiras. Os benefícios podem variar de acordo com o modelo de trabalho, localidade e elegibilidade. Sobre a empresa Como empresa líder em tecnologia somos um universo de pessoas inconformadas, movidas por inovação, autonomia, aprendizado e performance. Juntos e juntas, criamos oportunidades, transformamos futuros e compartilhamos conhecimento. Aqui o seu desenvolvimento profissional acontece em um ambiente inclusivo, respeitoso e energizante. De gente pra gente! Buscamos o crescimento sustentável. E usamos dados e IA para impulsionar resultados mais inteligentes e eficientes para os nossos clientes. Vem com a gente inovar e construir o futuro da tecnologia. #VemPraTOTVS #SomosTOTVS Ver página da empresa",
       "skills": [],
       "categories": [
@@ -3130,7 +3396,7 @@
         "CLT"
       ],
       "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
+      "published_at_br": "2026-12-29T12:00:00-03:00",
       "coverage": 100,
       "observed_fit": 62,
       "fit_points": 62,
@@ -3191,47 +3457,6 @@
       "enrichment_method": "json-ld",
       "enrichment_error": "",
       "description_length": 4291
-    },
-    {
-      "id": "",
-      "title": "Senior BIM Manager - Architectural Standards & Technical Support",
-      "company": "Uptalent.io",
-      "url": "https://jobs.workable.com/view/uRGfmY93goF3igLhnwNSRW/remote-senior-bim-manager---architectural-standards-%26-technical-support-in-brazil-at-uptalent.io",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "Brasil",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-10-30T15:01:10+00:00",
-      "description": "We are looking for a Senior BIM / Revit Manager to support a U.S. architectural team by improving Revit standards, maintaining templates and drawing sets, and providing daily technical guidance. This position is ideal for someone passionate about Revit who enjoys solving complex technical problems, training colleagues, and improving how architectural teams work. The primary focus is internal BIM support, standards, and production workflows. Strong architectural construction knowledge is essential. You must understand how buildings are constructed and how changes to materials, dimensions, and assemblies affect the drawings and details that communicate them. Responsibilities Serve as the team’s go-to Revit expert, answering technical questions and troubleshooting complex issues. Provide practical training and ongoing support to team members. Maintain and improve Revit templates, families, architectural details, and documentation standards. Manage and update comprehensive master drawing sets, ensuring consistency across sheets, views, details, and model elements. Translate changes in construction standards into accurate, coordinated updates throughout Revit templates and drawing sets. Help resolve technical questions involving architectural detailing, wall assemblies, and construction documentation. Establish and reinforce best practices for Revit modeling, documentation, and quality control. Identify workflow improvements that reduce repetitive work, minimize errors, and improve production efficiency. Collaborate with the internal architectural team to ensure BIM standards support practical project requirements. Extensive professional experience as a BIM Manager, Revit Manager, BIM Lead, or architect with advanced BIM responsibilities. Expert-level Revit proficiency, including template management, family creation and editing, and documentation workflows. Proven experience developing and maintaining architectural BIM standards. Strong understanding of building construction, architectural detailing, wall assemblies, and construction documents. Experience supporting U.S. architectural projects and working with U.S. documentation standards and imperial units. Experience maintaining complex drawing sets and coordinating changes across related details and documentation. Ability to troubleshoot advanced Revit issues and explain solutions clearly. Experience training or mentoring architectural team members. Strong English communication skills, both written and verbal. Excellent attention to detail, organizational skills, and the ability to work independently. Availability for full-time work with overlap during the U.S. team’s business hours. Work for the most exciting companies in the North American Market. Flexible schedules. Work from anywhere. Highly competitive compensation.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Liderança",
-      "published_at_br": "2026-10-30T12:01:10-03:00",
-      "coverage": 85,
-      "observed_fit": 59,
-      "fit_points": 50,
-      "covered_points": 85,
-      "score_method": "observed_evidence_v3",
-      "score": 61,
-      "reasons": [
-        "função: 30/30",
-        "competências observadas: 6/40 (Incidentes/RCA/ITIL)",
-        "segmento sem evidência suficiente — não penalizado",
-        "senioridade: 9/10 (senioridade sênior/especialista)",
-        "remoto: 5/5",
-        "fit observado: 59% com ajuste de incerteza",
-        "cobertura da análise: 85%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 2819
     },
     {
       "id": "",
@@ -3837,254 +4062,6 @@
         "fit observado: 47% com ajuste de incerteza",
         "cobertura da análise: 75%"
       ]
-    },
-    {
-      "id": "",
-      "title": "Backoffice de Implantação / Analista de Suporte à Implantação",
-      "company": "Singularis RH",
-      "url": "https://jobs.recrutei.com.br/singularis-rh/contratacaoacelerada/vacancy/166806-backoffice-de-implantacao-analista-de-suporte-a-implantacao",
-      "source": "recrutei",
-      "work_model": "remote",
-      "city": "Brasil",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-28",
-      "description": "Responsável pelo suporte técnico e operacional aos processos de implantação, atuando em conjunto com o ISM para garantir que configurações, parametrizações, cadastros e demais atividades técnicas necessárias à entrada dos clientes na plataforma sejam realizadas corretamente. Terá atuação mais direcionada aos processos internos, sistemas e bases de dados, dando suporte à execução e resolução de demandas técnicas. Principais responsabilidades: Apoiar tecnicamente os processos de implantação dos clientes, atuando em parceria com os ISMs. Realizar configurações, parametrizações, cadastros e ajustes necessários nos sistemas e bases de dados. Executar validações e conferências de informações, garantindo consistência e integridade dos dados. Apoiar a identificação e resolução de inconsistências, erros e problemas técnicos durante a implantação. Atuar no processamento e atualização de informações, conforme procedimentos e regras de negócio. Investigar demandas e ocorrências, realizando análises técnicas e direcionando problemas mais complexos às equipes responsáveis. Acompanhar chamados e solicitações relacionadas à implantação, garantindo organização e cumprimento dos prazos. Documentar procedimentos, atividades executadas e soluções aplicadas. Contribuir para a melhoria dos processos operacionais e técnicos da área. Perfil desejado: Perfil analítico, organizado e atento aos detalhes. Facilidade para trabalhar com sistemas, dados, configurações e processos operacionais. Conhecimento em suporte técnico, sistemas ou operações de tecnologia. Capacidade de investigar problemas, identificar inconsistências e buscar soluções. Perfil colaborativo, com disposição para apoiar o time e atuar em conjunto com diferentes áreas. Desejável experiência prévia em suporte, operações de sistemas, implantação ou atendimento técnico.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Pessoa Jurídica"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
-      "coverage": 90,
-      "observed_fit": 51,
-      "fit_points": 46,
-      "covered_points": 90,
-      "score_method": "observed_evidence_v3",
-      "score": 53,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas: 0/40",
-        "segmento: 11/15 (tecnologia/SaaS)",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 51% com ajuste de incerteza",
-        "cobertura da análise: 90%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 1837
-    },
-    {
-      "id": "",
-      "title": "(English C1, remote) Technical Support Consultant, Networking (Global)",
-      "company": "SupportYourApp",
-      "url": "https://jobs.workable.com/view/3aPRUhqprykSZfEY3Ykf5n/(english-c1%2C-remote)-technical-support-consultant%2C-networking-(global)-in-s%C3%A3o-paulo-at-supportyourapp",
-      "source": "workable_brazil",
-      "work_model": "remote",
-      "city": "São Paulo",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-16T09:40:31+00:00",
-      "description": "Who we are? SupportYourApp is a global Intelligent Support-as-a-Service leader, collaborating with top-tier tech companies like Mastercard, Calm, and MacPaw since 2010. We operate in 30+ countries and from 90+ countries, and support customers in 60 languages, helping SaaS, software, and hardware brands deliver secure, world-class customer and technical support. Join our community as a Technical Support Consultant today and thrive in a multicultural and multilingual environment while enjoying your home office. Unlock your potential by mastering new skills and achieving challenging goals in cooperation with our People First management approach. Excited? Let’s see what it takes. What you will do: Deliver outstanding technical support via emails and chats; Build strong and lasting customer relationships; Keep up with evolving tools and technology; Handle sensitive customer data with care and security; Apply the latest and greatest customer happiness practices; Maintain deep understanding of client solutions and meet KPI; Communicate with developers and cross-functional specialists. What you need to succeed in this role: Excellent English communication skills (at least C1 level); Experience in a technical support role; Networking experience (IPsec Tunnels, DNS, packet tracing, understanding of ports, role of firewall); Strong understanding of Network infrastructure (VPN, routing, split tunneling, WireGuard connector based tunnels); Strong understanding of network protocols (OpenVPN, IKEv2, WireGuard); Ability to read log files; Familiarity with operating Windows, Linux, MacOS, Android and iOS; Positive, proactive and responsible attitude; Personal computer (at least 8Gb of RAM) with a stable internet connection (minimum 50 Mbps–download and 40 Mbps–upload). Will be a great plus: Experience with AWS, Azure; Knowledge about function of IDP/SSO (G-Suite, Azure AD); Customer facing experience. Benefits: Flexible schedule; Opportunity to cooperate fully remotely; Inclusive international environment; Compensation in USD; Rewards for referring friends; Balance between project workload and personal time, but also – internal health policy; Responsive leadership interested in your development and long-lasting cooperation; Greenhouse conditions for self-development; A culture built on trust, with no time-tracking requirements. *The items listed in this section may vary depending on the terms of your engagement. Certain benefits and conditions typically apply to employees; independent contractors may not be eligible for all of these. The specific terms, including compensation, benefits, and work conditions, will be clearly defined in your agreement if selected. You can learn more about the company and its culture by visiting our official website and social pages on Facebook, Instagram, and LinkedIn. So if you're a proactive Support Specialist who thrives on solving problems, ensuring customer satisfaction, and delivering outstanding service, don't miss this opportunity and send us your CV in English to collaborate with us! Over 1500+ specialists who already deliver exceptional customer experiences collaborating with SupportYourApp. Know someone perfect for the role? Refer them and get rewarded! We adhere to the principles of equal treatment of candidates and prohibit discrimination on any grounds protected by law. Your personal data will be processed as described in the SupportYourApp Candidate Privacy Notice. Internal job code: 4MG",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "Contract"
-      ],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-16T06:40:31-03:00",
-      "coverage": 90,
-      "observed_fit": 51,
-      "fit_points": 46,
-      "covered_points": 90,
-      "score_method": "observed_evidence_v3",
-      "score": 53,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas: 0/40",
-        "segmento: 11/15 (tecnologia/SaaS)",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 51% com ajuste de incerteza",
-        "cobertura da análise: 90%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 3479
-    },
-    {
-      "id": "",
-      "title": "Analista de Suporte JR - Atendimento - Exclusiva para pessoas com deficiência",
-      "company": "MAXTRACK TECNOLOGIA E SERVICOS LTDA.",
-      "url": "https://vagas.solides.com.br/vaga/970886/analista-de-suporte-jr-atendimento-exclusiva-para-pessoas-com-deficiencia",
-      "source": "solides",
-      "work_model": "remote",
-      "city": "Nova Lima, MG",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-28",
-      "description": "Sobre a Maxtrack Com 25 anos de mercado, a Maxtrack é referência em gestão de frotas, eficiência logística e tecnologia para rastreamento veicular de alta performance. Mantemos vivo o DNA inovativo desde o nosso nascimento, em 1999, com o desafio diário de redefinir nossos próprios limites, oferecendo ao mercado uma solução cada vez mais completa, rápida e precisa. Não temos medo de tentar: sabemos que, em uma empresa inovadora, os erros fazem parte da criação de novos processos, produtos e tendências. Sobre a oportunidade Estamos com uma vaga para Analista de Suporte JR I para compor nossos times! Já pensou em trabalhar na mais completa e inovadora plataforma fim-a-fim de Internet das Coisas (IoT) da América Latina? Local: Remoto Horário: À definir Responsabilidades do cargo Atender chamados via telefone, WhatsApp e sistema. Registrar informações no sistema de atendimento. Identificar problemas básicos. Realizar procedimentos simples e padronizados. Direcionar chamados mais complexos para outros níveis. Acompanhar status dos atendimentos. Orientar usuários sobre utilização do sistema. Atualizar informações e evidências no ticket. Requisitos Cursando ou com formação concluída em áreas de Tecnologia da Informação. Excel intermediário Atendimento ao cliente.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "CLT"
-      ],
-      "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-28T12:00:00-03:00",
-      "coverage": 100,
-      "observed_fit": 52,
-      "fit_points": 52,
-      "covered_points": 100,
-      "score_method": "observed_evidence_v3",
-      "score": 52,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas: 0/40",
-        "segmento: 11/15 (tecnologia/SaaS)",
-        "senioridade: 6/10 (senioridade júnior)",
-        "remoto: 5/5",
-        "cobertura da análise: 100%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 1276
-    },
-    {
-      "id": "",
-      "title": "Analista de Suporte JR - Agendamento",
-      "company": "MAXTRACK TECNOLOGIA E SERVICOS LTDA.",
-      "url": "https://vagas.solides.com.br/vaga/969712/analista-de-suporte-jr-agendamento",
-      "source": "solides",
-      "work_model": "remote",
-      "city": "Nova Lima, MG",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-21",
-      "description": "Sobre a Maxtrack Com 25 anos de mercado, a Maxtrack é referência em gestão de frotas, eficiência logística e tecnologia para rastreamento veicular de alta performance. Mantemos vivo o DNA inovativo desde o nosso nascimento, em 1999, com o desafio diário de redefinir nossos próprios limites, oferecendo ao mercado uma solução cada vez mais completa, rápida e precisa. Não temos medo de tentar: sabemos que, em uma empresa inovadora, os erros fazem parte da criação de novos processos, produtos e tendências. Sobre a oportunidade Estamos com uma vaga para Analista de Suporte JR I para compor nossos times! Já pensou em trabalhar na mais completa e inovadora plataforma fim-a-fim de Internet das Coisas (IoT) da América Latina? Local: Remoto Horário: 12:40 às 21:40 - Home Office - (Escala 5X2) Responsabilidades do cargo Realizar contato ativo e receptivo com clientes por telefone, WhatsApp e e-mail para agendamento e confirmação de serviços. Programar instalações, manutenções preventivas e corretivas, retiradas e substituições de equipamentos de rastreamento. Organizar e atualizar diariamente a agenda dos técnicos de campo, distribuindo os atendimentos conforme disponibilidade, região e prioridade. Confirmar os agendamentos com antecedência, reduzindo faltas e remarcações. Reagendar atendimentos quando necessário, mantendo o cliente informado sobre alterações. Registrar todas as informações dos atendimentos nos sistemas internos da empresa, garantindo que os dados estejam sempre atualizados. Acompanhar o status dos atendimentos durante o dia, verificando atrasos, cancelamentos e conclusão dos serviços. Dar suporte aos técnicos externos durante a execução da agenda, auxiliando em alterações de rota e novas programações. Manter comunicação constante com as equipes de instalação, supervisão e demais setores envolvidos no processo. Priorizar atendimentos emergenciais quando solicitado, reorganizando a agenda conforme necessidade operacional. Conferir informações cadastrais dos clientes antes da execução do serviço. Enviar orientações aos clientes sobre horários, documentos necessários e procedimentos para atendimento. Monitorar indicadores relacionados à agenda, como quantidade de atendimentos realizados, remarcações, cancelamentos e produtividade. Elaborar relatórios simples de acompanhamento quando solicitado pela gestão. Garantir um atendimento cordial, ágil e profissional, buscando proporcionar uma boa experiência ao cliente durante todo o processo de agendamento. Cumprir os procedimentos internos da empresa quanto ao registro das informações e padronização dos atendimentos. Requisitos Experiência com atendimento ao cliente por telefone, WhatsApp e e-mail. Conhecimento em agendamento e organização de agendas. Excel intermediário, incluindo planilhas, filtros, organização de dados e fórmulas básicas. Conhecimento em Outlook e facilidade com sistemas ERP, CRM ou sistemas internos. Boa digitação, organização e atenção aos detalhes. Capacidade de priorizar atendimentos conforme urgência. Diferenciais Conhecimento em logística e roteirização de equipes externas. Familiaridade com Microsoft Teams ou Google Workspace.",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "CLT"
-      ],
-      "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-21T12:00:00-03:00",
-      "coverage": 100,
-      "observed_fit": 52,
-      "fit_points": 52,
-      "covered_points": 100,
-      "score_method": "observed_evidence_v3",
-      "score": 52,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas: 0/40",
-        "segmento: 11/15 (tecnologia/SaaS)",
-        "senioridade: 6/10 (senioridade júnior)",
-        "remoto: 5/5",
-        "cobertura da análise: 100%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "json-ld",
-      "enrichment_error": "",
-      "description_length": 3157
-    },
-    {
-      "id": "",
-      "title": "Analista de Suporte JR - Validação",
-      "company": "MAXTRACK TECNOLOGIA E SERVICOS LTDA.",
-      "url": "https://vagas.solides.com.br/vaga/969709/analista-de-suporte-jr-validacao",
-      "source": "solides",
-      "work_model": "remote",
-      "city": "Nova Lima, MG",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-21",
-      "description": "",
-      "skills": "Excel",
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [
-        "CLT"
-      ],
-      "seniority": "Júnior/Assistente",
-      "published_at_br": "2026-12-21T12:00:00-03:00",
-      "coverage": 100,
-      "observed_fit": 52,
-      "fit_points": 52,
-      "covered_points": 100,
-      "score_method": "observed_evidence_v3",
-      "score": 52,
-      "reasons": [
-        "função: 30/30",
-        "competências técnicas: 0/40",
-        "segmento: 11/15 (tecnologia/SaaS)",
-        "senioridade: 6/10 (senioridade júnior)",
-        "remoto: 5/5",
-        "cobertura da análise: 100%"
-      ]
-    },
-    {
-      "id": "",
-      "title": "Técnico de Suporte - Help Desk",
-      "company": "SONDA",
-      "url": "https://carrera.sonda.com/job/Sitio-Pau-Brasil-T%C3%A9cnico-de-Suporte-Help-Desk-S%C3%A3o/1458057800/",
-      "source": "sonda",
-      "work_model": "remote",
-      "city": "Sitio Pau-Brasil",
-      "state": "",
-      "country": "BR",
-      "market": "BR",
-      "published_date": "2026-12-11",
-      "description": "Técnico de Suporte - Help Desk Detalhes da vaga | SONDA Usamos cookies para oferecer a melhor experiência possível de uso do site. Suas preferências de cookies ficarão armazenadas localmente no navegador, incluindo os cookies necessários para a operação do site. Além disso, a qualquer momento você pode alterar se aceita ou recusa os cookies para melhorar o desempenho do site, bem como os cookies usados para exibir conteúdo personalizado de acordo com os seus interesses. Sua experiência no site e os serviços que oferecemos poderão ser afetados caso você não aceite todos os cookies. Modificar preferências de cookie Aceitar todos os cookies Pular para conteúdo principal Idioma English (United States) Español (España) Português (Brasil) Meu perfil Idioma English (United States) Español (España) Português (Brasil) Meu perfil Idioma English (United States) Español (España) Português (Brasil) Meu perfil Procurar por palavra-chave Mostrar mais opções Carregando... Título da posição Tudo Categoria Tudo Estado Tudo Selecione a frequência (em dias) de recebimento de alertas: Criar alerta Selecione a frequência (em dias) de recebimento de alertas: ¡Candidate-se agora! » ¡Candidate-se agora! ¡Inscreva-se com seu currículo!! ¡Inscreva-se com Linkedin! Iniciar Por favor, aguarde... Técnico de Suporte - Help Desk Identificação do Pedido: 82244 Viva a experiência SONDA Aqui você transforma sua carreira! Por que fazer parte da SONDA? Porque assim como você, amamos o que fazemos, temos paixão por inovação e estamos convencidos de que através do conhecimento e da tecnologia vamos transformar não só os negócios de nossos clientes, mas também o futuro. Na SONDA você terá uma experiência de trabalho com diversas oportunidades de desenvolvimento pessoal e profissional. Um excelente lugar para aprender e contribuir para melhorar a qualidade de vida das pessoas por meio da tecnologia. Procuramos Técnico de Suporte – Help Desk que queira aprender e transformar sua carreira! Modalidade de Trabalho: Remoto (Teletrabalho). Horário: Escala 5x2, de sexta-feira a terça-feira, das 14h08 às 23h00, com 1 hora de intervalo. Esta oportunidade é extensiva a pessoas com deficiência (PcD) e reabilitados do INSS. Nesta função você irá: Realizar a análise, triagem e classificação de chamados técnicos, identificando possíveis causas e direcionando as solicitações para as equipes responsáveis; Prestar suporte técnico remoto aos usuários das unidades, auxiliando na identificação e resolução de problemas relacionados a equipamentos e periféricos; Identificar e orientar a resolução de falhas em computadores, impressoras, tablets, monitores, leitores de preços e demais dispositivos utilizados nas unidades; Orientar os usuários quanto à instalação, configuração e utilização de equipamentos e periféricos; Verificar se os procedimentos iniciais foram realizados corretamente, conforme a base de conhecimento e os fluxos operacionais; Analisar informações e evidências dos chamados, identificando inconsistências e solicitando complementações quando necessário; Realizar contato com as filiais para esclarecer dúvidas, coletar informações e orientar os usuários durante os atendimentos; Direcionar os chamados para os grupos solucionadores responsáveis, garantindo a classificação correta e evitando encaminhamentos indevidos; Acompanhar SLAs, Aging e backlog, priorizando chamados próximos do vencimento dos prazos; Identificar incidentes recorrentes e oportunidades de melhoria nos processos de atendimento; Manter os registros dos chamados atualizados, contribuindo para a qualidade das informações e redução de retrabalho; Apoiar outras células de atendimento conforme necessidade operacional. Ideal se você tiver: Ensino técnico na área de Tecnologia da Informação ou formação superior com pelo menos seis semestres e especialização em informática; Experiência em suporte técnico, Help Desk, Service Desk ou áreas relacionadas à tecnologia; Conhecimentos práticos em hardware, computadores, impressoras e periféricos; Vivência com diagnóstico e identificação de problemas técnicos, instalação e configuração de equipamentos; Conhecimento em sistemas operacionais Windows e atendimento a usuários; Experiência com análise, triagem, classificação e direcionamento de chamados; Conhecimento em ferramentas de ITSM, como Zendesk, ServiceNow ou similares; Familiaridade com acompanhamento de SLA, Aging e backlog; Boa comunicação verbal, paciência e facilidade para orientar usuários com diferentes níveis de conhecimento técnico; Capacidade analítica, organização, proatividade e facilidade para trabalhar em equipe. O que você pode esperar de nós? Desenvolvimento profissional e evolução constante das suas competências, sempre de acordo com os seus interesses. Um ambiente colaborativo, diverso e inovador, que incentiva o trabalho em equipe. O que oferecemos? SONDA Academy: uma plataforma de aprendizado que busca maximizar seu desenvolvimento profissional. SONDA Wellness: um programa que busca apoiá-lo no equilíbrio da sua vida pessoal e profissional, promovendo iniciativas focadas na sua saúde física, mental e social. + Diversidade + Inclusão = Inovação e colaboração Na SONDA, estamos comprometidos com a diversidade e a inclusão. Promovemos um ambiente acolhedor, com igualdade de oportunidades e respeito às diferenças, valorizando os talentos e incentivando o desenvolvimento profissional. Faça parte da nossa equipe! #VempraSONDA #LI-REMOTE #LI-GP1 #LI-DNP ¡Candidate-se agora! » ¡Candidate-se agora! ¡Inscreva-se com seu currículo!! ¡Inscreva-se com Linkedin! Iniciar Por favor, aguarde... Encontrar vagas similares: Conheça as ofertas de trabalho por áreas Página Carreira SONDA Junte-se à Comunidade SONDA Talento! Copyright © 2021 SONDA. Gerenciador de consentimento de cookie Quando você visita um site, ele pode armazenar ou recuperar informações sobre o seu navegador, na maioria das vezes na forma de cookies. Como respeitamos seu direito à privacidade, você tem a opção de não permitir alguns tipos de cookie. No entanto, o bloqueio de alguns tipos de cookies pode afetar sua experiência no site e os serviços que podemos oferecer. Cookies obrigatórios Estes cookies são necessários para usar este site e não podem ser desativados. Cookies obrigatórios Mostrar mais detalhes Cookies obrigatórios Provedor Descrição Ativado SAP as service provider Usamos os seguintes cookies de sessão, todos necessários para possibilitar o funcionamento do site: \"route\" é usado para adesão da sessão \"careerSiteCompanyId\" é usado para rotear a solicitação para o centro de dados correto \"JSESSIONID\" é colocado no dispositivo do visitante durante a sessão para que o servidor possa identificar o visitante \"Load balancer cookie\" (o nome real do cookie pode variar) impede que um visitante salte de uma instância para outra Os cookies do provedor SAPasserviceprovider são obrigatórios e não podem ser desativados Cookies de propaganda Esses cookies apresentam anúncios que são relevantes para os seus interesses. Você pode escolher à vontade se aceita ou recusa esses cookies a qualquer momento. Lembre-se de que determinadas funcionalidades disponibilizadas por empresas de terceiros podem ser afetadas se você não aceitar esses cookies. Consentir com todos Cookies de propaganda Mostrar mais detalhes Cookies de propaganda Provedor Descrição Ativado LinkedIn LinkedIn é um serviço de rede social orientado ao emprego. Usamos o recurso Candidatura com o LinkedIn para permitir que você se candidate às vagas usando seu perfil do LinkedIn. Se você recusar os cookies do LinkedIn, esse recurso será desativado. Política de cookies Tabela de cookies Política de privacidade Termos e condições Consentir com cookie do provedor LinkedIn Confirmar minhas escolhas Aceitar todos os cookies",
-      "skills": [],
-      "categories": [
-        "Suporte, Atendimento e CS"
-      ],
-      "contract_types": [],
-      "seniority": "Não informado",
-      "published_at_br": "2026-12-11T12:00:00-03:00",
-      "coverage": 90,
-      "observed_fit": 49,
-      "fit_points": 44,
-      "covered_points": 90,
-      "score_method": "observed_evidence_v3",
-      "score": 52,
-      "reasons": [
-        "função: 22/30",
-        "competências observadas: 6/40 (Incidentes/RCA/ITIL)",
-        "segmento: 11/15 (tecnologia/SaaS)",
-        "senioridade não informada — não penalizada",
-        "remoto: 5/5",
-        "fit observado: 49% com ajuste de incerteza",
-        "cobertura da análise: 90%"
-      ],
-      "enrichment_attempts": 1,
-      "enrichment_status": "enriched",
-      "enrichment_method": "html-text",
-      "enrichment_error": "",
-      "description_length": 7791
     }
   ]
 }
