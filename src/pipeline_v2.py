@@ -267,6 +267,21 @@ def is_verified_live_job(job: dict[str, Any]) -> bool:
     return str(job.get("liveness_status") or "").strip().lower() == "alive"
 
 
+def is_indeed_401_complete_desc_for_gemini(job: dict[str, Any]) -> bool:
+    """Permite avaliação no Gemini para jobspy_indeed com descrição completa (>=1800 chars) que tomou HTTP 401."""
+    if not isinstance(job, dict):
+        return False
+    if pipeline.norm(job.get("source") or "") != "jobspy_indeed":
+        return False
+    liveness = str(job.get("liveness_status") or "").strip().lower()
+    if liveness in enrichment.DEAD_LIVENESS_STATUSES or liveness == "alive":
+        return False
+    status = job.get("http_status")
+    if not (isinstance(status, int) and not isinstance(status, bool) and status == 401):
+        return False
+    return len(str(job.get("description") or "").strip()) >= scoring_v3.SHORT_FULL_DESC_MIN_CHARS
+
+
 def _select_liveness_targets_batch(
     liveness_candidates: list[dict[str, Any]],
     *,
@@ -1504,18 +1519,20 @@ def run_pipeline_v3(
         require_live_verification = bool(enable_enrichment)
         live_gate_floor = max(resolved_min_score, scoring_v3.DEFAULT_MIN_SCORE)
         if require_live_verification:
-            # Somente vagas >= 70 sem checagem ao vivo ficam retidas antes do Gemini;
+            # Somente vagas >= 70 sem checagem ao vivo ficam retidas antes do Gemini,
+            # exceto jobspy_indeed com descrição completa (>=1800 chars) que tomou HTTP 401;
             # faixa 55-69 continua entrando no avaliador para receber o marcador awaiting_ai quando aplicavel.
-            semantic_candidates = [
-                job
-                for job in gate_passed
-                if int(job.get("score") or 0) < live_gate_floor or is_verified_live_job(job)
-            ]
-            unverified_live_pool = [
-                job
-                for job in gate_passed
-                if int(job.get("score") or 0) >= live_gate_floor and not is_verified_live_job(job)
-            ]
+            semantic_candidates = []
+            unverified_live_pool = []
+            for job in gate_passed:
+                if (
+                    int(job.get("score") or 0) < live_gate_floor
+                    or is_verified_live_job(job)
+                    or is_indeed_401_complete_desc_for_gemini(job)
+                ):
+                    semantic_candidates.append(job)
+                else:
+                    unverified_live_pool.append(job)
             if liveness_check_stats is not None:
                 liveness_check_stats["unverified_held"] = len(unverified_live_pool)
         else:
@@ -1572,6 +1589,14 @@ def run_pipeline_v3(
 
         evaluated_jobs = [*post_gemini_verified, *unverified_live_pool]
         evaluated_jobs.sort(key=_sort_key_job, reverse=True)
+        if require_live_verification and liveness_check_stats is not None:
+            liveness_check_stats["unverified_held"] = sum(
+                1
+                for job in evaluated_jobs
+                if int(job.get("score") or 0) >= live_gate_floor
+                and not is_verified_live_job(job)
+                and not (resolved_enable_semantic and semantic_evaluator.is_unverified_api_fallback(job))
+            )
 
         # Persistencia opcional no RadarStore local (gitignored)
         if active_store is not None and active_store.enabled and persist_observations:

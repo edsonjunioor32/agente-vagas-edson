@@ -3387,6 +3387,254 @@ class PipelineV3E2ETests(unittest.TestCase):
                     self.assertIsNotNone(row)
                     self.assertEqual(row["decision"], "gate_rejected")
 
+    def test_jobspy_indeed_401_complete_desc_goes_to_gemini_without_loop_and_negatives_stay_held(self):
+        profile = profile_loader.load_profile(EXAMPLE_PROFILE_PATH)
+        complete_desc = (
+            "Atuacao 100% remota no Brasil em Suporte Tecnico N2/N3, sustentacao de sistemas "
+            "criticos, operacoes de cartoes e pagamentos, APIs REST/Postman, SQL/Oracle, Splunk, "
+            "Datadog, Grafana, gestao de incidentes, RCA, GMUD e ITIL v3. "
+        ) * 16
+        self.assertGreaterEqual(len(complete_desc), scoring_v3.SHORT_FULL_DESC_MIN_CHARS)
+        short_desc = (
+            "Vaga remota de Analista de Suporte N2/N3 com SQL Oracle, APIs REST, Splunk, "
+            "operacoes de cartoes, gestao de incidentes e ITIL. "
+        ) * 4
+        self.assertLess(len(short_desc), scoring_v3.SHORT_FULL_DESC_MIN_CHARS)
+
+        approve_url = "https://br.indeed.com/viewjob?jk=indeed401ok01"
+        reject_url = "https://br.indeed.com/viewjob?jk=indeed401no02"
+        forbidden_url = "https://br.indeed.com/viewjob?jk=indeed403no04"
+        gupy_401_url = "https://gupy401co.gupy.io/jobs/99001"
+
+        extras = [
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "IndeedApproveCo",
+                "source": "jobspy_indeed",
+                "work_model": "remote",
+                "city": "",
+                "country": "BR",
+                "market": "BR",
+                "published_date": REF_NOW.date().isoformat(),
+                "url": approve_url,
+                "description": complete_desc,
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "IndeedRejectCo",
+                "source": "jobspy_indeed",
+                "work_model": "remote",
+                "city": "",
+                "country": "BR",
+                "market": "BR",
+                "published_date": REF_NOW.date().isoformat(),
+                "url": reject_url,
+                "description": complete_desc,
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "Indeed403Co",
+                "source": "jobspy_indeed",
+                "work_model": "remote",
+                "city": "",
+                "country": "BR",
+                "market": "BR",
+                "published_date": REF_NOW.date().isoformat(),
+                "url": forbidden_url,
+                "description": complete_desc,
+            },
+            {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "Gupy401Co",
+                "source": "gupy",
+                "work_model": "remote",
+                "city": "",
+                "country": "BR",
+                "market": "BR",
+                "published_date": REF_NOW.date().isoformat(),
+                "url": gupy_401_url,
+                "description": complete_desc,
+            },
+        ]
+
+        def _fetch(url: str, timeout: int = 10, max_bytes: int = 2500000) -> dict:
+            if url == forbidden_url:
+                return {
+                    "status": "error",
+                    "method": "",
+                    "error": "HTTPError: HTTP Error 403: Forbidden",
+                    "description": "",
+                    "http_status": 403,
+                    "liveness_status": "unknown",
+                    "liveness_span": "",
+                    "liveness_reason": "http_403",
+                }
+            return {
+                "status": "error",
+                "method": "",
+                "error": "HTTPError: HTTP Error 401: Unauthorized",
+                "description": "",
+                "http_status": 401,
+                "liveness_status": "unknown",
+                "liveness_span": "",
+                "liveness_reason": "http_401",
+            }
+
+        fake_client = _FakeGeminiClient(
+            {
+                "IndeedApproveCo": {
+                    "score": 78,
+                    "track_winner": "A",
+                    "track_scores": {"A": 78, "B": 72, "C": 70},
+                    "evidence_spans": ["Operacoes de Cartoes, SQL/Oracle, APIs REST e Splunk"],
+                    "gaps": [],
+                    "rationale_ptbr": "Aderencia confirmada em suporte N2 de cartoes, SQL/Oracle e APIs REST.",
+                },
+                "IndeedRejectCo": {
+                    "score": 52,
+                    "track_winner": "A",
+                    "track_scores": {"A": 52, "B": 48, "C": 45},
+                    "evidence_spans": ["Suporte Tecnico N2/N3"],
+                    "gaps": ["Escopo gerencial fora do alvo"],
+                    "rationale_ptbr": "Escopo distante do perfil principal.",
+                },
+            }
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            import sqlite3
+
+            tmp = Path(tmpdir)
+            radar_db = tmp / "radar.sqlite3"
+            desc_db = tmp / "descriptions.sqlite3"
+            conn = sqlite3.connect(desc_db)
+            conn.executescript(
+                """
+                CREATE TABLE job_descriptions (
+                    job_uid TEXT PRIMARY KEY,
+                    source TEXT,
+                    native_id TEXT,
+                    title TEXT,
+                    company TEXT,
+                    url TEXT,
+                    description TEXT,
+                    status TEXT
+                );
+                CREATE VIRTUAL TABLE job_descriptions_fts USING fts5(
+                    job_uid UNINDEXED, source, title, company, description, url UNINDEXED
+                );
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            with mock.patch("enrichment.fetch_job_description", side_effect=_fetch):
+                p1 = pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([]),
+                    extra_jobs=extras,
+                    profile=profile,
+                    output_dir=tmp / "out1",
+                    now=REF_NOW,
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=12,
+                    gemini_client=fake_client,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+
+            called_prompts = [str(c.get("input") or "") for c in fake_client.interactions.calls]
+            self.assertTrue(any("IndeedApproveCo" in p for p in called_prompts))
+            self.assertTrue(any("IndeedRejectCo" in p for p in called_prompts))
+            self.assertFalse(any("Indeed403Co" in p for p in called_prompts))
+            self.assertFalse(any("Gupy401Co" in p for p in called_prompts))
+
+            delivered = {j["company"] for j in p1["jobs"]}
+            self.assertEqual(delivered, set())
+            unverified = {j["company"]: j for j in (p1.get("unverified_live_jobs") or [])}
+            self.assertEqual(set(unverified), {"IndeedApproveCo", "Indeed403Co", "Gupy401Co"})
+            self.assertEqual(unverified["IndeedApproveCo"]["score_method"], "radar_v3_hybrid")
+            self.assertEqual(unverified["IndeedApproveCo"]["score"], 78)
+            self.assertEqual(unverified["Indeed403Co"]["score_method"], "radar_v3_deterministic")
+            self.assertEqual(unverified["Gupy401Co"]["score_method"], "radar_v3_deterministic")
+            self.assertEqual(
+                p1["unverified_live_count"],
+                p1["description_cache"]["finalists_unverified_held"],
+            )
+
+            with dedup_store.RadarStore(radar_db) as store:
+                rows = {
+                    row["company"]: dict(row)
+                    for row in store.conn.execute(
+                        "SELECT company, decision, score_method, last_score FROM job_history"
+                    ).fetchall()
+                }
+            self.assertEqual(rows["IndeedApproveCo"]["decision"], "liveness_unverified")
+            self.assertEqual(rows["IndeedApproveCo"]["score_method"], "radar_v3_hybrid")
+            self.assertEqual(rows["IndeedApproveCo"]["last_score"], 78)
+            self.assertEqual(rows["IndeedRejectCo"]["decision"], "below_min_score")
+            self.assertEqual(rows["IndeedRejectCo"]["score_method"], "radar_v3_hybrid")
+            self.assertEqual(rows["IndeedRejectCo"]["last_score"], 52)
+            self.assertEqual(rows["Indeed403Co"]["decision"], "liveness_unverified")
+            self.assertEqual(rows["Indeed403Co"]["score_method"], "radar_v3_deterministic")
+            self.assertEqual(rows["Gupy401Co"]["decision"], "liveness_unverified")
+            self.assertEqual(rows["Gupy401Co"]["score_method"], "radar_v3_deterministic")
+
+            # Segunda rodada: IndeedApproveCo ja foi avaliada pelo Gemini nesta versao -> NAO chama Gemini de novo
+            fake_client_r2 = _FakeGeminiClient({})
+            with mock.patch("enrichment.fetch_job_description", side_effect=_fetch):
+                pipeline_v2.run_pipeline_v3(
+                    snapshot=_make_v4_snapshot([]),
+                    extra_jobs=extras,
+                    profile=profile,
+                    output_dir=tmp / "out2",
+                    now=REF_NOW + timedelta(hours=2),
+                    max_age_days=7,
+                    min_score=70,
+                    enable_enrichment=True,
+                    enable_semantic=True,
+                    semantic_limit=12,
+                    gemini_client=fake_client_r2,
+                    db_path=radar_db,
+                    descriptions_db=desc_db,
+                    persist_observations=True,
+                )
+            called_r2 = [str(c.get("input") or "") for c in fake_client_r2.interactions.calls]
+            self.assertFalse(any("IndeedApproveCo" in p for p in called_r2))
+            self.assertFalse(any("IndeedRejectCo" in p for p in called_r2))
+            with dedup_store.RadarStore(radar_db) as store:
+                row_r2 = store.conn.execute(
+                    "SELECT decision, score_method, last_score FROM job_history WHERE company = 'IndeedApproveCo'"
+                ).fetchone()
+            self.assertEqual(dict(row_r2), {"decision": "liveness_unverified", "score_method": "radar_v3_hybrid", "last_score": 78})
+
+        # Matriz direta do helper para todos os negativos e tipos invalidos
+        base_ok = {
+            "source": "jobspy_indeed",
+            "liveness_status": "unknown",
+            "http_status": 401,
+            "score": 75,
+            "description": complete_desc,
+        }
+        self.assertTrue(pipeline_v2.is_indeed_401_complete_desc_for_gemini(base_ok))
+        for bad_override in (
+            {"description": short_desc},
+            {"http_status": "401"},
+            {"http_status": True},
+            {"http_status": 403},
+            {"source": "gupy"},
+            {"liveness_status": "alive"},
+            {"liveness_status": "dead_http_404"},
+            {"liveness_status": "dead_soft_404"},
+        ):
+            self.assertFalse(
+                pipeline_v2.is_indeed_401_complete_desc_for_gemini({**base_ok, **bad_override}),
+                msg=f"Esperava False para override={bad_override!r}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

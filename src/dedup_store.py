@@ -721,7 +721,16 @@ def _merge_history_record(
             "enrichment_method": payload["enrichment_method"],
             "modality_confirmed": payload["modality_confirmed"],
             "scoring_version": payload["scoring_version"] or CURRENT_SCORING_VERSION,
-            "reentry_attempts": 0,
+            "reentry_attempts": (
+                MAX_AWAITING_AI_ATTEMPTS
+                if (
+                    ai_evaluated
+                    and payload["decision"] == "liveness_unverified"
+                    and str(payload["source"] or "").strip().lower() == "jobspy_indeed"
+                    and str(payload["score_method"] or "").strip().lower() != "radar_v3_hybrid"
+                )
+                else 0
+            ),
         }
 
     prev = dict(existing_row)
@@ -852,10 +861,20 @@ def _merge_history_record(
         and prev_decision == "liveness_unverified"
         and payload["decision"] == "liveness_unverified"
     )
+    indeed_sanitized_ai_done = (
+        ai_evaluated
+        and payload["decision"] == "liveness_unverified"
+        and str(payload["source"] or "").strip().lower() == "jobspy_indeed"
+        and str(payload["score_method"] or "").strip().lower() != "radar_v3_hybrid"
+    )
     final_reentry_attempts = (
-        prev_reentry_attempts + 1
-        if (effective_backfill and (ai_evaluated or liveness_retry_consumed))
-        else prev_reentry_attempts
+        max(prev_reentry_attempts, MAX_AWAITING_AI_ATTEMPTS)
+        if indeed_sanitized_ai_done
+        else (
+            prev_reentry_attempts + 1
+            if (effective_backfill and (ai_evaluated or liveness_retry_consumed))
+            else prev_reentry_attempts
+        )
     )
 
     final_last_seen_at = (
@@ -1472,6 +1491,12 @@ class RadarStore:
                 {alias}.decision = 'semantic_api_fallback'
                 OR (
                     {alias}.decision IN ('awaiting_ai', 'liveness_unverified')
+                    AND NOT (
+                        {alias}.decision = 'liveness_unverified'
+                        AND lower(coalesce({alias}.source, '')) = 'jobspy_indeed'
+                        AND lower(coalesce({alias}.score_method, '')) = 'radar_v3_hybrid'
+                        AND coalesce({alias}.scoring_version, '') = ?
+                    )
                     AND coalesce({alias}.reentry_attempts, 0) < ?
                     AND coalesce(nullif({alias}.last_published_at, ''), nullif({alias}.first_published_at, ''), {alias}.first_seen_at) >= ?
                 )
@@ -1494,6 +1519,7 @@ class RadarStore:
         params: list[Any] = [
             *term_params,
             *_TERMINAL_APPLICATION_STATUSES,
+            cur_ver,
             int(max_awaiting_ai_attempts),
             str(awaiting_ai_min_date_str or ""),
             min_chars,

@@ -1596,6 +1596,112 @@ class ObservationRepostAndCrmTests(unittest.TestCase):
                     ["https://mesmaco.gupy.io/jobs/999"],
                 )
 
+    def test_indeed_401_liveness_unverified_reentry_skips_already_hybrid_evaluated_on_current_version(self):
+        ref_now = "2026-12-29T12:00:00-03:00"
+        desc = (
+            "Atuacao 100% remota em sustentacao de sistemas criticos, suporte tecnico N2/N3, "
+            "SQL/Oracle, APIs REST, gestao de incidentes e ITIL. "
+        ) * 20
+
+        with dedup_store.RadarStore(":memory:") as store:
+            det_job = {
+                "title": "Pessoa Gerente de Operacoes | Suporte e Projetos",
+                "company": "Way2TestCo",
+                "url": "https://br.indeed.com/viewjob?jk=aaaa111122223333",
+                "source": "jobspy_indeed",
+                "published_date": "2026-12-28T12:00:00-03:00",
+                "description": desc,
+                "score_method": "radar_v3_deterministic",
+                "liveness_status": "unknown",
+            }
+            hybrid_current = {
+                "title": "Analista de Suporte N2 - Cartoes",
+                "company": "HybridIndeedCo",
+                "url": "https://br.indeed.com/viewjob?jk=bbbb111122223333",
+                "source": "jobspy_indeed",
+                "published_date": "2026-12-28T12:00:00-03:00",
+                "description": desc,
+                "score_method": "radar_v3_hybrid",
+                "liveness_status": "unknown",
+            }
+            hybrid_old_ver = {
+                "title": "Analista de Sustentacao Pleno",
+                "company": "OldVerIndeedCo",
+                "url": "https://br.indeed.com/viewjob?jk=cccc111122223333",
+                "source": "jobspy_indeed",
+                "published_date": "2026-12-28T12:00:00-03:00",
+                "description": desc,
+                "score_method": "radar_v3_hybrid",
+                "liveness_status": "unknown",
+            }
+
+            store.record_job_observation(
+                det_job,
+                decision="liveness_unverified",
+                score=80,
+                track_winner="C",
+                seen_at="2026-12-28T21:57:00-03:00",
+            )
+            store.record_job_observation(
+                hybrid_current,
+                decision="liveness_unverified",
+                score=78,
+                track_winner="A",
+                seen_at="2026-12-28T21:57:00-03:00",
+                ai_evaluated=True,
+            )
+            saved_old = store.record_job_observation(
+                hybrid_old_ver,
+                decision="liveness_unverified",
+                score=76,
+                track_winner="B",
+                seen_at="2026-12-28T21:57:00-03:00",
+                ai_evaluated=True,
+            )
+            store.conn.execute(
+                "UPDATE job_history SET scoring_version = 'old-scoring-version' WHERE job_key = ?",
+                (saved_old["job_key"],),
+            )
+            store.conn.commit()
+
+            det_keys = dedup_store.extract_dedup_keys(det_job).as_prefixed_keys()
+            hyb_keys = dedup_store.extract_dedup_keys(hybrid_current).as_prefixed_keys()
+            old_keys = dedup_store.extract_dedup_keys(hybrid_old_ver).as_prefixed_keys()
+
+            eligible_keys = store.find_backfill_eligible_keys(
+                [*det_keys, *hyb_keys, *old_keys],
+                reference_now=ref_now,
+            )
+            self.assertTrue(eligible_keys & set(det_keys))
+            self.assertFalse(eligible_keys & set(hyb_keys))
+            self.assertTrue(eligible_keys & set(old_keys))
+
+            cand_urls = {c["url"] for c in store.list_backfill_candidates(reference_now=ref_now)}
+            self.assertEqual(cand_urls, {det_job["url"], hybrid_old_ver["url"]})
+
+            # Caso cv_fact_verification_failed: IA respondeu (ai_evaluated=True), mas score_method ficou deterministico
+            sanitized_job = {
+                "title": "Analista de Suporte N2 - Operacoes",
+                "company": "SanitizedIndeedCo",
+                "url": "https://br.indeed.com/viewjob?jk=dddd111122223333",
+                "source": "jobspy_indeed",
+                "published_date": "2026-12-28T12:00:00-03:00",
+                "description": desc,
+                "score_method": "radar_v3_deterministic",
+                "liveness_status": "unknown",
+            }
+            store.record_job_observation(
+                sanitized_job,
+                decision="liveness_unverified",
+                score=77,
+                track_winner="A",
+                seen_at="2026-12-28T21:57:00-03:00",
+                ai_evaluated=True,
+            )
+            san_keys = dedup_store.extract_dedup_keys(sanitized_job).as_prefixed_keys()
+            self.assertFalse(store.find_backfill_eligible_keys(san_keys, reference_now=ref_now) & set(san_keys))
+            self.assertNotIn(sanitized_job["url"], {c["url"] for c in store.list_backfill_candidates(reference_now=ref_now)})
+
 
 if __name__ == "__main__":
     unittest.main()
