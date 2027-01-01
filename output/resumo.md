@@ -1,8 +1,8 @@
-# Vagas priorizadas — 31/12/2026 15:28 (UTC-3)
+# Vagas priorizadas — 01/01/2027 15:45 (UTC-3)
 
 Total: **100**
-Enriquecimento: **44/70** vagas com descrição ampliada
-Métodos: html-text: 15, inhire-api: 11, json-ld: 18
+Enriquecimento: **43/70** vagas com descrição ampliada
+Métodos: html-text: 14, inhire-api: 11, json-ld: 18
 
 ## 1. Analista de Suporte Sênior — NTConsult (98%)
 - Cobertura: 100% · Fit observado: 98%
@@ -54,7 +54,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 98% com ajuste de incerteza; cobertura da análise: 60%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Sr-Support-Engineer--SAP-FICO--Evergreen---Banco-de-Talentos-_R-102545
 
@@ -63,7 +63,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-ABAP-BTP---Evergreen_R-102432
 
@@ -72,7 +72,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-MM-eWM---Evergreen_R-102433
 
@@ -81,7 +81,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-BW--Evergreen-_R-102446
 
@@ -90,7 +90,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-MM---WM---eWM--Evergreen-_R-102447
 
@@ -99,7 +99,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-PP-PM--Evergreen-_R-102445
 
@@ -108,7 +108,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-Basis--Evergreen-_R-102444
 
@@ -117,7 +117,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento: 15/15 (financeiro/pagamentos); senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 50%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Support-Engineer--SAP-FICO--Evergreen-_R-102443-1
 
@@ -162,7 +162,7 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 98% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Sr-Support-Engineer--SAP-FI-CO_R-101867
 
@@ -171,16 +171,16 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Enriquecimento: error
 - Modelo/local: remote · Remote Brazil
 - Fonte: rimini-street
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 98% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://riministreet.wd1.myworkdayjobs.com/riministreet/job/Remote-Brazil/Sr-Associate-Support-Engineer--SAP_R-101800
 
 ## 20. Sr. Support Engineer - SRE — Visa (85%)
 - Cobertura: 45% · Fit observado: 98%
-- Enriquecimento: error
+- Enriquecimento: not_available
 - Modelo/local: remote · BR - Remote - Brazil
 - Fonte: visa
-- Publicação: 2026-12-31T12:00:00-03:00
+- Publicação: 2027-01-01T12:00:00-03:00
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade: 9/10 (senioridade sênior/especialista); remoto: 5/5; fit observado: 98% com ajuste de incerteza; cobertura da análise: 45%
 - Link: https://visa.wd5.myworkdayjobs.com/visa/job/BR---Remote---Brazil/Sr-Support-Engineer--Platform_REF089263W
 
@@ -265,11 +265,11 @@ Métodos: html-text: 15, inhire-api: 11, json-ld: 18
 - Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
 - Link: https://jobs.workable.com/view/4cChGhuvQhe6FHJXTWwF2A/remote-operational-support-analyst-i-in-brazil-at-capgemini
 
-## 30. (English C1) Part-time Technical Support Consultant (remotely) — SupportYourApp (84%)
-- Cobertura: 35% · Fit observado: 100%
-- Enriquecimento: error
-- Modelo/local: remote · Brasília
-- Fonte: workable_brazil
-- Publicação: 2026-11-02T07:06:37-03:00
-- Motivos: função: 30/30; competências técnicas sem dados suficientes — não penalizadas; segmento sem evidência suficiente — não penalizado; senioridade não informada — não penalizada; remoto: 5/5; fit observado: 100% com ajuste de incerteza; cobertura da análise: 35%
-- Link: https://jobs.workable.com/view/8KwjMtnudyPHe1y8S4JRs1/(english-c1)-part-time-technical-support-consultant-(remotely)-in-bras%C3%ADlia-at-supportyourapp
+## 30. [Suporte] Analista de Suporte Técnico Júnior - Cloud | Datasul — TOTVS (83%)
+- Cobertura: 100% · Fit observado: 83%
+- Enriquecimento: enriched (html-text)
+- Modelo/local: remote · São Paulo
+- Fonte: totvs
+- Publicação: 2027-01-01T12:00:00-03:00
+- Motivos: função: 30/30; competências observadas: 27/40 (N2/L2, SQL e banco de dados, Observabilidade e logs, Incidentes/RCA/ITIL); segmento: 15/15 (financeiro/pagamentos); senioridade: 6/10 (senioridade júnior); remoto: 5/5; cobertura da análise: 100%
+- Link: https://atracaodetalentos.totvs.app/vempratotvs/13457/suporte-analista-de-suporte-tecnico-junior-cloud-datasul
